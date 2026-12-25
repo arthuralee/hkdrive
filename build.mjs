@@ -3,6 +3,7 @@ import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
+fs.copyFileSync('terrain.bin','dist/terrain.bin')
 fs.copyFileSync('template.html','dist/index.html')
 const bytes=fs.readFileSync('data.json')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
@@ -11,6 +12,7 @@ import {createRequire} from 'node:module'
 import path from 'node:path'
 const req=createRequire(import.meta.url)
 let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data under ODbL 1.0.\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nThe adapted database is available in this directory as kowloon.bin (gzip compressed JSON).\n'
+notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
 for(let name of ['three','fflate','earcut']){
  let p=path.dirname(req.resolve(name))
  while(!fs.existsSync(path.join(p,'LICENSE'))&&p!==path.dirname(p))p=path.dirname(p)

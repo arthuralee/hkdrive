@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {boreHeight} from './bore.js'
 
 // The road's XZ survey stays in the navigation network. Hide the surface layer
 // in the covered section so that grade-separated streets cannot intrude.
@@ -7,32 +8,44 @@ export function crossing(scene,data){
  scene.add(group,mouths)
  const box=new T.BoxGeometry(),matrix=new T.Matrix4(),quaternion=new T.Quaternion(),up=new T.Vector3(0,1,0)
  const buckets=new Map()
- function beam(root,x,y,z,w,h,l,ang,color){
+ function beam(root,x,y,z,w,h,l,ang,color,rise=0){
   quaternion.setFromAxisAngle(up,-ang)
   matrix.compose(new T.Vector3(x,y,z),quaternion,new T.Vector3(w,h,l))
+  // Local +Z points back along the centerline. Shear the box so its walls
+  // stay vertical and its long edges follow the road grade.
+  matrix.elements[9]=rise
   let id=root.id+':'+Math.floor(z/135)
   if(!buckets.has(id))buckets.set(id,{root,items:[]})
   buckets.get(id).items.push([matrix.clone(),color])
  }
- function banner(x,z,a,label){
+ function banner(x,z,a,y){
   const c=document.createElement('canvas');c.width=1024;c.height=192
   let ctx=c.getContext('2d');ctx.fillStyle='#d6d1bd';ctx.fillRect(0,0,1024,192)
   ctx.fillStyle='#252924';ctx.font='bold 60px Arial';ctx.textAlign='center'
   ctx.fillText('CROSS-HARBOUR TUNNEL',512,75,980);ctx.font='bold 56px sans-serif';ctx.fillText('海 底 隧 道',512,153)
   let tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
   const sign=new T.Mesh(new T.PlaneGeometry(9.4,1.76),new T.MeshBasicMaterial({map:tex}))
-  sign.position.set(x,6.5,z);sign.rotation.y=-a;mouths.add(sign)
+  sign.position.set(x,y+6.5,z);sign.rotation.y=-a;mouths.add(sign)
   for(let k of [-1,1]){
    const X=x+k*1.8*Math.cos(a),Z=z+k*1.8*Math.sin(a)
-   beam(mouths,X,5.15,Z,.92,.74,.13,a,0x06150e)
+   beam(mouths,X,y+5.15,Z,.92,.74,.13,a,0x06150e)
    const shape=new T.Shape;shape.moveTo(-.075,.28);shape.lineTo(.075,.28);shape.lineTo(.075,.01);shape.lineTo(.27,.01);shape.lineTo(0,-.28);shape.lineTo(-.27,.01);shape.lineTo(-.075,.01)
-   let m=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0x4aff85,side:T.DoubleSide}));m.rotation.y=-a;m.position.set(X-.095*Math.sin(a),5.15,Z+.095*Math.cos(a));mouths.add(m)
+   let m=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0x4aff85,side:T.DoubleSide}));m.rotation.y=-a;m.position.set(X-.095*Math.sin(a),y+5.15,Z+.095*Math.cos(a));mouths.add(m)
   }
  }
  for(const r of data.roads.filter(r=>r.tunnel)){
   for(let i=1;i<r.p.length;i++){
    let [x,z]=r.p[i-1],[X,Z]=r.p[i],len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,a=Math.atan2(dx,-dz),half=r.w/2+.43
-   const piece=(offset,y,station,w,h,depth,color,root=group)=>beam(root,x+dx*station-dz*offset,y,z+dz*station+dx*offset,w,h,depth,a,color)
+   const floor=station=>boreHeight(x+dx*station,z+dz*station)
+   const elevations=new Map()
+   function elevation(station){
+    if(!elevations.has(station))elevations.set(station,floor(station))
+    return elevations.get(station)
+   }
+   function piece(offset,y,station,w,h,depth,color,root=group){
+    const start=elevation(station-depth/2),end=elevation(station+depth/2)
+    beam(root,x+dx*station-dz*offset,y+(start+end)/2,z+dz*station+dx*offset,w,h,depth,a,color,start-end)
+   }
    const n=Math.max(1,Math.ceil(len/12))
    for(let j=0;j<n;j++){
     let l=len/n,t=(j+.5)*l,base=0x605951
@@ -60,7 +73,7 @@ export function crossing(scene,data){
     piece(0,5.49,t,.23,.12,l*.96,0xf3fbff)
    }
    if(z<1100&&dz>0||z>2900&&dz<0){
-    banner(x-dx*20.54,z-dz*20.54,a)
+    banner(x-dx*20.54,z-dz*20.54,a,floor(-20.54))
     piece(0,6.52,-20,half*2+1.8,1.87,.95,0xc7c4b6,mouths)
     for(let side of [-1,1]){
      for(let pos=0;pos>=-20;pos-=5)piece(side*(half+.43),3.6,pos,.9,pos===0||pos===-20?7.3:5.1,.86,0xbcb7a6,mouths)
@@ -84,7 +97,6 @@ export function crossing(scene,data){
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
   for(let q of traffic.cars){
    q.model.visible=q.e.r.tunnel?group.visible:!core
-   q.model.position.y=q.e.r.tunnel?.217:.016+(q.lift||0)
   }
   return under
  }

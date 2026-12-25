@@ -1,5 +1,10 @@
+import {bridge} from './bridge.js'
+import {hills} from './hills.js'
+import {height} from './elevation.js'
+import {horizon} from './horizon.js'
 import * as T from 'three'
 import earcut from 'earcut'
+import {drapePolygon,drapeSegment} from './drape.js'
 let seed=401
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(w,h,fn){
@@ -7,7 +12,7 @@ function paint(w,h,fn){
  fn(c.getContext('2d'),w,h)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
 }
-export function environment(scene){
+export function environment(scene,world,data){
  const env=paint(1024,512,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5997c7');g.addColorStop(.44,'#fcf9f4');g.addColorStop(.52,'#aaa69b');g.addColorStop(1,'#48454a');c.fillStyle=g;c.fillRect(0,0,w,h)
   for(let x=0;x<w;){
@@ -17,8 +22,8 @@ export function environment(scene){
   }
   c.fillStyle='#fff';c.fillRect(100,55,145,78)
  });env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=1.12;
- scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00415)
- const sky=new T.Mesh(new T.SphereGeometry(1350,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+ scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00048)
+ const sky=new T.Mesh(new T.SphereGeometry(5900,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:`varying vec3 v;
  float hash(vec2 p){return fract(sin(dot(mod(p,330.),vec2(52.31,92.21)))*4225.8);}
@@ -39,31 +44,16 @@ export function environment(scene){
  sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.045;sun.shadow.radius=2
  scene.add(sun,sun.target,new T.HemisphereLight(0xe7f2ff,0xb8b1a9,1.68))
- const far=new T.Group();scene.add(far)
- for(let l=0;l<2;l++){
-  let pos=[],idx=[],N=240
-  for(let i=0;i<=N;i++){
-   let a=i/N*Math.PI*2,r=1080-l*110,y=(100+38*Math.sin(a*5+l*1.2)+36*Math.cos(a*11)+12*rand()+9*Math.sin(a*35))+45*Math.cos(2*a)
-   pos.push(Math.sin(a)*r,-25,Math.cos(a)*r,Math.sin(a)*r,y*(1-l*.23),Math.cos(a)*r);let j=2*i
-   if(i)idx.push(j-2,j-1,j,j,j-1,j+1)
-  }
-  const g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx)
-  far.add(new T.Mesh(g,new T.MeshBasicMaterial({color:l?0xa0b8c4:0xb5cbd6,side:T.DoubleSide,fog:false})))
- }
- const city=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({fog:false}),360),dummy=new T.Object3D()
- for(let i=0;i<360;i++){
-  let a=rand()*Math.PI*2,r=730+rand()*138,h=14+rand()**2*84
-  dummy.position.set(Math.sin(a)*r,h/2-4,Math.cos(a)*r);dummy.scale.set(13+rand()*24,h,14+rand()*14);dummy.rotation.y=rand()*1.4;dummy.updateMatrix();city.setMatrixAt(i,dummy.matrix);city.setColorAt(i,new T.Color().setHSL(.56,.17,.465+rand()*.08))
- }
- far.add(city)
+ horizon(world,data)
+ bridge(world,data.roads)
  const sea=new T.Mesh(new T.PlaneGeometry(32000,32000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
- sea.rotation.x=-Math.PI/2;sea.position.y=-1.2;scene.add(sea)
+ sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
  return (camera,player,renderer)=>{
-  sky.position.copy(camera.position);far.position.set(player.x,0,player.z)
+  sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
   if((anchor.x-x)**2+(anchor.z-z)**2>16){
-   anchor.set(x,0,z);sun.position.set(x+72,161,z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
+   anchor.set(x,height(x,z),z);sun.position.set(x+72,anchor.y+161,z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
   }
  }
 }
@@ -82,6 +72,7 @@ function texture(type){
 }
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
+ const woods=hills(data,mats[1],mats[2].map)
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z,s,a,gr]=chunk,g=new T.Group
@@ -89,19 +80,41 @@ export function surface(scene,data){
    if(!list.length)continue
    let pos=[],uv=[],idx=[],edges=[]
    const y=[0,.135,.145][kind],scale=[7,5,6][kind]
+   function addCurb(ax,az,bx,bz){
+    let previous
+    drapeSegment([ax,0,az],[bx,0,bz],([px,h,pz])=>{
+     if(previous){
+      const [u,v,w]=previous
+      // Carry exposed waterfront edges down to the waterline.
+      const low=v<25?-2:v-.14,end=h<25?-2:h-.14
+      edges.push(u,low,w,px,h+y,pz,u,v+y,w,u,low,w,px,end,pz,px,h+y,pz)
+     }
+     previous=[px,h,pz]
+    })
+   }
    for(const poly of list){
-    let holes=[],coords=[],start=pos.length/3
-    for(let ring of poly){
+    const holes=[],coords=[]
+    for(const ring of poly){
      if(coords.length)holes.push(coords.length/2)
-     let prev=ring.at(-1)
-     for(let [px,pz] of ring){
-      pos.push(px,y,pz);uv.push(px/scale,pz/scale);coords.push(px,pz)
-      if(kind===1&&(px!==prev[0]||px%200)&&(pz!==prev[1]||pz%200)){
-       let [ax,az]=prev;edges.push(ax,-.14,az,px,y,pz,ax,y,az,ax,-.14,az,px,-.14,pz,px,y,pz)
-      }prev=[px,pz]
+     let [ax,az]=ring.at(-1)
+     for(const [px,pz] of ring){
+      coords.push(px,pz)
+      if(kind===1&&(px!==ax||px%200)&&(pz!==az||pz%200))addCurb(ax,az,px,pz)
+      ax=px;az=pz
      }
     }
-    for(let i of earcut(coords,holes))idx.push(start+i)
+    const triangles=earcut(coords,holes)
+    for(let i=0;i<triangles.length;i+=3){
+     const points=triangles.slice(i,i+3).map(index=>[coords[index*2],y,coords[index*2+1]])
+     drapePolygon(points,piece=>{
+      const start=pos.length/3
+      for(const [px,h,pz] of piece){
+       pos.push(px,h,pz)
+       uv.push(px/scale,pz/scale)
+      }
+      for(let j=2;j<piece.length;j++)idx.push(start,start+j-1,start+j)
+     })
+    }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
    let mesh=new T.Mesh(geom,mats[kind]);mesh.receiveShadow=true;g.add(mesh)
@@ -109,13 +122,15 @@ export function surface(scene,data){
   }
   scene.add(g);built.set(chunk,g);return g
  }
- return (x,z)=>{
+ function update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<12)return;lastX=x;lastZ=z
   for(let chunk of data.chunks){
    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
    let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());built.delete(chunk)}}
   }
  }
+ update.woods=woods
+ return update
 }
 export function foliage(scene,trees){
  const tex=paint(384,384,(c)=>{
@@ -144,7 +159,7 @@ export function foliage(scene,trees){
   for(let [x,z] of points){
    let h=6.4+rand()*5.5,w=h*(.96+rand()*.27),angle=rand()*3
    for(let j=0;j<3;j++){
-    dummy.position.set(x,h*.5,z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)
+    dummy.position.set(x,h*.5+height(x,z),z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)
    }
   }
   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);list.push([mesh,...points[0]])

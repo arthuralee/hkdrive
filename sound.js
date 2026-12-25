@@ -25,7 +25,7 @@ export function transmission(d,player,forward,reverse,hand,dt){
  }
  const changed=d.gear!==old&&kph>10&&!back
  if(changed){d.shift=.18;d.lock=.5}
- const load=throttle?(1-.18*sat(kph/160)):0
+ const load=throttle?sat(1-.18*sat(kph/160)+(player.grade||0)*(back?-1:1)*1.4):0
  d.load=lerp(d.load,load,1-Math.exp(-dt*(throttle?10:6)))
  const ratio=back?99:rpmPerKph[d.gear-1]
  const coupling=fade(kph/22)

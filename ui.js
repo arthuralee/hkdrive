@@ -206,6 +206,9 @@ export function createUI(data,net,player,warp,change){
   if(km!==v){km=v;$('speed').textContent=v;speedometer(v)}
   $('gear').textContent=player.v<-.2?'R':v?'D'+(player.gear||1):'N'
   $('trip').textContent=(player.trip/1000).toFixed(2)+' KM'
+  const grade=Math.round((player.grade||0)*100)
+  const reading=Math.round(player.altitude||0)+' m  ·  '+(grade>0?'↗ +':grade<0?'↘ ':'')+grade+'%'
+  if($('grade').textContent!==reading)$('grade').textContent=reading
   let r=n?.e.r
   if(r?.en&&label!==r.en){
    label=r.en;let zh=document.createElement('small');zh.textContent=r.zh

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { height as terrainHeight } from './elevation.js';
 
 const SIDEWALK = 0.135;
 const TILE = 128;
@@ -119,6 +120,23 @@ function mapGeometry(roads, buildings) {
 
 function at(p, along, across) {
   return {...p, x: p.x + p.dx * along - p.dz * across, z: p.z + p.dz * along + p.dx * across};
+}
+
+function grade(p) {
+  return terrainHeight(p.x, p.z);
+}
+
+function atElevation(art, base) {
+  return {
+    box: (p, y, ...args) => art.box(p, base + y, ...args),
+    sign: (p, y, ...args) => art.sign(p, base + y, ...args),
+  };
+}
+
+function foundation(art, p, length, width, top, color) {
+  const bottom = Math.min(top, ...[-1, 0, 1].flatMap(x =>
+    [-1, 0, 1].map(z => grade(at(p, x * length / 2, z * width / 2)) - .35)));
+  art.box(p, (bottom + top) / 2, length, top - bottom, width, color);
 }
 
 function direction(a, b) {
@@ -298,13 +316,14 @@ function batches(group) {
       hex, false, 0, Math.atan2(y2 - y1, d.length));
   }
 
-  function sign(p, y, w, h, entry, flip = false) {
+  function sign(p, y, w, h, entry, flip = false, pitch = 0) {
     const t = tile(p);
     if (!t.faces.has(entry.material)) t.faces.set(entry.material, {pos: [], uv: []});
     const {pos, uv} = t.faces.get(entry.material);
     const a = at(p, (flip ? 1 : -1) * w / 2, 0), b = at(p, (flip ? -1 : 1) * w / 2, 0);
-    const left = [a.x, y - h / 2, a.z], right = [b.x, y - h / 2, b.z];
-    const topLeft = [a.x, y + h / 2, a.z], topRight = [b.x, y + h / 2, b.z];
+    const rise = (flip ? -1 : 1) * w / 2 * Math.tan(pitch);
+    const left = [a.x, y - h / 2 - rise, a.z], right = [b.x, y - h / 2 + rise, b.z];
+    const topLeft = [a.x, y + h / 2 - rise, a.z], topRight = [b.x, y + h / 2 + rise, b.z];
     pos.push(...left, ...right, ...topRight, ...left, ...topRight, ...topLeft);
     const {u, v, U, V} = entry;
     uv.push(u, v, U, v, U, V, u, v, U, V, u, V);
@@ -344,7 +363,8 @@ function batches(group) {
       if (Math.abs(lastX - x) < 12 && Math.abs(lastZ - z) < 12) return;
       lastX = x;
       lastZ = z;
-      for (const t of tiles.values()) t.chunk.visible = Math.abs(x - t.x) < 415 && Math.abs(z - t.z) < 415;
+      const range = 415 + Math.min(115, Math.max(0, grade({x, z}) - 20));
+      for (const t of tiles.values()) t.chunk.visible = Math.abs(x - t.x) < range && Math.abs(z - t.z) < range;
     };
   }
   return {box, beam, sign, flush};
@@ -382,6 +402,9 @@ function canopy(art, p, y, length, width, rise, color, transparent = false, divi
 function statueSquareEntrance(art, p, plaque) {
   const width = 8.25, length = 7.2;
   const concrete = 0xb0afaa;
+  const base = grade(at(p, -length / 2, 0));
+  foundation(art, p, length, width, base + SIDEWALK, concrete);
+  art = atElevation(art, base);
   art.box(p, 3.39, length, 0.52, width, concrete);
   art.box(at(p, length / 2, 0), 1.69, 0.28, 3.38, width, 0x2a3030);
   art.box(p, SIDEWALK + 0.11, length, 0.22, width, 0x6f7571);
@@ -437,14 +460,15 @@ function entrance(art, atlas, map, exit, stations, registry) {
   }
   if (markerSite) {
     const p = markerSite;
-    art.box(p, SIDEWALK + 1.39, 0.115, 2.78, 0.105, STEEL);
-    art.box(p, SIDEWALK + 0.065, 0.24, 0.13, 0.23, DARK_STEEL);
-    art.sign(at(p, 0, 0.065), 2.84, 0.63, 0.63, marker);
-    art.sign(at(p, 0, -0.065), 2.84, 0.63, 0.63, marker, true);
+    const markerArt = atElevation(art, grade(p));
+    markerArt.box(p, SIDEWALK + 1.39, 0.115, 2.78, 0.105, STEEL);
+    markerArt.box(p, SIDEWALK + 0.065, 0.24, 0.13, 0.23, DARK_STEEL);
+    markerArt.sign(at(p, 0, 0.065), 2.84, 0.63, 0.63, marker);
+    markerArt.sign(at(p, 0, -0.065), 2.84, 0.63, 0.63, marker, true);
     if (!portal) {
-      art.box(p, 2.31, 1.16, 0.29, 0.095, DARK_STEEL);
-      art.sign(at(p, 0, 0.052), 2.31, 1.15, 0.2875, plaque);
-      art.sign(at(p, 0, -0.052), 2.31, 1.15, 0.2875, plaque, true);
+      markerArt.box(p, 2.31, 1.16, 0.29, 0.095, DARK_STEEL);
+      markerArt.sign(at(p, 0, 0.052), 2.31, 1.15, 0.2875, plaque);
+      markerArt.sign(at(p, 0, -0.052), 2.31, 1.15, 0.2875, plaque, true);
     }
   }
   if (!portal) return;
@@ -456,6 +480,9 @@ function entrance(art, atlas, map, exit, stations, registry) {
   const frame = stainless ? 0xaab1ad : 0x737d75;
   const roof = stainless ? 0x77978e : 0x3d6759;
   const parapet = stainless ? 0x969d9b : 0xa6a498;
+  const base = grade(at(p, -length / 2, 0));
+  foundation(art, p, length, width, base + SIDEWALK, parapet);
+  art = atElevation(art, base);
   art.box(p, SIDEWALK + 0.016, length, 0.032, width, 0x343c3d);
   for (let i = 0; i < 7; i++) {
     const step = at(p, -length * 0.27 + i * length * 0.075, 0);
@@ -517,12 +544,13 @@ function busStop(art, atlas, map, stop, knownShelters, signs, shelters) {
   const circular = !citybus && stop.name === 'Middle Road Tsim Sha Tsui';
   const zh = stop.zh || (curb.edge.name && stop.name?.includes(curb.edge.name) ? curb.edge.zh : undefined);
   const flag = circular ? middleRoadFlag(atlas) : busSign(atlas, {...stop, zh}, citybus);
+  const stopArt = atElevation(art, grade(p));
   const w = circular ? 0.76 : 0.62, h = circular ? 0.95 : 0.827;
-  art.box(p, SIDEWALK + 1.03, 0.088, 2.06, 0.088, citybus ? 0x24456b : STEEL);
-  art.box(p, SIDEWALK + 0.075, 0.2, 0.15, 0.18, STEEL);
-  if (!circular) art.box(p, 2.17, w, h, 0.085, color);
-  art.sign(at(p, 0, 0.049), 2.17, w, h, flag);
-  art.sign(at(p, 0, -0.049), 2.17, w, h, flag, true);
+  stopArt.box(p, SIDEWALK + 1.03, 0.088, 2.06, 0.088, citybus ? 0x24456b : STEEL);
+  stopArt.box(p, SIDEWALK + 0.075, 0.2, 0.15, 0.18, STEEL);
+  if (!circular) stopArt.box(p, 2.17, w, h, 0.085, color);
+  stopArt.sign(at(p, 0, 0.049), 2.17, w, h, flag);
+  stopArt.sign(at(p, 0, -0.049), 2.17, w, h, flag, true);
 
   const hasShelter = stop.shelter === 'yes' || stop.shelter === true || nearby(knownShelters, p, 12);
   const majorStop = /Nathan Road|Salisbury Road|Hennessy Road|Des Voeux Road Central|Queensway|Gloucester Road/.test(curb.edge.name || '');
@@ -532,26 +560,33 @@ function busStop(art, atlas, map, stop, knownShelters, signs, shelters) {
   if (!shelter) return;
   indexBounds(shelters, shelter, shelter.x, shelter.z, shelter.x, shelter.z);
   const roof = citybus ? 0x678288 : 0x71837a;
+  const shelterBase = Math.max(...[-2.66, 0, 2.66].map(x => grade(at(shelter, x, .65))));
+  const shelterArt = atElevation(art, shelterBase);
   const beamColor = 0x78827f;
   for (const x of [-2.66, 0, 2.66]) {
     const back = at(shelter, x, 0.65);
-    art.box(back, SIDEWALK + 1.19, 0.13, 2.38, 0.14, beamColor);
-    art.box(at(back, 0, -0.40), 2.52, 0.097, 0.12, 1.20, beamColor);
+    const foot = grade(back) + SIDEWALK;
+    const postTop = shelterBase + SIDEWALK + 2.38;
+    art.box(back, (foot + postTop) / 2, 0.13, postTop - foot, 0.14, beamColor);
+    shelterArt.box(at(back, 0, -0.40), 2.52, 0.097, 0.12, 1.20, beamColor);
   }
-  canopy(art, shelter, 2.62, 6.05, 1.94, 0.19, roof);
-  art.box(at(shelter, 0, -0.94), 2.60, 6.11, 0.16, 0.095, beamColor);
-  art.box(at(shelter, 0, -0.996), 2.61, 6.12, 0.046, 0.018, color);
-  art.box(at(shelter, 0, 0.67), 1.44, 5.35, 1.38, 0.033, 0x718f89, true);
-  art.box(at(shelter, 0, 0.65), 0.76, 5.40, 0.079, 0.10, beamColor);
-  art.box(at(shelter, -1.58, 0.30), SIDEWALK + 0.48, 1.58, 0.115, 0.35, 0x9ba198);
-  art.box(at(shelter, -1.58, 0.31), SIDEWALK + 0.22, 0.11, 0.44, 0.28, beamColor);
+  canopy(shelterArt, shelter, 2.62, 6.05, 1.94, 0.19, roof);
+  shelterArt.box(at(shelter, 0, -0.94), 2.60, 6.11, 0.16, 0.095, beamColor);
+  shelterArt.box(at(shelter, 0, -0.996), 2.61, 6.12, 0.046, 0.018, color);
+  shelterArt.box(at(shelter, 0, 0.67), 1.44, 5.35, 1.38, 0.033, 0x718f89, true);
+  shelterArt.box(at(shelter, 0, 0.65), 0.76, 5.40, 0.079, 0.10, beamColor);
+  shelterArt.box(at(shelter, -1.58, 0.30), SIDEWALK + 0.48, 1.58, 0.115, 0.35, 0x9ba198);
+  const seatFoot = at(shelter, -1.58, 0.31);
+  const foot = grade(seatFoot) + SIDEWALK;
+  const seatBottom = shelterBase + SIDEWALK + 0.44;
+  art.box(seatFoot, (foot + seatBottom) / 2, 0.11, Math.max(0.04, seatBottom - foot), 0.28, beamColor);
   const header = atlas('bus-shelter', 192, 40, c => {
     c.fillStyle = '#ebc741';
     c.fillRect(0, 0, 192, 40);
     c.fillStyle = '#20282b';
     label(c, '巴士站  BUS STOP', 12, 29, 165, 23, 750);
   });
-  art.sign(at(shelter, 1.92, -0.999), 2.602, 1.18, 0.245, header, true);
+  shelterArt.sign(at(shelter, 1.92, -0.999), 2.602, 1.18, 0.245, header, true);
 }
 
 function bridgeStyle(p, bridge) {
@@ -588,43 +623,59 @@ function bridgePoints(points) {
 }
 
 function bridgeSupport(art, map, supports, p, deckY, style, width) {
-  if (map.roadClearance(p.x, p.z) < 0.85 || map.insideBuilding(p.x, p.z) || nearby(supports, p, 8.6)) return;
+  const foot = grade(p) + SIDEWALK;
+  if (deckY - foot <= 0.75 || map.roadClearance(p.x, p.z) < 0.85 || map.insideBuilding(p.x, p.z) || nearby(supports, p, 8.6)) return;
   indexBounds(supports, p, p.x, p.z, p.x, p.z);
-  art.box(p, SIDEWALK + 0.12, 1.02, 0.24, 1.27, 0x989d95);
-  art.box(p, (deckY + SIDEWALK - 0.51) / 2, 0.71, deckY - SIDEWALK - 0.51,
+  art.box(p, foot + 0.06, 1.02, 0.36, 1.27, 0x989d95);
+  art.box(p, (deckY + foot - 0.51) / 2, 0.71, deckY - foot - 0.51,
     width > 4 ? 0.95 : 0.78, style.deck);
   art.box(p, deckY - 0.66, 1.22, 0.31, Math.min(2.6, width - 0.45), style.deck);
 }
 
-function bridgeSpan(art, map, supports, span, width, y, style) {
+function bridgeSpan(art, map, supports, span, width, clearance, style) {
+  const start = grade(span);
+  const end = grade(at(span, span.length, 0));
+  const slope = (end - start) / span.length;
+  const pitch = Math.atan(slope);
+  const heightAt = p => start + ((p.x - span.x) * span.dx + (p.z - span.z) * span.dz) * slope;
+  const deckArt = {
+    box(p, y, length, height, width, color, transparent, roll) {
+      const run = length > .25;
+      art.box(p, y + heightAt(p), run ? length / Math.cos(pitch) : length, height, width,
+        color, transparent, roll, run ? pitch : 0);
+    },
+    beam: (a, y1, b, y2, ...args) => art.beam(a, y1 + heightAt(a), b, y2 + heightAt(b), ...args),
+    sign: (p, y, w, h, entry, flip) => art.sign(p, y + heightAt(p), w, h, entry, flip, pitch),
+  };
+  const y = clearance;
   const count = Math.max(1, Math.ceil(span.length / 5.7));
   const interval = span.length / count;
   for (let i = 0; i < count; i++) {
     const p = at(span, interval * (i + 0.5), 0);
     const deck = interval + 0.04;
-    art.box(p, y - 0.28, deck, 0.55, width, style.deck);
-    art.box(p, y + 0.023, deck, 0.052, width, 0x858d82);
+    deckArt.box(p, y - 0.28, deck, 0.55, width, style.deck);
+    deckArt.box(p, y + 0.023, deck, 0.052, width, 0x858d82);
     if (style.roofed) {
-      canopy(art, p, y + 2.82, deck, width + 0.43, style.truss ? 0.17 : 0.30, style.roof, false, 3);
-      art.box(at(p, -0.5 * interval + 0.10, 0), y + 2.77, 0.13, 0.11, width + 0.24, style.trim);
+      canopy(deckArt, p, y + 2.82, deck, width + 0.43, style.truss ? 0.17 : 0.30, style.roof, false, 3);
+      deckArt.box(at(p, -0.5 * interval + 0.10, 0), y + 2.77, 0.13, 0.11, width + 0.24, style.trim);
     }
     for (const side of [-1, 1]) {
       const edge = at(p, 0, side * (width / 2 - 0.075));
-      art.box(edge, y - 0.03, deck, 0.20, 0.12, style.trim);
-      art.box(edge, y + 1.06, deck, 0.055, 0.066, style.handrail);
-      art.box(edge, y + 0.26, deck, 0.045, 0.046, style.handrail);
-      if (style.glazed) art.box(edge, y + 0.62, deck - 0.04, 0.81, 0.042, 0x6f9590, true);
+      deckArt.box(edge, y - 0.03, deck, 0.20, 0.12, style.trim);
+      deckArt.box(edge, y + 1.06, deck, 0.055, 0.066, style.handrail);
+      deckArt.box(edge, y + 0.26, deck, 0.045, 0.046, style.handrail);
+      if (style.glazed) deckArt.box(edge, y + 0.62, deck - 0.04, 0.81, 0.042, 0x6f9590, true);
       else {
-        art.sign(at(edge, 0, 0.012), y + 0.65, interval, 0.80, style.rails);
-        art.sign(at(edge, 0, -0.012), y + 0.65, interval, 0.80, style.rails, true);
+        deckArt.sign(at(edge, 0, 0.012), y + 0.65, interval, 0.80, style.rails);
+        deckArt.sign(at(edge, 0, -0.012), y + 0.65, interval, 0.80, style.rails, true);
       }
       if (style.roofed) {
         const upright = at(edge, -0.5 * interval + 0.055, 0);
-        art.box(upright, y + 1.40, 0.14, 2.83, 0.14, style.trim);
-        art.box(at(edge, 0, side * 0.17), y + 2.79, deck, 0.12, 0.095, style.trim);
+        deckArt.box(upright, y + 1.40, 0.14, 2.83, 0.14, style.trim);
+        deckArt.box(at(edge, 0, side * 0.17), y + 2.79, deck, 0.12, 0.095, style.trim);
         if (style.truss && interval > 2.3) {
-          art.beam(upright, y + 0.04, at(edge, 0, 0), y + 2.70, 0.14, style.trim, 0.13);
-          art.beam(at(edge, 0, 0), y + 2.70, at(edge, 0.49 * interval, 0), y + 0.04, 0.14, style.trim, 0.13);
+          deckArt.beam(upright, y + 0.04, at(edge, 0, 0), y + 2.70, 0.14, style.trim, 0.13);
+          deckArt.beam(at(edge, 0, 0), y + 2.70, at(edge, 0.49 * interval, 0), y + 0.04, 0.14, style.trim, 0.13);
         }
       }
     }
@@ -634,7 +685,7 @@ function bridgeSpan(art, map, supports, span, width, y, style) {
     for (let i = 0; i <= samples; i++) {
       const p = at(span, span.length * i / samples, 0);
       if (i === 0 || i === samples || (i % 4 === 0) ||
-          map.roadClearance(p.x, p.z) < 2.2) bridgeSupport(art, map, supports, p, y, style, width);
+          map.roadClearance(p.x, p.z) < 2.2) bridgeSupport(art, map, supports, p, y + heightAt(p), style, width);
     }
   }
 }
@@ -650,18 +701,19 @@ function bridgeStairs(art, map, route, width, deckY, style, flipped) {
     length += span.length;
   }
   if (length < 4) return;
-  let slope = (deckY - SIDEWALK) / length;
-  slope = Math.min(slope, 0.71);
+  const landing = terrainHeight(...points.at(-1)) + SIDEWALK;
+  const slope = (deckY - landing) / length;
   for (const span of spans) {
     const count = Math.ceil(span.length / 0.34);
     const step = span.length / count;
     const sample = at(span, span.length / 2, 0);
     const sampleY = deckY - (span.offset + span.length / 2) * slope;
-    if (sampleY < 4.6 && map.roadClearance(sample.x, sample.z) < 0.15) return;
+    if (sampleY - grade(sample) < 4.6 && map.roadClearance(sample.x, sample.z) < 0.15) return;
     for (let i = 0; i < count; i++) {
       const p = at(span, step * (i + 0.5), 0);
       const y = deckY - (span.offset + step * i) * slope;
-      art.box(p, y - 0.18, step + 0.018, 0.36, width, style.deck);
+      const thickness = Math.max(.36, Math.abs(step * slope) + .04);
+      art.box(p, y - thickness / 2, step + 0.018, thickness, width, style.deck);
       art.box(at(p, step * 0.41, 0), y + 0.012, 0.048, 0.025, width - 0.08, 0xaaa695);
     }
     const a = deckY - span.offset * slope, b = a - span.length * slope;
@@ -708,9 +760,18 @@ function bridges(art, atlas, map, bridges) {
     const style = bridgeStyle(spans[0], bridge);
     style.rails = rails;
     const width = Math.max(1.55, Math.min(7, Number(bridge.width) || 3.65));
-    const deckY = 5.62 + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
-    for (const span of spans) bridgeSpan(art, map, supportSites, span, width, deckY, style);
-    for (const [x, z] of points) indexBounds(deckEnds, {x, z, deckY}, x - 4, z - 4, x + 4, z + 4);
+    const clearance = 5.62 + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
+    for (const span of spans) {
+      const pieces = Math.max(1, Math.ceil(span.length / 12));
+      for (let i = 0; i < pieces; i++) {
+        const a = at(span, span.length * i / pieces, 0);
+        const b = at(span, span.length * (i + 1) / pieces, 0);
+        bridgeSpan(art, map, supportSites, direction([a.x, a.z], [b.x, b.z]), width, clearance, style);
+      }
+    }
+    for (const [x, z] of points) {
+      indexBounds(deckEnds, {x, z, deckY: terrainHeight(x, z) + clearance}, x - 4, z - 4, x + 4, z + 4);
+    }
   }
   for (const bridge of stairs) {
     const points = bridge.p;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { height as terrainHeight } from './elevation.js';
 
 const sidewalk = .135;
 const box = new THREE.BoxGeometry(1, 1, 1);
@@ -36,9 +37,10 @@ function footprint(points, factor) {
   return points.map(([px, pz]) => [x + (px - x) * factor, z + (pz - z) * factor]);
 }
 
-function makeModel(scene, name) {
+function makeModel(scene, name, base) {
   const group = new THREE.Group();
   group.name = name;
+  group.position.y = base;
   const batches = new Map();
   const materials = new Map();
   const solids = new Map();
@@ -63,9 +65,9 @@ function makeModel(scene, name) {
     queue(color);
   }
 
-  function panel(face, offset, y, w, h, depth, color, projection = 0) {
+  function panel(face, offset, y, w, h, depth, color, projection = 0, atGrade = false) {
     const [x, z] = framePoint(face, offset, projection + depth / 2);
-    block(x, y, z, w, h, depth, color, face.angle);
+    block(x, atGrade ? y + terrainHeight(x, z) - base : y, z, w, h, depth, color, face.angle);
   }
 
   function beam(a, b, width, color) {
@@ -85,6 +87,16 @@ function makeModel(scene, name) {
   }
 
   function mass(points, low, high, color) {
+    if (low <= sidewalk) {
+      // Extend the walls below the lowest grade around the plinth.
+      for (const face of edges(points)) {
+        const steps = Math.max(1, Math.ceil(face.length / 5));
+        for (let step = 0; step <= steps; step++) {
+          const [x, z] = framePoint(face, face.length * (step / steps - .5));
+          low = Math.min(low, terrainHeight(x, z) - base - .4);
+        }
+      }
+    }
     const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
     const geometry = new THREE.ExtrudeGeometry(shape, { depth: high - low, bevelEnabled: false });
     geometry.rotateX(-Math.PI / 2);
@@ -202,7 +214,7 @@ function arches(model, face, offset, bottom, width, spring, rise, stone, glass) 
 }
 
 function clockTower(scene, building) {
-  const m = makeModel(scene, 'Tsim Sha Tsui Clock Tower');
+  const m = makeModel(scene, 'Tsim Sha Tsui Clock Tower', terrainHeight(...center(building.p)));
   const [x, z] = center(building.p);
   const brick = 0x994f3c, granite = 0xcebdab, dark = 0x56443a, roof = 0x4e584f;
   m.mass(footprint(building.p, 1.10), sidewalk, 1.4, granite);
@@ -235,8 +247,8 @@ function clockTower(scene, building) {
 }
 
 function chungking(scene, building) {
-  const m = makeModel(scene, 'Chungking Mansions, Nathan Road');
   const street = faceToward(building.p, -1, 0);
+  const m = makeModel(scene, 'Chungking Mansions, Nathan Road', terrainHeight(...framePoint(street, 0, .5)));
   const stone = 0x3c3835, gold = 0xbfa15d;
   const lobby = { ...street, length: 10.7 };
   m.panel(lobby, 0, 3.16, 10.7, 6.05, .68, stone);
@@ -251,7 +263,8 @@ function chungking(scene, building) {
 }
 
 function peninsula(scene, building, tower) {
-  const m = makeModel(scene, 'The Peninsula Hong Kong, Salisbury Road');
+  const m = makeModel(scene, 'The Peninsula Hong Kong, Salisbury Road',
+    terrainHeight(...framePoint(faceToward(building.p, 0, 1), 0)));
   const stone = 0xd8cdbd, pale = 0xe7dccd, lintel = 0xc7b9a5, glass = [0x503f37, 0x69716f, 0x454943, 0xa08a72];
   m.mass(building.p, sidewalk, 38.8, stone);
   const outer = footprint(building.p, 1.005);
@@ -294,7 +307,7 @@ function peninsula(scene, building, tower) {
 }
 
 function bankOfChina(scene, building) {
-  const m = makeModel(scene, 'Bank of China Tower, Garden Road');
+  const m = makeModel(scene, 'Bank of China Tower, Garden Road', terrainHeight(...center(building.p)));
   const p = building.p;
   const steel = 0xc5d7da, podium = 0xb6bbb9, tint = [0x52778d, 0x416176, 0x698e9e, 0x35576d];
   m.mass(p, sidewalk, 19, podium);
@@ -362,7 +375,8 @@ function bankOfChina(scene, building) {
 }
 
 function hsbc(scene, building) {
-  const m = makeModel(scene, 'HSBC Main Building, Queen’s Road Central');
+  const m = makeModel(scene, 'HSBC Main Building, Queen’s Road Central',
+    terrainHeight(...framePoint(faceToward(building.p, 0, -1), 0)));
   const p = [[-1102.08, 3254.91], [-1039.13, 3271.34], [-1053.50, 3326.16], [-1116.48, 3310.02]]
     .map(([x, z]) => building.p.reduce((best, point) =>
       Math.hypot(point[0] - x, point[1] - z) < Math.hypot(best[0] - x, best[1] - z) ? point : best));
@@ -423,7 +437,8 @@ function hsbc(scene, building) {
 }
 
 function court(scene, building) {
-  const m = makeModel(scene, 'Court of Final Appeal, Jackson Road');
+  const m = makeModel(scene, 'Court of Final Appeal, Jackson Road',
+    terrainHeight(...framePoint(faceToward(building.p, -1, 0), 0)));
   const p = building.p, [x, z] = center(p);
   const stone = 0xc4b6a3, trim = 0xe4d7be, recess = 0x343330, roof = 0x4a413c;
   m.mass(p, sidewalk, 12.4, stone);
@@ -471,7 +486,8 @@ function court(scene, building) {
 }
 
 function sogo(scene, building) {
-  const m = makeModel(scene, 'SOGO East Point Centre, Causeway Bay');
+  const m = makeModel(scene, 'SOGO East Point Centre, Causeway Bay',
+    terrainHeight(...framePoint(faceToward(building.p, 0, 1), 0)));
   const front = faceToward(building.p, 0, 1);
   const side = faceToward(building.p, 1, 0);
   const cream = 0xe6e4dd, silver = 0xbfc4c4;
@@ -493,14 +509,14 @@ function sogo(scene, building) {
     }
     for (let i = 0; i < count; i++) {
       const offset = ((i + .5) / count - .5) * face.length;
-      m.panel(face, offset, 2.8, Math.max(.2, face.length / count - .16), 5.25, .07, i % 3 === 1 ? 0x645b50 : 0x293338);
+      m.panel(face, offset, 2.8, Math.max(.2, face.length / count - .16), 5.25, .07, i % 3 === 1 ? 0x645b50 : 0x293338, 0, true);
       if (face.length > 10) {
-        m.panel(face, offset, 4.81, face.length / count - .24, .11, .12, 0xffefcf, .1)
-        m.panel(face, offset, 3.41, face.length / count - .24, .095, .12, silver, .09)
-        m.panel(face, offset, 2.37, .053, 2.04, .13, silver, .1)
-        m.panel(face, offset-.13, 1.65, .07, .84, .2, 0xeac797, .12)
+        m.panel(face, offset, 4.81, face.length / count - .24, .11, .12, 0xffefcf, .1, true)
+        m.panel(face, offset, 3.41, face.length / count - .24, .095, .12, silver, .09, true)
+        m.panel(face, offset, 2.37, .053, 2.04, .13, silver, .1, true)
+        m.panel(face, offset-.13, 1.65, .07, .84, .2, 0xeac797, .12, true)
       }
-      m.panel(face, offset, 1.0, Math.max(.2, face.length / count - .30), .67, .09, i % 3 === 1 ? 0x928e71 : 0x646c67, .08);
+      m.panel(face, offset, 1.0, Math.max(.2, face.length / count - .30), .67, .09, i % 3 === 1 ? 0x928e71 : 0x646c67, .08, true);
     }
     m.panel(face, 0, 5.65, face.length + .25, .60, 1.60, cream);
     m.panel(face, 0, 74.7, face.length, 1.4, .28, silver);
@@ -518,7 +534,8 @@ function sogo(scene, building) {
 }
 
 function argyle(scene, southern, northern, podiums) {
-  const m = makeModel(scene, 'Argyle Centre, Nathan Road and Argyle Street');
+  const m = makeModel(scene, 'Argyle Centre, Nathan Road and Argyle Street',
+    terrainHeight(...framePoint(faceToward(southern.p, -1, 0), 0)));
   const glass = 0x3c565d, stone = 0xa89b8e, cream = 0xc9bdae;
   for (const building of [southern, northern].filter(Boolean)) {
     m.mass(building.p, 13.1, building.h, glass);
@@ -535,8 +552,8 @@ function argyle(scene, southern, northern, podiums) {
       for (let i = 0; i < count; i++) {
         const offset = ((i + .5) / count - .5) * face.length;
         const width = face.length / count * .91;
-        m.panel(face, offset, 2.1, width, 3.77, .06, [0x665744, 0x615a43, 0x263e46, 0x322620][i % 4]);
-        m.panel(face, offset, 3.67, width, .65, .25, [0x84703e, 0x696a51, 0x4a495a, 0x5c3437][i % 4]);
+        m.panel(face, offset, 2.1, width, 3.77, .06, [0x665744, 0x615a43, 0x263e46, 0x322620][i % 4], 0, true);
+        m.panel(face, offset, 3.67, width, .65, .25, [0x84703e, 0x696a51, 0x4a495a, 0x5c3437][i % 4], 0, true);
       }
       m.panel(face, 0, 4.32, face.length + .15, .54, 1.2, cream);
       if (face.nx < -.6 || face.nz > .7) {

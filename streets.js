@@ -1,5 +1,7 @@
 import {phase} from './signals.js'
 import * as THREE from 'three';
+import {height as terrainHeight} from './elevation.js';
+import {drapePolygon} from './drape.js';
 
 const CELL = 16;
 const TILE = 112;
@@ -201,16 +203,37 @@ function makeGeometryBatches(group, clip) {
       batches.set(id, batch);
     }
 
+    const color = material.vertexColors ? getColor(hex) : null;
+    if (material === paint || material.userData.groundPaint) {
+      for (let i = 2; i < points.length; i++) {
+        const triangle = [0, i - 1, i].map(j => uv ? [...points[j], ...uv[j]] : points[j]);
+        drapePolygon(triangle, piece => {
+          append(batch, piece, color, uv ? piece.map(p => p.slice(3)) : undefined);
+        });
+      }
+      return;
+    }
+    append(batch, points, color, uv, normal, indices);
+  }
+
+  function append(batch, points, color, uv, normal, indices) {
+    const {tileX, tileZ} = batch;
     if (!normal) {
-      const [a, b, c] = points;
-      const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
-      const v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
-      const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
-      const divisor = Math.hypot(...n) || 1;
-      normal = n.map(value => value / divisor);
+      const a = points[0];
+      normal = [0, 0, 0];
+      for (let i = 2; i < points.length; i++) {
+        const b = points[i - 1], c = points[i];
+        const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
+        const v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+        const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+        const length = Math.hypot(...n);
+        if (length > 1e-8) {
+          normal = n.map(value => value / length);
+          break;
+        }
+      }
     }
     const first = batch.pos.length / 3;
-    const color = material.vertexColors ? getColor(hex) : null;
     for (const [i, p] of points.entries()) {
       batch.pos.push(p[0] - tileX, p[1], p[2] - tileZ);
       const n = Array.isArray(normal[0]) ? normal[i] : normal;
@@ -251,7 +274,7 @@ function makeIllustrator(draw) {
     let verts = points.map(p => point(p.x, p.z, y));
     const [a, b, c] = verts;
     if ((b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]) < 0) verts = verts.reverse();
-    face(paint, verts, color, undefined, [0, 1, 0]);
+    face(paint, verts, color);
   }
 
   function stripe(a, b, width, color, y) {
@@ -273,13 +296,14 @@ function makeIllustrator(draw) {
     }
   }
 
-  function box(p, y, length, width, height, color, material = fixture) {
+  function box(p, y, length, width, height, color, grade) {
     const corners = [
       move(p, -length/2, -width/2), move(p, -length/2, width/2),
       move(p, length/2, width/2), move(p, length/2, -width/2),
     ];
-    const a = corners.map(c => point(c.x, c.z, y));
-    const b = corners.map(c => point(c.x, c.z, y + height));
+    const material = fixture;
+    const a = corners.map(c => point(c.x, c.z, y + (grade ? grade(c) : 0)));
+    const b = a.map(([x, base, z]) => point(x, z, base + height));
     face(material, b, color);
     face(material, a.slice().reverse(), color);
     for (let i = 0; i < 4; i++) {
@@ -470,7 +494,7 @@ function paintText(draw) {
   material.userData.groundPaint = true;
   return p => {
     const verts = [move(p, -2.15, -1.15), move(p, -2.15, 1.15), move(p, 2.15, 1.15), move(p, 2.15, -1.15)];
-    draw.face(material, verts.map(v => point(v.x, v.z, 0.03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 0]);
+    draw.face(material, verts.map(v => point(v.x, v.z, 0.03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   };
 }
 
@@ -525,9 +549,10 @@ function streetSigns(draw, art) {
   return (p, road) => {
     const width = THREE.MathUtils.clamp((road.en?.length || 11) * 0.072 + 0.32, 1.02, 2.02);
     const height = 0.43;
-    const level = 2.25;
+    const ground = terrainHeight(p.x, p.z);
+    const level = ground + 2.25;
     const {material, uv} = artFor(road);
-    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, level + 0.16), 0.042, 0.041, POLE);
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, level + 0.16), 0.042, 0.041, POLE);
     art.box(p, level, 0.043, width, height, SIGNAL);
     for (const dir of [1, -1]) {
       const left = move(p, dir * 0.0234, dir * width / 2);
@@ -552,9 +577,10 @@ function makeFurniture(net, art) {
   }
 
   function signal(p, green, pedestrian) {
-    const bottom = 2.43;
-    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, 3.71), 0.069, 0.064, POLE);
-    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, SIDEWALK + 0.19), 0.115, 0.088, GALVANIZED);
+    const ground = terrainHeight(p.x, p.z);
+    const bottom = ground + 2.43;
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, ground + 3.71), 0.069, 0.064, POLE);
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, ground + SIDEWALK + 0.19), 0.115, 0.088, GALVANIZED);
     const board = move(p, 0.08, 0);
     Object.assign(board, {dx: p.dx, dz: p.dz});
     art.box(board, bottom - 0.08, 0.075, 0.42, 1.1, 0x242820);
@@ -572,12 +598,12 @@ function makeFurniture(net, art) {
     if (!pedestrian) return;
     const base = {x: p.x, z: p.z, dx: p.dz, dz: -p.dx};
     const h = { ...move(base, 0.13, 0), dx: base.dx, dz: base.dz };
-    art.box(h, 1.92, 0.20, 0.206, 0.47, SIGNAL);
+    art.box(h, ground + 1.92, 0.20, 0.206, 0.47, SIGNAL);
     const front = {...move(h, 0.102, 0), dx: h.dx, dz: h.dz};
-    art.lens(front, 2.26, 0.061, green ? 0x0000ff : 0xffff00);
-    art.lens(front, 2.04, 0.061, green ? 0xff0000 : 0xff00ff);
+    art.lens(front, ground + 2.26, 0.061, green ? 0x0000ff : 0xffff00);
+    art.lens(front, ground + 2.04, 0.061, green ? 0xff0000 : 0xff00ff);
     const button = {...move(base, 0.085, 0), dx: base.dx, dz: base.dz};
-    art.box(button, 1.07, 0.10, 0.14, 0.20, 0xb89731);
+    art.box(button, ground + 1.07, 0.10, 0.14, 0.20, 0xb89731);
   }
 
   function railing(arm, approach) {
@@ -593,24 +619,34 @@ function makeFurniture(net, art) {
       const l = Math.hypot(ends[1].x - ends[0].x, ends[1].z - ends[0].z);
       const base = {...middle, dx: d.x, dz: d.z};
       const coat = road.main ? 0x527067 : GALVANIZED;
-      art.box(base, 1.13, l, 0.045, 0.042, coat);
-      art.box(base, 0.46, l, 0.035, 0.034, coat);
+      const startHeight = terrainHeight(ends[0].x, ends[0].z);
+      const endHeight = terrainHeight(ends[1].x, ends[1].z);
+      const grade = c => startHeight + (endHeight - startHeight) *
+        ((c.x - ends[0].x) * d.x + (c.z - ends[0].z) * d.z) / l;
+      art.box(base, 1.13, l, 0.045, 0.042, coat, grade);
+      art.box(base, 0.46, l, 0.035, 0.034, coat, grade);
       for (let i = 0; i <= 12; ++i) {
         const column = {...move(base, l * (i / 12 - 0.5), 0), dx: d.x, dz: d.z};
         const isPost = i % 6 === 0;
-        if (isPost) art.box(column, SIDEWALK, 0.056, 0.057, 1.065, coat);
-        else art.rod(point(column.x, column.z, 0.48), point(column.x, column.z, 1.135), 0.015, 0.015, coat, 4);
+        const ground = grade(column);
+        if (isPost) {
+          const foot = Math.min(ground + SIDEWALK, terrainHeight(column.x, column.z) + SIDEWALK);
+          art.box(column, foot, 0.056, 0.057, ground + SIDEWALK + 1.065 - foot, coat);
+        } else {
+          art.rod(point(column.x, column.z, ground + 0.48), point(column.x, column.z, ground + 1.135), 0.015, 0.015, coat, 4);
+        }
       }
     }
   }
 
   function lamp(p, side, major) {
-    const h = major ? 9.15 : 7.2;
+    const ground = terrainHeight(p.x, p.z);
+    const h = ground + (major ? 9.15 : 7.2);
     const it = major ? 2.24 : 1.38;
     const q = move(p, 0, -side * it);
     const curve = move(p, 0, -side * 0.55);
-    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, h - 0.82), major ? 0.105 : 0.083, 0.054, GALVANIZED);
-    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, SIDEWALK + 0.20), 0.142, 0.12, POLE);
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, h - 0.82), major ? 0.105 : 0.083, 0.054, GALVANIZED);
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, ground + SIDEWALK + 0.20), 0.142, 0.12, POLE);
     art.rod(point(p.x, p.z, h - 0.82), point(curve.x, curve.z, h - 0.2), 0.055, 0.047, GALVANIZED);
     art.rod(point(curve.x, curve.z, h - 0.2), point(q.x, q.z, h), 0.047, 0.038, GALVANIZED);
     const casePosition = {...q, dx: p.dz * side, dz: -p.dx * side};
@@ -619,8 +655,9 @@ function makeFurniture(net, art) {
   }
 
   function utility(p) {
-    const y = SIDEWALK + 0.055;
-    art.box(p, SIDEWALK, 0.49, 0.87, 0.072, 0x878780);
+    const ground = terrainHeight(p.x, p.z);
+    const y = ground + SIDEWALK + 0.055;
+    art.box(p, ground + SIDEWALK, 0.49, 0.87, 0.072, 0x878780);
     art.box(p, y, 0.46, 0.79, 0.94, 0x69756c);
     art.box(p, y + 0.94, 0.50, 0.83, 0.049, 0x5a665e);
     const face = {...move(p, 0.235, 0), dx: p.dx, dz: p.dz};

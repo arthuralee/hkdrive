@@ -1,3 +1,4 @@
+import {height as terrain} from './elevation.js'
 import * as T from 'three';
 
 const COUNT = 40, CROSSERS = 22;
@@ -181,7 +182,7 @@ export function pedestrians(scene, data) {
       const swing = Math.sin(step);
       const bob = -0.008 + Math.abs(swing) * 0.026;
       const px = r.x + r.dx * offset, pz = r.z + r.dz * offset;
-      const elevation = r.span ? GROUND*Math.max(0,1-Math.min(progress,1-progress)*17) : GROUND;
+      const elevation = terrain(px,pz) + (r.span ? GROUND*Math.max(0,1-Math.min(progress,1-progress)*17) : GROUND);
       figure.position.set(px, elevation + bob, pz);
       figure.rotation.y = Math.atan2(r.dx, r.dz) + (forward ? 0 : Math.PI);
       figure.scale.set(r.size * r.build, r.size, r.size);

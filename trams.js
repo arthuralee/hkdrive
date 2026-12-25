@@ -1,3 +1,5 @@
+import {height as terrain} from './elevation.js'
+import {drapeTriangles,drapeLines} from './drape.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -436,8 +438,9 @@ function staticTrack(scene, tracks, stops, net) {
     batches.push({ x: tile.x, z: tile.z, group })
     if (tile.rails.length) {
       const rails = new T.BufferGeometry()
-      rails.setAttribute('position', new T.Float32BufferAttribute(tile.rails, 3))
-      rails.setAttribute('color', new T.Float32BufferAttribute(tile.colors, 3))
+      const bed = drapeTriangles(tile.rails,tile.colors)
+      rails.setAttribute('position', new T.Float32BufferAttribute(bed.positions, 3))
+      rails.setAttribute('color', new T.Float32BufferAttribute(bed.colors, 3))
       rails.computeVertexNormals()
       const mesh = new T.Mesh(rails, steel)
       mesh.receiveShadow = true
@@ -445,23 +448,26 @@ function staticTrack(scene, tracks, stops, net) {
     }
     const props = tile.props.finish()
     if (props) {
+      const vertices=props.attributes.position
+      for(let i=0;i<vertices.count;i++)
+        vertices.setY(i,vertices.getY(i)+terrain(vertices.getX(i),vertices.getZ(i)))
       const mesh = new T.Mesh(props, solid)
       mesh.receiveShadow = true
       group.add(mesh)
     }
     if (tile.wires.length) {
       const geometry = new T.BufferGeometry()
-      geometry.setAttribute('position', new T.Float32BufferAttribute(tile.wires, 3))
+      geometry.setAttribute('position', new T.Float32BufferAttribute(drapeLines(tile.wires), 3))
       group.add(new T.LineSegments(geometry, wire))
     }
     for (const { x, z, yaw, signMaterial } of tile.signs) {
       const front = new T.Mesh(signPlane, signMaterial || sign)
       front.scale.x = signMaterial ? 2.6 : 1
       front.rotation.y = yaw + Math.PI / 2
-      front.position.set(x + 0.055 * Math.cos(yaw), 2.37, z - 0.055 * Math.sin(yaw))
+      front.position.set(x + 0.055 * Math.cos(yaw), terrain(x,z)+2.37, z - 0.055 * Math.sin(yaw))
       const back = front.clone()
       back.rotation.y += Math.PI
-      back.position.set(x - 0.055 * Math.cos(yaw), 2.37, z + 0.055 * Math.sin(yaw))
+      back.position.set(x - 0.055 * Math.cos(yaw), terrain(x,z)+2.37, z + 0.055 * Math.sin(yaw))
       group.add(front, back)
     }
     scene.add(group)
@@ -756,7 +762,10 @@ export function trams(scene, data, net) {
       car.labels.material = labels.get(id)
       sample(car.trail, distance + 1.52, front)
       sample(car.trail, distance - 1.52, rear)
-      car.model.position.set((front.x + rear.x) / 2, 0, (front.z + rear.z) / 2)
+      const fy=terrain(front.x,front.z), ry=terrain(rear.x,rear.z)
+      car.model.rotation.order='YXZ'
+      car.model.rotation.x=-Math.atan2(fy-ry,3.04)
+      car.model.position.set((front.x + rear.x) / 2, (fy+ry)/2, (front.z + rear.z) / 2)
       car.model.rotation.y = Math.atan2(front.x - rear.x, front.z - rear.z)
     }
     return rail

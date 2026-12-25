@@ -24,7 +24,7 @@ export const places=[
  ['Stanley','赤柱','Stanley Main Street',4290,10140,140],
  ['Pok Fu Lam','薄扶林','Pok Fu Lam Road',-3440,5130,155],
  ['Mid-Levels','半山區','Robinson Road',-1880,3340,80],
- ['The Peak','山頂','Peak Road',-2080,4370,280],
+ ['The Peak','山頂','Peak Road',-2050,4478,117],
  ['Tai Hang','大坑','Tai Hang Road',2230,4000,180],
  ['Cyberport','數碼港','Cyberport Road',-3870,5720,160],
  ['Chung Hom Kok','舂坎角','Chung Hom Kok Road',3390,9770,90],

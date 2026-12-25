@@ -1,3 +1,6 @@
+import {height,setTerrain} from './elevation.js'
+import {seat,incline,gravity} from './grade.js'
+import {boreHeight} from './bore.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface,suspension} from './medians.js'
 import {places,locate} from './places.js'
@@ -19,7 +22,7 @@ const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,2
 async function main(){
  const mobile=matchMedia('(pointer:coarse)').matches
  let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:!mobile,powerPreference:'high-performance',alpha:false})
- let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.12,1600),quality=!mobile,slow=0,autoScale=1
+ let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.16,6300),quality=!mobile,slow=0,autoScale=1
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
@@ -74,8 +77,11 @@ async function main(){
   renderer.shadowMap.needsUpdate=true
  }
  addEventListener('resize',resize);resize()
- const res=await fetch('kowloon.bin');if(!res.ok)throw Error('Map download failed. Reload to try again.')
+ const [res,dem]=await Promise.all(['kowloon.bin','terrain.bin'].map(url=>fetch(url)))
+ if(!res.ok||!dem.ok)throw Error('Map download failed. Reload to try again.')
  const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
+ const samples=gunzipSync(new Uint8Array(await dem.arrayBuffer()))
+ setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
  const net=network(data)
  const median=medianSurface(net,data)
  const signals=[]
@@ -91,14 +97,14 @@ async function main(){
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
  await step('Mapping Hong Kong…')
- const sky=environment(scene),ground=surface(world,data),green=foliage(world,data.trees.filter(([x,z])=>{
+ const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,data.trees.filter(([x,z])=>{
   if(Math.abs(x-1500)<147&&Math.abs(z-3310)<52)return false
   if(x>1020&&x<1420&&z>1000&&z<3020){
    const tunnel=net.nearest(x,z,null,e=>e.r.en==='Cross-Harbour Tunnel')
    if(tunnel?.d<12)return false
   }
   return true
- }))
+ }).concat(ground.woods))
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
@@ -172,6 +178,8 @@ async function main(){
   else if(w){p.v+=dt*(7.7-speed*.129);reverseWait=0}
   else if(s){if(reverseWait<=0)p.v=Math.max(-10,p.v-dt*5);else reverseWait-=dt}
   else{reverseWait=0;p.v=Math.sign(p.v)*Math.max(0,speed-dt*(.63+.032*speed))}
+  const grade=incline(p,near.e.r.tunnel?boreHeight:height)
+  p.v=gravity(p.v,grade,dt)
   p.v-=p.v*speed*.0024*dt
   const damp=1-Math.exp(-dt*(steer?6.7:10.5))
   p.steer=lerp(p.steer,steer,damp)
@@ -216,7 +224,11 @@ async function main(){
   yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
   if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim)
-  hero.position.set(p.x,under?.217:.017+p.lift,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.x=p.pitch;hero.rotation.z=p.roll+p.steer*Math.min(speed/340,.04)
+  const floor=under?boreHeight:height
+  p.altitude=seat(hero,p,under)
+  p.grade=incline(p,floor,6)
+  hero.rotation.z+=p.steer*Math.min(speed/340,.04)
+  for(const car of trafficSim.cars)if(car.model.visible)seat(car.model,car,car.e.r.tunnel)
   hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351;if(i<2)w.rotation.y=-p.steer*.34})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   let a=(view===1?p.ang:yaw)+orbit
@@ -236,7 +248,16 @@ async function main(){
    camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
    target.set(p.x+Math.sin(a)*5.5,1.12+look*2,p.z-Math.cos(a)*5.5)
   }
-  if(under){camera.position.y=Math.min(4.12,camera.position.y+.2);target.y+=.2}
+  // Follow the grade along the view axis, including when looking sideways.
+  // Sample across a longer baseline than the axles to smooth out grid edges.
+  const sx=Math.sin(a),sz=-Math.cos(a),span=view===1?5:8
+  const slope=(floor(p.x+sx*span,p.z+sz*span)-floor(p.x-sx*span,p.z-sz*span))/(2*span)
+  const delta=pt=>slope*((pt.x-p.x)*sx+(pt.z-p.z)*sz)
+  const local=floor(camera.position.x,camera.position.z)+(under?.2:0)
+  camera.position.y+=p.altitude+delta(camera.position)
+  camera.position.y=Math.max(local+.9,camera.position.y)
+  if(under)camera.position.y=Math.min(local+4.12,camera.position.y)
+  target.y+=p.altitude+delta(target)
   camera.position.y+=p.lift*(view===1?1:.55);target.y+=p.lift*.5
   if(jolt>.0001){
    camera.position.y+=jolt*Math.sin((sim-lastCrash)*82)
@@ -250,7 +271,7 @@ async function main(){
    let g=m.geometry;if(!g)continue
    if(!g.boundingSphere)g.computeBoundingSphere()
    const center=g.boundingSphere.center
-   m.visible=Math.hypot(center.x+m.position.x-p.x,center.z+m.position.z-p.z)<g.boundingSphere.radius+(group===city?(quality?465:340):(quality?198:140))
+   m.visible=Math.hypot(center.x+m.position.x-p.x,center.z+m.position.z-p.z)<g.boundingSphere.radius+(group===city?((quality?465:340)+Math.min(500,Math.max(0,(p.altitude-20)*3))):(quality?198:140))
   }
   if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}renderer.render(scene,camera)
  }

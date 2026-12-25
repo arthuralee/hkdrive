@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { height as terrainHeight } from './elevation.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -494,29 +495,32 @@ function shops(batch, edge, ground, random, clearance, commercial, details) {
   for (let shop = 0; shop < shopCount; shop++) {
     const u0 = shop * width;
     const u1 = u0 + width;
+    const [x, , z] = edge.point((u0 + u1) / 2, 0);
+    const grade = terrainHeight(x, z);
+    const shopEdge = {point: (u, y, d = 0) => edge.point(u, y + grade, d)};
     const gap = Math.min(.38, width * .08);
     const sign = Math.floor(random() * SIGNS.length);
     const facade = 18 + Math.floor(random() * 6);
     const ornament = randomSource(Math.floor(random() * 4294967296));
     if (!details) {
-      panel(batch, edge, u0, u1, .05, ground, 0, facade);
-      panel(batch, edge, u0 + gap, u1 - gap, ground * .69, ground * .94, .105, 32 + sign);
+      panel(batch, shopEdge, u0, u1, .05, ground, .014, facade);
+      panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .69, ground * .94, .105, 32 + sign);
       continue;
     }
     if (clearance > 1.6 && ornament() < .42) {
       const awning = ornament() < .5 ? 28 : 29;
-      batch.face([edge.point(u0 + gap, ground * .65, .03), edge.point(u0 + gap, ground * .57, 1.18), edge.point(u1 - gap, ground * .57, 1.18), edge.point(u1 - gap, ground * .65, .03)], awning, 0xffffff, 1, 1);
-      panel(batch, edge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
+      batch.face([shopEdge.point(u0 + gap, ground * .65, .03), shopEdge.point(u0 + gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .65, .03)], awning, 0xffffff, 1, 1);
+      panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
     }
-    if (ornament() > .52) beam(batch, edge, u0 + .04, u0 + gap, .03, ground * .7, 0, .12, 0, 0xc0aa8d);
+    if (ornament() > .52) beam(batch, shopEdge, u0 + .04, u0 + gap, .03, ground * .7, 0, .12, 0, 0xc0aa8d);
     if (ornament() < .32 && clearance > 1.6 && width > 3.3) {
       const base = Math.max(4.15, ground * .89);
       const rise = 2.7 + ornament() * 1.5;
       const support = u0 + width * .72;
       const reach = Math.min(clearance + 1.2, 2.2 + ornament() * 1.4);
-      beam(batch, edge, support - .06, support + .06, base + rise - .32, base + rise - .19, 0, reach, 0, 0x59574f);
-      beam(batch, edge, support - .04, support + .04, base + .24, base + .31, 0, reach, 0, 0x716c62);
-      const lateral = {point: (d, y, thickness = 0) => edge.point(support - thickness, y, d)};
+      beam(batch, shopEdge, support - .06, support + .06, base + rise - .32, base + rise - .19, 0, reach, 0, 0x59574f);
+      beam(batch, shopEdge, support - .04, support + .04, base + .24, base + .31, 0, reach, 0, 0x716c62);
+      const lateral = {point: (d, y, thickness = 0) => shopEdge.point(support - thickness, y, d)};
       beam(batch, lateral, .58, reach, base, base + rise, -.085, .085, 48 + sign, 0xf7e7d1, 0, 1, true);
     }
   }
@@ -557,7 +561,7 @@ function signedArea(points) {
   return area / 2;
 }
 
-function rooftop(batch, points, center, height, area, edges, random, style, details) {
+function rooftop(batch, points, center, height, area, edges, random, style, details, buildingHeight) {
   const roofColor = [0xc8bbb2, 0xb2ad9f, 0xbeb9aa, 0xb6bab0][Math.floor(random() * 4)];
   if (!details) {
     const triangles = THREE.ShapeUtils.triangulateShape(points.map(p => new THREE.Vector2(p[0], p[1])), []);
@@ -568,7 +572,7 @@ function rooftop(batch, points, center, height, area, edges, random, style, deta
     }
     return;
   }
-  if (height < 5 || area < 27) return;
+  if (buildingHeight < 5 || area < 27) return;
   const parapet = style.relief === 'glass' ? .46 : .54;
   for (const edge of edges) {
     if (edge.length < .6) continue;
@@ -625,11 +629,21 @@ function prepareBuilding(building, findRoad) {
   const tint = style.tones[Math.floor(random() * style.tones.length)];
   const ground = Math.min(height * .71, height < 8 ? 3.3 : office || commercial ? 5.3 : 4.0);
   const floorCount = Math.max(1, Math.round((height - ground) / style.floor));
+  let base = -Infinity;
   const edges = points.map((point, i) => {
     const edge = edgeFrame(point, points[(i + 1) % points.length]);
+    let minGrade = Infinity;
+    const steps = Math.max(1, Math.ceil(edge.length / 8));
+    for (let step = 0; step <= steps; step++) {
+      const [sx, , sz] = edge.point(edge.length * step / steps, 0);
+      const grade = terrainHeight(sx, sz);
+      base = Math.max(base, grade);
+      minGrade = Math.min(minGrade, grade);
+    }
     const road = edge.length >= 3 ? findRoad(edge) : undefined;
     const frontage = road && road.clearance < 11.5 && road.clearance > -.7 && ground > 2.6 && !monumental;
     return Object.assign(edge, {
+      minGrade,
       road,
       columns: Math.max(1, Math.round(edge.length / style.bay)),
       tile: style.tiles[Math.floor(random() * style.tiles.length)],
@@ -637,28 +651,30 @@ function prepareBuilding(building, findRoad) {
       seed: Math.floor(random() * 4294967296),
     });
   });
-  return {points, center, height, area: Math.abs(area), seed, commercial, office, style, tint, ground, floorCount, edges};
+  return {points, center, base, height, area: Math.abs(area), seed, commercial, office, style, tint, ground, floorCount, edges};
 }
 
 function drawBuilding(batch, building, details) {
-  const {points, center, height, area, seed, commercial, office, style, tint, ground, floorCount, edges} = building;
+  const {points, center, base, height, area, seed, commercial, office, style, tint, ground, floorCount, edges} = building;
   const floorHeight = (height - ground) / floorCount;
   for (const edge of edges) {
     if (edge.length < .09) continue;
     const {road, columns, tile, storefront} = edge;
     if (!details) {
-      panel(batch, edge, 0, edge.length, ground, height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, tint, columns, floorCount);
-      if (!storefront) panel(batch, edge, 0, edge.length, .01, ground, 0, office && road ? 13 : 26, tint, columns, 1);
+      panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, tint, columns, floorCount);
+      const wallTile = !storefront && office && road ? 13 : 26;
+      panel(batch, edge, 0, edge.length, base + .01, base + ground, 0, wallTile, tint, columns, 1);
+      panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, tint, columns, 1);
       if (height >= 6 && edge.length > 2.2 && style.relief !== 'glass') {
-        panel(batch, edge, 0, edge.length, height - .37, height - .03, .018, 26, tint, columns, 1);
+        panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, tint, columns, 1);
       }
     }
     if (storefront) shops(batch, edge, ground, randomSource(edge.seed), road.clearance, commercial, details);
     if (details && road && road.clearance < 8.5 && height > 8 && area >= 35) {
-      relief(batch, edge, ground, floorCount, floorHeight, columns, style.relief, tint, randomSource(edge.seed));
+      relief(batch, edge, base + ground, floorCount, floorHeight, columns, style.relief, tint, randomSource(edge.seed));
     }
   }
-  rooftop(batch, points, center, height, area, edges, randomSource(seed), style, details);
+  rooftop(batch, points, center, base + height, area, edges, randomSource(seed), style, details, height);
 }
 
 function addToChunk(chunks, building, size) {
@@ -687,16 +703,18 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   group.update=(x,z,budget=2)=>{
     if(Math.hypot(x-lx,z-lz)>14){
       lx=x;lz=z;queue=[];
+      const radius = 620 + Math.min(500, Math.max(0, (terrainHeight(x, z) - 20) * 3));
+      const reach = Math.ceil(radius / size);
       for(const [k,t] of active){
         const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
-        if(d<735)continue;
+        if(d<radius+115)continue;
         for(const mesh of [t.base,t.detail])if(mesh){group.remove(mesh);mesh.geometry.dispose()}
         active.delete(k)
       }
-      for(let a=Math.floor(x/size)-5;a<=Math.floor(x/size)+5;a++)for(let b=Math.floor(z/size)-5;b<=Math.floor(z/size)+5;b++){
+      for(let a=Math.floor(x/size)-reach;a<=Math.floor(x/size)+reach;a++)for(let b=Math.floor(z/size)-reach;b<=Math.floor(z/size)+reach;b++){
         const key=a+1000*b,t=tiles.get(key);if(!t)continue
         const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
-        if(d>620)continue;
+        if(d>radius)continue;
         if(!active.has(key)||(!active.get(key).detailed&&d<245))queue.push({t,d,key})
       }
       queue.sort((a,b)=>a.d-b.d)
