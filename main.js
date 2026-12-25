@@ -1,3 +1,4 @@
+import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface,suspension} from './medians.js'
 import {places,locate} from './places.js'
 import {trams} from './trams.js'
@@ -23,7 +24,48 @@ async function main(){
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
  let jolt=0,lastCrash=-1
- let ctx=null,volume,motor,filter,sound=false
+ const assets=preload()
+ let ctx=null,stage=null,sound=false,muted=false,level=.8,drive=driveState()
+ try{
+  muted=localStorage.getItem('hk-muted')==='1'
+  const saved=localStorage.getItem('hk-level')
+  if(saved!==null&&Number.isFinite(+saved))level=clamp(+saved,.01,1)
+ }catch{}
+ function syncAudio(){
+  const active=sound&&!sceneMode&&!document.hidden
+  stage?.volume(active?level:0)
+  soundIcon(sound)
+  $('audio').setAttribute('aria-pressed',String(sound))
+ }
+ function startAudio(){
+  if(muted)return
+  try{
+   if(!ctx){
+    const Audio=window.AudioContext||window.webkitAudioContext
+    if(!Audio){tell('Audio unavailable');return}
+    ctx=new Audio({latencyHint:'interactive'})
+    stage=soundStage(ctx,assets)
+    stage.ready.then(results=>{if(results.includes(false))tell('Some sounds could not load')})
+   }
+   if(ctx.state!=='running')ctx.resume().catch(()=>{sound=false;syncAudio()})
+   sound=true;syncAudio()
+  }catch(err){console.warn('Audio unavailable',err);sound=false;syncAudio()}
+ }
+ function audio(){
+  muted=sound
+  if(!muted&&level===0){level=.8;$('volume').value=80}
+  if(muted){sound=false;syncAudio()}else startAudio()
+  try{localStorage.setItem('hk-muted',muted?'1':'0')}catch{}
+ }
+ $('volume').value=Math.round(level*100)
+ $('volume').oninput=e=>{
+  level=+e.target.value/100
+  if(level>0){muted=false;startAudio()}else{muted=true;sound=false;syncAudio()}
+  try{
+   localStorage.setItem('hk-level',String(level||.8))
+   localStorage.setItem('hk-muted',muted?'1':'0')
+  }catch{}
+ }
  function resize(){
   let w=innerWidth,h=innerHeight
   renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((quality?2100000:930000)/w/h),quality?1.65:1.2)*autoScale);renderer.setSize(w,h,false)
@@ -36,6 +78,13 @@ async function main(){
  const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
  const net=network(data)
  const median=medianSurface(net,data)
+ const signals=[]
+ for(const n of net.nodes.values()){
+  const edge=n.out.find(e=>!e.r.tunnel)
+  if(!n.signal||!edge)continue
+  const offset=edge.r.w/2+.54
+  signals.push({x:n.x+edge.dz*offset,z:n.z-edge.dx*offset,north:Math.abs(edge.dz)>=Math.abs(edge.dx)})
+ }
  const query=new URLSearchParams(location.search)
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const spawn=locate(net,placeFor('start')||places[0])
@@ -66,45 +115,20 @@ async function main(){
  function change(mode){
   sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
   $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
-  if(volume)volume.gain.setTargetAtTime(mode||!sound?0:.052,ctx.currentTime,.05)
+  syncAudio()
   previous=performance.now()
  }
  function warp(n){
   if(!n)return
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
   Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,onMedian:false});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
-  jolt=0;trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
   ui?.update(n,0)
- }
- function audio(force=true){
-  if(!ctx){
-   let Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return
-   ctx=new Audio;volume=ctx.createGain();volume.gain.value=0;volume.connect(ctx.destination)
-   filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=300;filter.connect(volume)
-   motor=[1,1.014,2.01,.5].map((v,i)=>{let s=ctx.createOscillator(),g=ctx.createGain();s.type=i===3?'triangle':'sawtooth';s.frequency.value=v*48;g.gain.value=[.46,.3,.18,.5][i];s.connect(g).connect(filter);s.start();return [s,v]})
-  }
-  ctx.resume()
-  if(force)sound=!sound;soundIcon(sound);volume.gain.setTargetAtTime(sound?.052:0,ctx.currentTime,.04)
- }
- function horn(){
-  if(!sound)audio()
-  if(!ctx)return
-  for(let f of [370,466]){
-   let osc=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.035;osc.frequency.value=f;osc.type='sawtooth';osc.connect(g).connect(ctx.destination);osc.start();g.gain.setTargetAtTime(0,ctx.currentTime+.24,.02);osc.stop(ctx.currentTime+.37)
-  }
  }
  function crash(speed){
   if(speed<2||sim-lastCrash<.16)return
   lastCrash=sim;jolt=Math.max(jolt,Math.min(.19,speed*.008))
-  if(!ctx||!sound)return
-  const count=Math.floor(ctx.sampleRate*.32),buf=ctx.createBuffer(1,count,ctx.sampleRate),out=buf.getChannelData(0)
-  let low=0
-  for(let i=0;i<count;i++){
-   const t=i/ctx.sampleRate,r=Math.random()*2-1
-   low=.91*low+.09*r
-   out[i]=(low*5*Math.exp(-t*14)+r*.74*Math.exp(-t*30)+.72*Math.sin(t*(610-t*750))*Math.exp(-t*17))*Math.min(1,speed/16)
-  }
-  const src=ctx.createBufferSource();src.buffer=buf;src.connect(volume);src.start()
+  if(sound)stage?.impact(speed)
  }
  function cam(){view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
  function reset(){warp(net.nearest(player.x,player.z,player.ang)||spawn);change('');tell('Back on the road')}
@@ -122,15 +146,18 @@ async function main(){
   if(e.code==='KeyM'){if(!e.repeat)sceneMode==='atlas'?change(''):ui.open();return}
   if(sceneMode)return
   let k=remap[e.code]||e.code
-  if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(k)){e.preventDefault();keys.add(k)}
-  if(!e.repeat)({KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:horn})[k]?.()
+  if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(k)){e.preventDefault();if(!e.repeat&&!muted&&(!sound||ctx?.state!=='running'))startAudio();keys.add(k)}
+  if(!e.repeat)({KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:()=>{startAudio();if(sound)stage?.honk(true)}})[k]?.()
  })
- addEventListener('keyup',e=>keys.delete(remap[e.code]||e.code))
- addEventListener('blur',()=>{keys.clear();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
+ addEventListener('keyup',e=>{keys.delete(remap[e.code]||e.code);if(e.code==='KeyH')stage?.honk(false)})
+ addEventListener('blur',()=>{stage?.honk(false);keys.clear();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!sceneMode)change('pauseScreen')})
  for(let b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('down');keys.add(b.dataset.key)}
-  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{b.classList.remove('down');keys.delete(b.dataset.key)}
+  b.onpointerdown=e=>{e.preventDefault();if(!sound||ctx?.state!=='running')startAudio();b.setPointerCapture(e.pointerId);b.classList.add('down');keys.add(b.dataset.key)}
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
+   b.classList.remove('down');keys.delete(b.dataset.key)
+   if(e.type==='pointerup'&&!muted&&ctx?.state!=='running')startAudio()
+  }
  }
  $('view').onpointerdown=e=>{pointer=[e.clientX,e.clientY,orbit,look];$('view').setPointerCapture(e.pointerId)}
  $('view').onpointermove=e=>{if(pointer){orbit=pointer[2]-(e.clientX-pointer[0])*.006;look=clamp(pointer[3]+(e.clientY-pointer[1])*.006,-.25,.61)}}
@@ -179,6 +206,7 @@ async function main(){
   if(crossing?.height)p.v*=Math.exp(-dt*.26)
   p.x=x;p.z=z;p.ang=a
   suspension(median,p,dt,road?.one&&!road.tunnel&&q.d>limit-1.15)
+  if(transmission(drive,p,w,s,hand,dt)&&sound)stage?.shift()
   travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
   near=net.nearest(x,z,a,null,segments)||near
  }
@@ -216,12 +244,8 @@ async function main(){
    jolt*=Math.exp(-dt*10)
   }
   camera.lookAt(target)
-  if(ctx&&sound){
-   let gear=Math.floor(speed*3.6/28),f=47+speed*4+speed%7.78*4.9-gear*6+down('KeyW')*12
-   for(let [s,r] of motor)s.frequency.setTargetAtTime(f*r,ctx.currentTime,.085)
-   filter.frequency.setTargetAtTime(220+speed*18+down('KeyW')*280,ctx.currentTime,.06)
-  }
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim);tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  if(sound)stage?.update(p,drive,trafficSim.cars,rail,a,under,view,p.v>0?down('KeyS'):down('KeyW'),down('Space'),dt,signals,sim)
   for(let group of [city])for(let m of group.children){
    let g=m.geometry;if(!g)continue
    if(!g.boundingSphere)g.computeBoundingSphere()

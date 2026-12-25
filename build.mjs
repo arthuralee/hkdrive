@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
+fs.cpSync('sfx','dist/sfx',{recursive:true})
 fs.copyFileSync('template.html','dist/index.html')
 const bytes=fs.readFileSync('data.json')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))

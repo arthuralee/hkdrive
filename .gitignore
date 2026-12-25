@@ -2,3 +2,4 @@ node_modules/
 hk.pbf
 raw.json
 features.json
+__pycache__/

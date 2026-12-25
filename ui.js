@@ -204,7 +204,7 @@ export function createUI(data,net,player,warp,change){
  function update(n,time){
   near=n;let v=Math.round(Math.abs(player.v)*3.6)
   if(km!==v){km=v;$('speed').textContent=v;speedometer(v)}
-  $('gear').textContent=player.v<-.2?'R':v?'D'+Math.min(6,Math.floor(v/28)+1):'N'
+  $('gear').textContent=player.v<-.2?'R':v?'D'+(player.gear||1):'N'
   $('trip').textContent=(player.trip/1000).toFixed(2)+' KM'
   let r=n?.e.r
   if(r?.en&&label!==r.en){

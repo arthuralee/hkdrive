@@ -685,7 +685,7 @@ function servicePosition(service, time) {
 }
 
 export function trams(scene, data, net) {
-  if (!data.tracks?.length) return () => {}
+  if (!data.tracks?.length) return () => []
   const tracks = network(data.tracks)
   const showTrack = staticTrack(scene, tracks, data.tramStops || [], net)
   const fleet = []
@@ -713,6 +713,7 @@ export function trams(scene, data, net) {
   const rear = {}
   return (x, z, timeSeconds) => {
     showTrack(x, z)
+    const rail=[]
     for (const car of fleet) {
       let time = (timeSeconds + car.offset) % car.service.cycle
       let distance = servicePosition(car.service, time)
@@ -730,10 +731,14 @@ export function trams(scene, data, net) {
           }
         }
       }
+      const dt=timeSeconds-car.lastTime
+      const speed=dt>0&&distance!==null&&car.previous!=null?Math.min(cruise,Math.abs(distance-car.previous)/dt):0
+      car.previous=distance
       car.lastTime=timeSeconds
       const visible = distance !== null && (point.x - x) ** 2 + (point.z - z) ** 2 < 255 ** 2
       if (car.model) car.model.visible = visible
       if (!visible) continue
+      if(Math.hypot(point.x-x,point.z-z)<76)rail.push({id:car,x:point.x,z:point.z,speed})
       const relative = (distance - car.west + car.trail.length) % car.trail.length
       let destination = 0
       if (car.trail.closed) destination = Number(relative < car.eastboundLength)
@@ -754,5 +759,6 @@ export function trams(scene, data, net) {
       car.model.position.set((front.x + rear.x) / 2, 0, (front.z + rear.z) / 2)
       car.model.rotation.y = Math.atan2(front.x - rear.x, front.z - rear.z)
     }
+    return rail
   }
 }

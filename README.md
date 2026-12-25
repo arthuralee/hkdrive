@@ -6,9 +6,15 @@ A browser-based free drive on an OpenStreetMap surface-road network on Hong Kong
 
 Use Node 22 or newer. Run `npm install`, `npm run build`, `node check.mjs`, and serve `dist/` with an HTTP server. No runtime API, credentials, or third-party requests are required. WebGL 2 is required.
 
-WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. F enables engine audio. H sounds the horn. M opens the street map. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
+WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
+
+## Sound
+
+The Web Audio mix blends original generated engine loops by RPM and throttle load. A simulated six-speed transmission drives both the pitch changes and HUD gear. Sound levels depend on speed, sliding, curb movement, impacts, camera angle, nearby vehicles and tunnel location. The map uses approximate crossing ticks with different rates for pedestrian phases, based on the [Hong Kong Transport Department manual](https://www.td.gov.hk/filemanager/en/content_5055/V4_03_2026.pdf). Crossing rates and tram bells are synthesized. The city ambience is an interpretation of a busy street. Volume and mute preferences persist in local storage when available.
+
+The build copies the seven PCM samples from `sfx/`. The optional audio regression check uses `npm install --no-save node-web-audio-api` and `node audio-check.mjs` to render a stereo driving sequence offline. No audio package is required in production.
 
 ## Driving physics
 
