@@ -348,7 +348,11 @@ function cityMaterial() {
       float tileScale = ${CELL - GUTTER * 2}.0 / ${atlasSize}.0;
       vec2 atlasUv = tileOrigin + ${GUTTER}.0 / ${atlasSize}.0 + fract(localUv + vec2(0.0, 0.00001)) * tileScale;
       vec4 facadeSample = textureGrad(map, atlasUv, derivativesX * tileScale, derivativesY * tileScale);
-      if (cell >= 1.0 && cell <= 17.0) facadeSample.rgb *= 0.92 + variation * 0.13;
+      if (cell >= 1.0 && cell <= 17.0) {
+        facadeSample.rgb *= 0.84 + variation * 0.24;
+        float reflection = smoothstep(0.07, 0.42, normalize(vViewPosition).y * -1.0);
+        if(cell>=12.0&&cell<=14.0)facadeSample.rgb=mix(facadeSample.rgb,vec3(.66,.82,.96),.34*reflection);
+      }
       diffuseColor *= facadeSample;
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (cell >= 32.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
@@ -505,7 +509,7 @@ function shops(batch, edge, ground, random, clearance, commercial, details) {
       panel(batch, edge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
     }
     if (ornament() > .52) beam(batch, edge, u0 + .04, u0 + gap, .03, ground * .7, 0, .12, 0, 0xc0aa8d);
-    if (ornament() < .21 && clearance > 1.6 && width > 3.3) {
+    if (ornament() < .32 && clearance > 1.6 && width > 3.3) {
       const base = Math.max(4.15, ground * .89);
       const rise = 2.7 + ornament() * 1.5;
       const support = u0 + width * .72;
@@ -668,53 +672,48 @@ function addToChunk(chunks, building, size) {
 // Coordinates and dimensions use metres in the same XZ plane as the road network.
 export function buildCity(scene, buildings, roads = [], options = {}) {
   const material = cityMaterial();
-  const skyline = new Map();
-  const details = new Map();
   const findRoad = roadIndex(roads);
-  for (const input of buildings) {
-    const building = prepareBuilding(input, findRoad);
-    if (!building) continue;
-    addToChunk(skyline, building, SKYLINE_CHUNK);
-    if (building.height >= 5) addToChunk(details, building, DETAIL_CHUNK);
+  const tiles=new Map, active=new Map, group=new THREE.Group();
+  const size=150;
+  for (const b of buildings) {
+    let x=0,z=0;
+    for (const point of b.p) {x+=point[0];z+=point[1]}
+    x=Math.floor(x/b.p.length/size);z=Math.floor(z/b.p.length/size);
+    const key=x+1000*z;
+    if(!tiles.has(key))tiles.set(key,{x:x*size,z:z*size,blocks:[]});
+    tiles.get(key).blocks.push(b);
   }
-  const group = new THREE.Group();
-  group.name = 'Kowloon buildings';
-  for (const chunk of skyline.values()) {
-    const batch = new Batch(chunk.x, chunk.z);
-    for (const building of chunk.buildings) drawBuilding(batch, building, false);
-    if (batch.tiles.length) group.add(batch.mesh(material));
-  }
-  const active = new Map();
-  const radius = options.radius ?? 185;
-  let lastX = Infinity, lastZ = Infinity, pending = false;
-  group.update = function update(x, z, budget = 2) {
-    if (!pending && Math.hypot(x - lastX, z - lastZ) < 12) return;
-    lastX = x;
-    lastZ = z;
-    const visible = [];
-    for (const [key, chunk] of details) {
-      const distance = Math.hypot(chunk.x + DETAIL_CHUNK / 2 - x, chunk.z + DETAIL_CHUNK / 2 - z);
-      if (distance < radius && !active.has(key)) visible.push({key, chunk, distance});
-      if (distance > radius + 125 && active.has(key)) {
-        const mesh = active.get(key);
-        if (mesh) {
-          group.remove(mesh);
-          mesh.geometry.dispose();
-        }
-        active.delete(key);
+  let lx=1e8,lz=1e8,queue=[];
+  group.update=(x,z,budget=2)=>{
+    if(Math.hypot(x-lx,z-lz)>14){
+      lx=x;lz=z;queue=[];
+      for(const [k,t] of active){
+        const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
+        if(d<735)continue;
+        for(const mesh of [t.base,t.detail])if(mesh){group.remove(mesh);mesh.geometry.dispose()}
+        active.delete(k)
       }
+      for(let a=Math.floor(x/size)-5;a<=Math.floor(x/size)+5;a++)for(let b=Math.floor(z/size)-5;b<=Math.floor(z/size)+5;b++){
+        const key=a+1000*b,t=tiles.get(key);if(!t)continue
+        const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
+        if(d>620)continue;
+        if(!active.has(key)||(!active.get(key).detailed&&d<245))queue.push({t,d,key})
+      }
+      queue.sort((a,b)=>a.d-b.d)
     }
-    visible.sort((a, b) => a.distance - b.distance);
-    pending = visible.length > budget;
-    for (const {key, chunk} of visible.slice(0, budget)) {
-      const batch = new Batch(chunk.x, chunk.z);
-      for (const building of chunk.buildings) drawBuilding(batch, building, true);
-      const mesh = batch.tiles.length ? batch.mesh(material) : null;
-      if (mesh) group.add(mesh);
-      active.set(key, mesh);
+    while(queue.length&&(budget-->0||queue[0].d<240)){
+      const {t,d,key}=queue.shift()
+      const record=active.get(key)||{x:t.x,z:t.z}
+      const blocks=t.blocks.map(b=>prepareBuilding(b,findRoad)).filter(Boolean)
+      for(const detail of [false,true]){
+        if(detail?d>245:active.has(key))continue;
+        const batch=new Batch(t.x,t.z)
+        for(const b of blocks)drawBuilding(batch,b,detail)
+        if(batch.tiles.length){let mesh=batch.mesh(material);group.add(mesh);record[detail?'detail':'base']=mesh}
+        if(detail)record.detailed=true
+      }
+      active.set(key,record)
     }
-  };
-  group.update(options.x ?? 0, options.z ?? 0, 4);
-  scene.add(group);
-  return group;
+  }
+  scene.add(group);group.update(options.x||0,options.z||0,22);return group
 }

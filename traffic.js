@@ -7,6 +7,7 @@ export function traffic(scene,net,player){
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
  function spawn(e,t,kind,lane){
   const p=net.pose(e,t,net.lane(e,lane))
+  if(p.x>1498&&p.x<1526&&p.z>3293&&p.z<3317)return
   if(cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<8))return
   const model=makeVehicle(kind,kind==='car'?colors[Math.floor(rand()*colors.length)]:undefined)
   scene.add(model);model.position.set(p.x,.015,p.z);model.rotation.y=-p.ang
@@ -38,12 +39,15 @@ export function traffic(scene,net,player){
   }
   recycle()
  }
- function update(dt,clock){
+ function separate(a,b){
+  return a.r.tunnel!==b.r.tunnel && (a.r.en!=='Cross-Harbour Tunnel'||b.r.en!=='Cross-Harbour Tunnel')
+ }
+ function update(dt,clock,playerEdge){
   let last=time;time+=dt;if(Math.floor(time)!==Math.floor(last))recycle()
   for(let q of cars){
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of [...cars,player]){
-    if(o===q)continue
+    if(o===q||separate(q.e,o.e||playerEdge))continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
     if(a>0&&a<24&&Math.abs(b)<1.94){
      let room=a-(q.len+(o.len||4.8))*.5
@@ -82,9 +86,9 @@ export function traffic(scene,net,player){
    q.model.position.set(q.x,.015,q.z);q.model.rotation.y=-q.ang
   }
  }
- function hits(x,z,ang){
+ function hits(x,z,ang,playerEdge){
   for(let q of cars){
-   if(Math.abs(q.x-x)>9||Math.abs(q.z-z)>9)continue
+   if(separate(q.e,playerEdge)||Math.abs(q.x-x)>9||Math.abs(q.z-z)>9)continue
    for(let d of [-1.35,0,1.35]){
     let px=x+d*Math.sin(ang)-q.x,pz=z-d*Math.cos(ang)-q.z
     let a=px*Math.sin(q.ang)-pz*Math.cos(q.ang),b=px*Math.cos(q.ang)+pz*Math.sin(q.ang)

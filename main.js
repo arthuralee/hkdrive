@@ -1,8 +1,13 @@
+import {places,locate} from './places.js'
+import {trams} from './trams.js'
+import {junctions} from './junctions.js'
+import {landmarks} from './landmarks.js'
+import {crossing} from './tunnel.js'
 import {pedestrians} from './people.js'
 import * as T from 'three'
 import {gunzipSync,strFromU8} from 'fflate'
 import {buildCity} from './buildings.js'
-import {buildStreets} from './streets.js'
+import {streetTiles} from './streets.js'
 import {makeVehicle} from './vehicles.js'
 import {traffic} from './traffic.js'
 import {surface,foliage,environment} from './world.js'
@@ -28,17 +33,33 @@ async function main(){
  const res=await fetch('kowloon.bin');if(!res.ok)throw Error('Map download failed. Reload to try again.')
  const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
  const net=network(data)
- const spawn=net.nearest(-111,-1409,Math.PI,e=>e.r.en==='Nathan Road',net.links)
- await step('Mapping Kowloon…')
- const sky=environment(scene),ground=surface(scene,data),green=foliage(scene,data.trees)
+ const query=new URLSearchParams(location.search)
+ const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
+ const spawn=locate(net,placeFor('start')||places[0])
+ const world=new T.Group();scene.add(world)
+ const tunnel=crossing(scene,data)
+ await step('Mapping Hong Kong…')
+ const sky=environment(scene),ground=surface(world,data),green=foliage(world,data.trees.filter(([x,z])=>{
+  if(Math.abs(x-1500)<147&&Math.abs(z-3310)<52)return false
+  if(x>1020&&x<1420&&z>1000&&z<3020){
+   const tunnel=net.nearest(x,z,null,e=>e.r.en==='Cross-Harbour Tunnel')
+   if(tunnel?.d<12)return false
+  }
+  return true
+ }))
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
- const streets=buildStreets(scene,data.roads,data.signals)
+ const streets=streetTiles(world,data)
+ streets(spawn.x,spawn.z,0)
+ await step('Laying tramlines…')
+ const tram=trams(world,data,net)
+ const streetLife=junctions(world,data)
  await step('Building the skyline…')
- const city=buildCity(scene,data.buildings,data.roads,{x:spawn.x,z:spawn.z,radius:175})
+ const omitted=landmarks(world,data)
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175})
  const hero=makeVehicle('player',0xe02c19);scene.add(hero)
  await step('Starting traffic…')
- const trafficSim=traffic(scene,net,player),walk=pedestrians(scene,data)
+ const trafficSim=traffic(scene,net,player),walk=pedestrians(world,data)
  function change(mode){
   sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
   $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
@@ -73,6 +94,7 @@ async function main(){
  function reset(){warp(net.nearest(player.x,player.z,player.ang)||spawn);change('');tell('Back on the road')}
  ui=createUI(data,net,player,warp,change)
  warp(spawn);soundIcon(false)
+ if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
  $('resume').onclick=()=>change('');$('reset').onclick=reset
  $('quality').onclick=()=>{quality=!quality;autoScale=1;slow=-500;resize()}
@@ -113,7 +135,8 @@ async function main(){
   let delta=p.steer*(.635/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/2.77,-1.33,1.33)
   p.slip=lerp(p.slip,hand?clamp(-omega*.45,-.64,.64):0,1-Math.exp(-dt*(hand?5:3.9)))
   let a=p.ang+omega*dt*(hand?1.45:1),x=p.x+Math.sin(a+p.slip)*p.v*dt,z=p.z-Math.cos(a+p.slip)*p.v*dt
-  const segments=net.around(x,z),q=net.nearest(x,z,null,null,segments,true)
+  const segments=net.driveable(x,z,near.e)
+  const q=net.nearest(x,z,null,null,segments,true)
   let road=q?.e.r,limit=(road?.w||0)/2-.73
   if(q&&q.d>limit){
    let off=q.d-limit,nx=(x-q.x)/q.d,nz=(z-q.z)/q.d
@@ -125,20 +148,21 @@ async function main(){
     p.v*=Math.exp(-dt*(outward*9))
    }
   }
-  let other=trafficSim.hits(x,z,a)
+  let other=trafficSim.hits(x,z,a,near.e)
   if(other&&Math.hypot(x-other.x,z-other.z)<Math.hypot(p.x-other.x,p.z-other.z)){
    x=p.x;z=p.z;p.v*=-.16
   }
   p.x=x;p.z=z;p.ang=a;travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
   near=net.nearest(x,z,a,null,segments)||near
-  trafficSim.update(dt,sim)
+  trafficSim.update(dt,sim,near.e)
  }
  const target=new T.Vector3
  function render(dt){
   let p=player,speed=Math.abs(p.v)
   yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
   if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
-  hero.position.set(p.x,.017,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.z=p.steer*Math.min(speed/340,.04)
+  const under=tunnel(p,near,world,trafficSim)
+  hero.position.set(p.x,under?.217:.017,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.z=p.steer*Math.min(speed/340,.04)
   hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351;if(i<2)w.rotation.y=-p.steer*.34})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   let a=(view===1?p.ang:yaw)+orbit
@@ -157,14 +181,15 @@ async function main(){
    camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
    target.set(p.x+Math.sin(a)*5.5,1.12+look*2,p.z-Math.cos(a)*5.5)
   }
+  if(under){camera.position.y=Math.min(4.12,camera.position.y+.2);target.y+=.2}
   camera.lookAt(target)
   if(ctx&&sound){
    let gear=Math.floor(speed*3.6/28),f=47+speed*4+speed%7.78*4.9-gear*6+down('KeyW')*12
    for(let [s,r] of motor)s.frequency.setTargetAtTime(f*r,ctx.currentTime,.085)
    filter.frequency.setTargetAtTime(220+speed*18+down('KeyW')*280,ctx.currentTime,.06)
   }
-  walk(p.x,p.z,sim);streets.tick(sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
-  for(let group of [city,streets])for(let m of group.children){
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim);tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  for(let group of [city])for(let m of group.children){
    let g=m.geometry;if(!g)continue
    if(!g.boundingSphere)g.computeBoundingSphere()
    const center=g.boundingSphere.center

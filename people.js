@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-const COUNT = 40;
+const COUNT = 40, CROSSERS = 22;
 const CELL = 30;
 const REACH = 105;
 const PARTS = 21;
@@ -95,11 +95,21 @@ export function pedestrians(scene, data) {
   }
   const nearby = index(routes, r => [r.x, r.z, r.x, r.z]);
 
-  const bodies = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), COUNT * PARTS);
+  // Two streams share the diagonal crossing opposite East Point Centre.
+  // Offset each row so they clear the tram rails before the traffic phase.
+  const crowd = Array.from({length:CROSSERS},(_,i)=>{
+    const shift=(i%11)*1.09 + random()*.24
+    const fromX=1513.5+shift, fromZ=3294.45+shift*.15
+    const toX=1498.4+shift, toZ=3316.96+shift*.08
+    const length=Math.hypot(toX-fromX,toZ-fromZ)
+    return {...routes[i*17], x:(toX+fromX)/2,z:(toZ+fromZ)/2,dx:(toX-fromX)/length,
+      dz:(toZ-fromZ)/length,reach:length/2,delay:.55+random()*.95,span:13.3+random()*1.2,south:i<11}
+  })
+  const bodies = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), (COUNT+CROSSERS) * PARTS);
   const shadows = new T.InstancedMesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({
     color: 0x241c18, transparent: true, opacity: 0.18, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2,
-  }), COUNT);
+  }), COUNT+CROSSERS);
   bodies.count = shadows.count = 0;
   bodies.frustumCulled = shadows.frustumCulled = false;
   bodies.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -151,6 +161,7 @@ export function pedestrians(scene, data) {
       }
       if (r.valid && !active.some(a => (a.x - r.x) ** 2 + (a.z - r.z) ** 2 < 22)) active.push(r);
     }
+    if(Math.hypot(x-1508,z-3307)<125)active.push(...crowd)
   }
 
   return (x, z, time) => {
@@ -163,13 +174,15 @@ export function pedestrians(scene, data) {
     for (let i = 0; i < active.length; i++) {
       const r = active[i];
       const stride = (time * r.pace + r.phase) % (r.reach * 4);
-      const forward = stride < r.reach * 2;
-      const offset = forward ? stride - r.reach : r.reach * 3 - stride;
-      const step = (time * r.pace + r.phase) * 5.1;
+      const progress = r.span ? Math.min(1,Math.max(0,(time%32-r.delay)/r.span)) : null;
+      const forward = r.span ? (Math.floor(time/32)%2===0)===r.south : stride < r.reach * 2;
+      const offset = r.span ? (2*progress-1)*r.reach*(forward?1:-1) : forward ? stride - r.reach : r.reach * 3 - stride;
+      const step = r.span ? progress*Math.PI*38 : (time * r.pace + r.phase) * 5.1;
       const swing = Math.sin(step);
       const bob = -0.008 + Math.abs(swing) * 0.026;
       const px = r.x + r.dx * offset, pz = r.z + r.dz * offset;
-      figure.position.set(px, GROUND + bob, pz);
+      const elevation = r.span ? GROUND*Math.max(0,1-Math.min(progress,1-progress)*17) : GROUND;
+      figure.position.set(px, elevation + bob, pz);
       figure.rotation.y = Math.atan2(r.dx, r.dz) + (forward ? 0 : Math.PI);
       figure.scale.set(r.size * r.build, r.size, r.size);
       figure.updateMatrix();
@@ -195,7 +208,7 @@ export function pedestrians(scene, data) {
         for (const side of [-1, 1]) ellipse(side * 0.128, 1.347, 0.088, 0.022, 0.136, 0.019, r.bag, 0.18);
       }
 
-      part.position.set(px, GROUND + 0.009, pz);
+      part.position.set(px, elevation + 0.009, pz);
       part.scale.set(0.35, 0.26, 1);
       part.rotation.set(-Math.PI / 2, 0, 0);
       part.updateMatrix();

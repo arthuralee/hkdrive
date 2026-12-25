@@ -1,3 +1,4 @@
+import {places,locate,district} from './places.js'
 import {clamp,wrap} from './net.js'
 export const $=id=>document.getElementById(id)
 const svg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
@@ -8,14 +9,6 @@ document.querySelectorAll('.touch button').forEach((b,i)=>b.innerHTML=svg(['M15 
 export const soundIcon=on=>$('audio').innerHTML=svg('M3 9h4l5-4v14l-5-4H3z '+(on?'M16 9q3 3 0 6M19 5q6 7 0 14':'M16 10l5 5m-5 0 5-5'))
 let timeout
 export function tell(s){$('message').textContent=s;$('message').hidden=false;clearTimeout(timeout);timeout=setTimeout(()=>$('message').hidden=true,1900)}
-function district({x,z}){
- if(z < -1580)return x<-705?'Tai Kok Tsui · 大角咀':'Prince Edward · 太子'
- if(z < -550)return x<-625?'Tai Kok Tsui · 大角咀':x>550?'Ho Man Tin · 何文田':'Mong Kok · 旺角'
- if(x<-520)return 'West Kowloon · 西九龍'
- if(z<155)return 'Yau Ma Tei · 油麻地'
- if(z<755)return 'Jordan · 佐敦'
- return x>710?'Tsim Sha Tsui East · 尖東':'Tsim Sha Tsui · 尖沙咀'
-}
 const distance=d=>d>=1000?(d/1000).toFixed(2)+' km':Math.round(d)+' m'
 const PI=Math.PI,Y='#ffcd38'
 function speedometer(kph){
@@ -30,20 +23,52 @@ function speedometer(kph){
 }
 function drawPath(c,pts){c.beginPath();for(let [x,z] of pts)c.lineTo(x,z)}
 function basemap(d){
- const canvas=document.createElement('canvas');canvas.width=3200;canvas.height=5000
- const c=canvas.getContext('2d');c.translate(1500,2800);c.fillStyle='#225366';c.fillRect(-1500,-2800,3200,5000)
- for(let [x,z,s,a,g] of d.chunks){
-  for(let [arr,col] of [[s,'#26333b'],[a,'#26333b'],[g,'#2a524a']]){
-   c.fillStyle=col;for(let poly of arr){c.beginPath();for(let ring of poly){c.moveTo(...ring[0]);for(let p of ring)c.lineTo(...p);c.closePath()}c.fill('evenodd')}
+ const tiles=new Map(),cache=new Map(),all={land:[],roads:[],buildings:[]}
+ function register(key,item,x1,z1,x2,z2){
+  if(key!=='buildings')all[key].push(item)
+  for(let a=Math.floor((x1-14)/512);a<=Math.floor((x2+14)/512);a++)
+  for(let b=Math.floor((z1-14)/512);b<=Math.floor((z2+14)/512);b++){
+   const id=a+b*1000;if(!tiles.has(id))tiles.set(id,{land:[],roads:[],buildings:[]})
+   tiles.get(id)[key].push(item)
   }
  }
- c.fillStyle='#3a4851';for(let b of d.buildings){drawPath(c,b.p);c.fill()}
- c.lineJoin=c.lineCap='round'
- for(let i of [1,0])for(let r of d.roads){
-  c.lineWidth=Math.max(5,r.w)+i*3;c.strokeStyle=i?'#17232a':r.kind==='primary'?'#eef1ef':'#a1b1ba'
-  drawPath(c,r.p);c.stroke()
+ for(let chunk of d.chunks)register('land',chunk,chunk[0],chunk[1],chunk[0]+200,chunk[1]+200)
+ for(let [k,list] of [['roads',d.roads],['buildings',d.buildings]])for(let v of list){
+  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
+  for(let [x,z] of v.p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
+  register(k,v,l,t,r,b)
  }
- return canvas
+ function tile(d,x,z,w,h,scale){
+  const canvas=document.createElement('canvas');canvas.width=w*scale;canvas.height=h*scale
+  const c=canvas.getContext('2d');c.scale(scale,scale);c.translate(-x,-z);c.fillStyle='#1b475b';c.fillRect(x,z,w,h)
+  for(let [x,z,s,a,g] of d.land)for(let [arr,col] of [[s,'#26343d'],[a,'#26343d'],[g,'#275149']]){
+   c.fillStyle=col;for(let poly of arr){c.beginPath();for(let ring of poly){if(!ring.length)continue;c.moveTo(...ring[0]);for(let p of ring)c.lineTo(...p);c.closePath()}c.fill('evenodd')}
+  }
+  c.fillStyle='#3d4d57';for(let b of d.buildings){drawPath(c,b.p);c.fill()}
+  c.lineJoin=c.lineCap='round'
+  for(let i of [1,0])for(let r of d.roads){
+   let major=/^(primary|trunk)$/.test(r.kind)
+   if(scale<1&&!major&&i)continue
+   c.lineWidth=Math.max(5,r.w)+(scale<1&&major?4:0)+i*3
+   c.strokeStyle=i?'#16242d':r.tunnel?'#65d5e0':major?'#e4eaef':scale<1?'#728996':'#a1b1ba'
+   drawPath(c,r.p);c.stroke()
+  }
+  return canvas
+ }
+ let overview
+ return (c,w,h,x,z,scale,full)=>{
+  if(full&&scale<.47){overview??=tile(all,-5600,-2800,14800,13600,.2);c.drawImage(overview,-5600,-2800,14800,13600);return}
+  let hw=(full?w:Math.hypot(w,h))/scale/2,hh=(full?h:Math.hypot(w,h))/scale/2
+  for(let i=Math.floor((x-hw)/512);i<=Math.floor((x+hw)/512);i++)
+  for(let j=Math.floor((z-hh)/512);j<=Math.floor((z+hh)/512);j++){
+   let id=i+j*1000;if(!tiles.has(id))continue
+   if(!cache.has(id)){
+    if(cache.size>=28)cache.delete(cache.keys().next().value)
+    cache.set(id,tile(tiles.get(id),i*512-1,j*512-1,514,514,1))
+   }
+   c.drawImage(cache.get(id),i*512-1,j*512-1)
+  }
+ }
 }
 export function createUI(data,net,player,warp,change){
  const base=basemap(data),mini=$('radar').getContext('2d'),big=$('big').getContext('2d'),map=$('atlas')
@@ -59,11 +84,20 @@ export function createUI(data,net,player,warp,change){
  function draw(c,w,h,x,z,angle,scale,full){
   c.save();c.fillStyle='#204658';c.fillRect(0,0,w,h)
   c.translate(w/2,h/2);c.rotate(-angle);c.scale(scale,scale);c.translate(-x,-z)
-  c.drawImage(base,-1500,-2800)
+  base(c,w,h,x,z,scale,full)
   if(full){
    let used=new Set,occupied=[]
    c.lineJoin='round';c.textAlign='center'
-   for(let r of data.roads){
+   if(scale<.47){
+    for(let [name,,street,px,pz] of places){
+     if([player,selected].some(q=>q&&Math.abs(q.x-px)*scale<55&&Math.abs(q.z-pz)*scale<25))pz-=30/scale
+     let sx=(px-x)*scale,sy=(pz-z)*scale
+     if(used.has(name)||Math.abs(sx)>w/2-40||Math.abs(sy)>h/2-14||occupied.some(([a,b])=>Math.abs(sx-a)<106&&Math.abs(sy-b)<31))continue
+     occupied.push([sx,sy]);used.add(name)
+     c.font='bold '+13/scale+'px Arial';c.lineWidth=4/scale;c.strokeStyle='#142633';c.strokeText(name,px,pz);c.fillStyle='#fff';c.fillText(name,px,pz)
+    }
+   }
+   if(scale>=.47)for(let r of data.roads){
     if(!r.en||used.has(r.en)||scale<.65&&r.kind!=='primary'||scale<1.4&&!/primary|secondary/.test(r.kind))continue
     let [ax,az]=r.p[0],[bx,bz]=r.p.at(-1);if(Math.hypot(bx-ax,bz-az)<28)continue;let px=(ax+bx)/2,pz=(az+bz)/2,sx=(px-x)*scale,sy=(pz-z)*scale
     if(Math.abs(sx)>w/2-73||Math.abs(sy)>h/2-25||occupied.some(([a,b])=>Math.abs(sx-a)<150&&Math.abs(sy-b)<39))continue
@@ -102,7 +136,14 @@ export function createUI(data,net,player,warp,change){
   $('target').textContent=s?s.e.r.en||s.e.r.zh||'Side street':'Free drive'
   $('info').textContent=s?(s.e.r.zh+' · '+(preview?distance(preview.len)+' via mapped streets':'No through route found')):'Tap a road to plan a route or move your car. Drag to pan.'
   $('jump').disabled=!s;$('nav').disabled=!preview;$('clear').hidden=!goal
-  if(focus&&s){mx=s.x;mz=s.z;zoom=1.25}
+  if(focus&&s){
+   mx=s.x;mz=s.z;zoom=.94
+   if(preview){
+    const xx=preview.points.map(p=>p.x),zz=preview.points.map(p=>p.z)
+    const l=Math.min(...xx),r=Math.max(...xx),a=Math.min(...zz),b=Math.max(...zz)
+    mx=(l+r)/2;mz=(a+b)/2;zoom=clamp(Math.min((big.canvas.clientWidth-82)/(r-l+20),(big.canvas.clientHeight-92)/(b-a+20)),.027,1.12)
+   }
+  }
   redraw()
  }
  let names=new Map
@@ -111,32 +152,48 @@ export function createUI(data,net,player,warp,change){
   if(!names.has(e.r.en))names.set(e.r.en,[])
   names.get(e.r.en).push(e)
  }
- const favorites=[['Nathan Road',235,1605],['Argyle Street',-158,-995],['Salisbury Road',182,1692],['Temple Street',-6,424],['Canton Road',-120,1399],['Mody Road',507,1416],['Prince Edward Road West',-161,-1530],['Granville Road',365,1126]]
+ const favorites=places.map(p=>[p,locate(net,p)]).filter(([p,s])=>s)
+ let region=0
  function search(){
   const v=$('search').value.trim().toLowerCase(),results=$('results');results.replaceChildren()
-  let list=v?[...names].filter(([n,e])=>(n+' '+e[0].r.zh).toLowerCase().includes(v)).sort(([a],[b])=>a.localeCompare(b)).slice(0,45).map(([n])=>[n]):favorites
-  for(let [name,x,z] of list){
-   let es=names.get(name);if(!es)continue
-   let e=es.reduce((a,b)=>a.len>b.len?a:b),s=net.nearest(x??(e.a.x+e.b.x)/2,z??(e.a.z+e.b.z)/2,null,null,es)
+  function button(label,sub,s){
    let b=document.createElement('button'),sm=document.createElement('small')
-   b.textContent=name;sm.textContent=e.r.zh+'   ·   '+district(s).split(' ·')[0];b.append(sm);b.onclick=()=>select(s,true);results.append(b)
+   b.textContent=label;sm.textContent=sub;b.append(sm);b.onclick=()=>{select(s,true);$('target').textContent=label};results.append(b)
   }
-  if(!list.length)results.textContent='No matching streets'
+  for(let [p,s] of favorites){
+   if(v?!p.join(' ').toLowerCase().includes(v):p[0]!=='Victoria Harbour'&&Number(p[4]<1930)!==region)continue
+   button(p[0]+'  '+p[1],p[2]+(p[6]?' · '+p[6]:''),s)
+  }
+  if(v)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
+   if(!(name+' '+es[0].r.zh).toLowerCase().includes(v))continue
+   const e=es.reduce((a,b)=>a.len>b.len?a:b)
+   let s=net.nearest((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,null,null,es)
+   button(name,e.r.zh+' · '+district(s,e.r).split(' ·')[0],s)
+   if(results.childElementCount>48)break
+  }
+  if(!results.childElementCount)results.textContent='No matching streets or districts'
   results.scrollTop=0
+  $('hkTab').classList.toggle('active',region===0&&!v);$('klTab').classList.toggle('active',region===1&&!v)
  }
+ function regionView(i){
+  region=i;$('search').value='';search()
+  mx=i?250:1380;mz=i?-230:5440
+  zoom=Math.min(big.canvas.clientWidth/(i?3700:14900),big.canvas.clientHeight/(i?5000:9700));redraw()
+ }
+ $('hkTab').onclick=()=>regionView(0);$('klTab').onclick=()=>regionView(1)
  $('search').oninput=search
- function open(){change('atlas');$('search').value='';search();mx=player.x;mz=player.z;zoom=.77;select(goal)}
+ function open(){change('atlas');region=Number(player.z<1930&&player.x<2000&&player.x>-1200);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
  $('map').onclick=$('mini').onclick=open
  $('jump').onclick=()=>{if(selected){goal=route=null;warp(selected);change('')}}
  $('nav').onclick=()=>{if(preview){goal=selected;route=preview;change('')}}
  $('clear').onclick=()=>{goal=route=null;select(null)}
- $('center').onclick=()=>{mx=player.x;mz=player.z;redraw()}
- function adjust(k){zoom=clamp(zoom*k,.14,4);redraw()}
+ $('center').onclick=()=>{mx=player.x;mz=player.z;zoom=.77;redraw()}
+ function adjust(k){zoom=clamp(zoom*k,.021,4);redraw()}
  $('plus').onclick=()=>adjust(1.5);$('minus').onclick=()=>adjust(1/1.5)
  big.canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.002))}
  let drag
  big.canvas.onpointerdown=e=>{big.canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,mx,mz]}
- big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,-1180,1480);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,-2410,1970);redraw()}
+ big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,-5600,8680);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,-2540,10600);redraw()}
  big.canvas.onpointerup=e=>{
   if(drag&&Math.hypot(drag[0]-e.clientX,drag[1]-e.clientY)<6){
    let b=big.canvas.getBoundingClientRect(),x=mx+(e.clientX-b.x-b.width/2)/zoom,z=mz+(e.clientY-b.y-b.height/2)/zoom
@@ -155,7 +212,7 @@ export function createUI(data,net,player,warp,change){
    $('street').replaceChildren(label,zh)
   }
   let wrong=r?.one&&player.v>2&&Math.cos(player.ang-n.e.ang)<-.68
-  const loc=wrong?'Wrong way · 逆線行車':district(player)
+  const loc=wrong?'Wrong way · 逆線行車':district(player,r)
   if($('area').textContent!==loc){$('area').textContent=loc;$('area').style.color=wrong?'#ff735a':''}
   if(goal&&time-lastCalc>.5){
    lastCalc=time
@@ -174,5 +231,5 @@ export function createUI(data,net,player,warp,change){
   }
   if(time-ref>.065||time===0){ref=time;draw(mini,512,512,player.x,player.z,player.ang,1.9-.012*Math.min(65,v),false)}
  }
- return {open,update}
+ return {open,update,navigate(end){goal=end;route=plan(end);update(near,0)}}
 }

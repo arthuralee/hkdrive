@@ -1,0 +1,62 @@
+// Fixed camera starts on mapped carriageways, not straight-line links between districts.
+// district, local name, street, approximate X/Z, preferred compass heading, landmark
+export const places=[
+ ['Causeway Bay','銅鑼灣','Hennessy Road',1478,3302,90,'SOGO crossing'],
+ ['Central','中環','Chater Road',-1114,3138,107,'Statue Square & Court of Final Appeal'],
+ ['Admiralty','金鐘','Queensway',-660,3460,285,'Bank of China Tower'],
+ ['Wan Chai','灣仔','Johnston Road',320,3670,80,'Tram corridor'],
+ ['Sheung Wan','上環','Des Voeux Road Central',-1890,2610,110,'Western Market district'],
+ ['Sai Ying Pun','西營盤','Des Voeux Road West',-3030,2455,265],
+ ['Kennedy Town','堅尼地城','Belcher\'s Street',-4296,2978,260],
+ ['Happy Valley','跑馬地','Wong Nai Chung Road',1470,4350,180,'Racecourse'],
+ ['Tin Hau','天后',"King's Road",2220,3010,0],
+ ['Fortress Hill','炮台山',"King's Road",2440,2440,55],
+ ['North Point','北角',"King's Road",3150,2090,85],
+ ['Quarry Bay','鰂魚涌',"King's Road",4210,2410,150],
+ ['Taikoo','太古',"King's Road",4720,2780,100],
+ ['Sai Wan Ho','西灣河','Shau Kei Wan Road',5440,3130,100],
+ ['Shau Kei Wan','筲箕灣','Shau Kei Wan Road',6000,3320,100],
+ ['Chai Wan','柴灣','Chai Wan Road',7200,4800,90],
+ ['Aberdeen','香港仔','Aberdeen Main Road',-1500,6840,80],
+ ['Wong Chuk Hang','黃竹坑','Wong Chuk Hang Road',-95,6600,85],
+ ['Ap Lei Chau','鴨脷洲','Main Street, Ap Lei Chau',-1360,7410,90],
+ ['Repulse Bay','淺水灣','Repulse Bay Road',3100,7980,150],
+ ['Stanley','赤柱','Stanley Main Street',4290,10140,140],
+ ['Pok Fu Lam','薄扶林','Pok Fu Lam Road',-3440,5130,155],
+ ['Mid-Levels','半山區','Robinson Road',-1880,3340,80],
+ ['The Peak','山頂','Peak Road',-2080,4370,280],
+ ['Tai Hang','大坑','Tai Hang Road',2230,4000,180],
+ ['Cyberport','數碼港','Cyberport Road',-3870,5720,160],
+ ['Chung Hom Kok','舂坎角','Chung Hom Kok Road',3390,9770,90],
+ ['Tai Tam','大潭','Tai Tam Road',5300,6910,185],
+ ['Mong Kok','旺角','Nathan Road',-54,-927,350,'Argyle Centre'],
+ ['Tsim Sha Tsui','尖沙咀','Salisbury Road',200,1693,270,'The Peninsula'],
+ ['Tsim Sha Tsui','尖沙咀','Nathan Road',231,1594,357,'Chungking Mansions'],
+ ['Jordan','佐敦','Temple Street',-18,464,0,'Night market district'],
+ ['Yau Ma Tei','油麻地','Nathan Road',72,-285,350],
+ ['Prince Edward','太子','Prince Edward Road West',-157,-1530,90],
+ ['Tsim Sha Tsui East','尖東','Mody Road',683,1450,90],
+ ['Hung Hom','紅磡','Cross-Harbour Tunnel',1082,1030,170,'Kowloon portal'],
+ ['Victoria Harbour','維多利亞港','Cross-Harbour Tunnel',1218,1900,170,'Southbound bore'],
+ ['West Kowloon','西九龍','Austin Road West',-646,721,270],
+ ['Tai Kok Tsui','大角咀','Tai Kok Tsui Road',-890,-1040,340],
+ ['Ho Man Tin','何文田','Waterloo Road',238,-560,20],
+ ['Tsim Sha Tsui','尖沙咀','Canton Road',-137,1375,175,'Harbour City']
+]
+export function locate(net,p){
+ const [a,b,street,x,z,heading]=p
+ let es=net.links.filter(e=>e.r.en===street),dir=heading*Math.PI/180
+ if(!es.length)return
+ let q=net.nearest(x,z,null,e=>Math.cos(e.ang-dir)>.45,es),closest=net.nearest(x,z,null,null,es)
+ return q&&q.d<closest.d+22?q:closest
+}
+export function district({x,z},r){
+ if(r?.tunnel)return 'Victoria Harbour · 維多利亞港'
+ let side=z>1930||x>2000||x< -1200,best=Infinity,which
+ for(let p of places){
+  if(p[0]==='Victoria Harbour'||(p[4]>1930)!==side)continue
+  let d=(p[3]-x)**2+(p[4]-z)**2
+  if(d<best){best=d;which=p}
+ }
+ return which[0]+' · '+which[1]
+}

@@ -56,7 +56,7 @@ export function environment(scene){
   dummy.position.set(Math.sin(a)*r,h/2-4,Math.cos(a)*r);dummy.scale.set(13+rand()*24,h,14+rand()*14);dummy.rotation.y=rand()*1.4;dummy.updateMatrix();city.setMatrixAt(i,dummy.matrix);city.setColorAt(i,new T.Color().setHSL(.56,.17,.465+rand()*.08))
  }
  far.add(city)
- const sea=new T.Mesh(new T.PlaneGeometry(12000,12000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
+ const sea=new T.Mesh(new T.PlaneGeometry(32000,32000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-1.2;scene.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
  return (camera,player,renderer)=>{
@@ -82,7 +82,7 @@ function texture(type){
 }
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
- const groups=[],built=new Map()
+ const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z,s,a,gr]=chunk,g=new T.Group
   for(const [kind,list] of [a,s,gr].entries()){
@@ -110,9 +110,10 @@ export function surface(scene,data){
   scene.add(g);built.set(chunk,g);return g
  }
  return (x,z)=>{
+  if(Math.hypot(x-lastX,z-lastZ)<12)return;lastX=x;lastZ=z
   for(let chunk of data.chunks){
    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
-   let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g)g.visible=d<535
+   let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());built.delete(chunk)}}
   }
  }
 }

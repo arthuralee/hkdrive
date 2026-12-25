@@ -43,6 +43,14 @@ export function network(data){
   }
   return result
  }
+ // Keep a vehicle on its own tube even where surface roads overlap a tunnel.
+ function driveable(x,z,from){
+  return around(x,z).filter(e=>{
+   if(!from.r.tunnel&&!e.r.tunnel)return true
+   if(e.dz*from.dz<=0)return false
+   return e.r.en==='Cross-Harbour Tunnel'&&from.r.en===e.r.en
+  })
+ }
  function options(e){
   if(e.options)return e.options
   let rule=rules.get(e.r.id)
@@ -86,5 +94,5 @@ export function network(data){
  function pose(e,t,off=lane(e)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- return {nodes,links,around,nearest,options,route,pose,lane}
+ return {nodes,links,around,driveable,nearest,options,route,pose,lane}
 }

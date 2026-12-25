@@ -26,3 +26,37 @@ for(let t=0;t<64;t+=.25)assert.ok(!phase(false,t)||!phase(true,t))
 assert.ok(data.signals.length>=640)
 assert.ok(data.roads.every(r=>r.p.length>=2&&r.w>0))
 console.log(data.roads.length+' ways, '+new Set(data.roads.map(r=>r.en).filter(Boolean)).size+' named streets, '+data.buildings.length+' footprints')
+
+import {places,locate} from './places.js'
+const home=locate(net,places[0])
+const ends=places.map(p=>locate(net,p))
+for(let i=0;i<ends.length;i++){
+ const s=ends[i],p=places[i]
+ assert.equal(s?.e.r.en,p[2],p[0])
+ for(const [from,to] of [[home,s],[s,home]]){
+  const r=net.route(from,to)
+  assert.ok(r,'Missing route for '+p[0])
+  if(p[0]==='Victoria Harbour')continue
+  const tubes=r.path.filter(e=>e.r.tunnel)
+  assert.equal(tubes.length>0,p[4]<1930,p[0])
+  if(!tubes.length)continue
+  const dir=from===home?-1:1
+  assert.ok(tubes.every(e=>e.dz*dir>0))
+  assert.ok(tubes.reduce((d,e)=>d+e.len,0)>1800)
+ }
+}
+let samples=0
+for(let e of net.links.filter(e=>e.r.tunnel)){
+ for(let i=0;i<=Math.ceil(e.len/2);i++){
+  const {x,z}=net.pose(e,Math.min(i*2,e.len),0)
+  let segs=net.driveable(x,z,e)
+  assert.ok(segs.includes(e))
+  assert.ok(segs.every(s=>s.r.en===e.r.en&&s.dz*e.dz>0))
+  let near=net.nearest(x,z,e.ang,null,segs)
+  assert.ok(near.d<.1)
+  samples++
+ }
+}
+const length=data.roads.reduce((sum,r)=>sum+r.p.slice(1).reduce((d,[x,z],j)=>d+Math.hypot(x-r.p[j][0],z-r.p[j][1]),0),0)
+console.log((length/1000).toFixed(2)+' km. '+places.length+' shortcuts checked in both directions. '+samples+' tunnel samples passed.')
+assert.ok(data.paint.length>4000 && data.tracks.length>100 && data.exits.length>300)
