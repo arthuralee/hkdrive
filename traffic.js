@@ -1,3 +1,4 @@
+import {roadY,atLevel} from './decks.js'
 import {resolveImpact} from './impacts.js'
 import {phase} from './signals.js'
 import {makeVehicle} from './vehicles.js'
@@ -35,7 +36,12 @@ export function traffic(scene,net,player,median,contactWorld){
  function init(nearest){
   for(let q of cars)scene.remove(q.model);cars.length=0;time=0
   let e=nearest.e
-  for(let [d,k,l] of [[19,'taxi',0],[37,'bus',0],[54,'car',1],[86,'taxi',1]]){
+  const idx=nearest.profile?.index
+  const quiet=idx>=32||idx===23
+  const urban=idx!==undefined&&!quiet
+  if(idx!==undefined)seed=729+1609*idx
+  const starters=quiet?[[73,'car',0]]:urban?[[24+idx%6,idx%3?'car':'taxi',0],[42+idx%9,idx%4?'bus':'car',1],[61,'taxi',0],[78,'car',1],[92,'taxi',2]]:[[19,'taxi',0],[37,'bus',0],[54,'car',1],[86,'taxi',1]]
+  for(let [d,k,l] of starters){
    let aim=net.nearest(nearest.x+d*e.dx,nearest.z+d*e.dz,e.ang,q=>q.r.name===e.r.name&&Math.cos(e.ang-q.ang)>.7)
    if(aim&&aim.d<5&&(k!=='bus'||aim.e.r.w>6.6))spawn(aim.e,aim.t,k,l)
   }
@@ -53,6 +59,7 @@ export function traffic(scene,net,player,median,contactWorld){
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of [...cars,player]){
     if(o===q||separate(q.e,o.e||playerEdge))continue
+    if((q.e.r.deck||(o.e||playerEdge).r.deck)&&Math.abs(roadY(q.e,q.x,q.z)-roadY(o.e||playerEdge,o.x,o.z))>3.4)continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
     if(a>0&&a<24&&Math.abs(b)<1.94){
      let room=a-(q.len+(o.len||4.8))*.5
@@ -107,7 +114,7 @@ export function traffic(scene,net,player,median,contactWorld){
   q.vx*=drag;q.vz*=drag;q.v=speed*drag
   q.free=Math.max(.001,q.free-dt)
   if(q.free<=.001&&q.v<2.5){
-   const lane=net.nearest(q.x,q.z,q.ang,null,edges)
+   const lane=atLevel(net,q,q.e,edges)
    if(!lane)return
    q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true
    let best=Infinity

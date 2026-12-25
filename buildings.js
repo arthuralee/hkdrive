@@ -1,3 +1,4 @@
+import {nightFactor} from './world.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
 import { profileFor } from './photo-roads.js';
@@ -340,14 +341,17 @@ function cityMaterial() {
   const material = new THREE.MeshLambertMaterial({map: makeAtlas(), vertexColors: true});
   const atlasSize = CELL * GRID;
   material.onBeforeCompile = shader => {
+    shader.uniforms.night = nightFactor;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
       attribute vec4 facadeGlass;
+      uniform float night;
       varying float vTileId;
       varying vec4 vFacadeGlass;`).replace('#include <uv_vertex>', `#include <uv_vertex>
       vTileId = tileId;
       vFacadeGlass = facadeGlass;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float night;
       varying float vTileId;
       varying vec4 vFacadeGlass;`).replace('#include <map_fragment>', `
       float cell = floor(vTileId + 0.5);
@@ -395,6 +399,13 @@ function cityMaterial() {
         diffuseColor *= facadeSample;
       }
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if(night>.5&&cell>=1.0&&cell<=17.0&&variation>.52){
+        vec2 b=fract(localUv);
+        vec2 d=abs(b-.5);
+        float w=step(d.x,.38)*step(d.y,.35)*step(.05,fract(b.x*3.));
+        totalEmissiveRadiance+=mix(vec3(.23,.38,.53),vec3(.97,.62,.28),step(.72,variation))*w*.68;
+      }
+      if(cell>=18.&&cell<=22.||cell>=32.)totalEmissiveRadiance+=night*facadeSample.rgb*.94;
       if (cell >= 32.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
       if (cell >= 18.0 && cell <= 22.0) totalEmissiveRadiance += 0.125 * facadeSample.rgb;`);
   };
@@ -467,7 +478,7 @@ class Batch {
     mesh.position.set(this.x, 0, this.z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    mesh.userData.solid = true;
+    mesh.name="Building"; mesh.userData.solid = true;
     return mesh;
   }
 }

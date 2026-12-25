@@ -596,10 +596,47 @@ function nathanPodium(scene){
   }
   m.panel(face,0,5.02,length,.44,.74,0xcdc6b7)
   if(face.nx<-.7){
-   m.panel(face,-length*.31,17.05,9,5.8,.37,0x282728)
-   m.sign(face,-length*.31,17.05,8.4,5.35,'#151a20','#e29158',['七 百','NATHAN ROAD'],.4)
-   m.sign(face,-length*.11,16.7,9.1,3.46,'#392b29','#f9ac6f',['T.O.P'],.25)
-   m.sign(face,length*.22,9.55,15,6.7,'#ebe4cd','#963321',['旺 角','MONG KOK'],.18)
+   const display = length*.353
+   m.panel(face,display,17.75,10.45,6.07,.59,0x25282a,.08)
+   m.panel(face,display,17.75,9.96,5.60,.13,0x34383b,.69)
+   m.panel(face,display+3.46,18.37,1.9,3.04,.03,0x3d454d,.82)
+   const x = length*.11, y = 17.89
+   function stroke(points) {
+    for(let i=1;i<points.length;i++){
+     const point = ([u,v], depth) => {
+      const [X,Z]=framePoint(face,x+u,depth)
+      return [X,y+v,Z]
+     }
+     m.beam(point(points[i-1],.36),point(points[i],.36),.37,0x812f4b)
+     m.beam(point(points[i-1],.55),point(points[i],.55),.16,0xe6a65c)
+    }
+   }
+   stroke([[-4,1.23],[-1.91,1.23]])
+   stroke([[-2.97,1.23],[-2.97,-1.33]])
+   stroke(Array.from({length:17},(_,i)=>[Math.cos(i*Math.PI/8)*1.13,Math.sin(i*Math.PI/8)*1.27]))
+   stroke([[2.15,-1.25],[2.15,1.24],[3.17,1.24],[3.65,.99],[3.77,.55],[3.58,.11],[3.12,-.03],[2.15,-.03]])
+   for(const offset of [-1.60,1.65])m.panel(face,x+offset,y-1.19,.20,.21,.13,0xe7a667,.47)
+   m.panel(face,x,y-1.70,8.35,.065,.06,0x282327,.11)
+   const board= -length*.215, boardY=8.65
+   m.panel(face,board,boardY,13.6,5.77,.22,0xc2c6c2,.10)
+   m.sign(face,board+3.05,boardY,7.25,5.49,'#ccd0cc','#3b494d',['樓 上','FOOD MARKET'],.38)
+   for(const [ring,color] of [0x924f53,0xbb7762,0xd6a778,0xd7b25f,0x9ba05c,0x716a8d,0xe7dfce].entries()){
+    const radius=4.27-ring*.52
+    for(let i=0;i<20;i++){
+     const a=(i+.5)*Math.PI/20
+     const u=board-2.68+Math.cos(a)*radius*.70
+     const v=boardY-2.64+Math.sin(a)*radius
+     m.panel(face,u,v,.28,.32,.05,color,.40)
+    }
+   }
+  }
+ }
+ for(let j=0;j<11;j++){
+  const z=-1143-j*3.2,x=-86.63-(j*3.2)*.187,y=terrainHeight(x,z)-base
+  m.block(x,y+.13,z,.71,.27,3.15,0xb5ad97,.18)
+  for(let i=0;i<4;i++){
+   const dz=(i-1.5)*.74
+   m.mesh(new THREE.IcosahedronGeometry(.39,1),[0x64774a,0x657c4c,0x516944][(j+i)%3],x+dz*.187,y+.42,z+dz)
   }
  }
  m.finish()

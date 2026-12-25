@@ -161,7 +161,7 @@ export function contactWorld(scene,hero,surface){
   if(!world)return false
   const body=coachwork(p)
   if(!body)return false
-  Object.assign(pose,{x,z,ang:angle,kind:p.kind,pitch:p.pitch,roll:p.roll,lift:p.lift})
+  Object.assign(pose,{x,z,ang:angle,e:p.e,kind:p.kind,pitch:p.pitch,roll:p.roll,lift:p.lift})
   seat(neutral,pose,under)
   neutral.updateMatrix()
   carTree=body
@@ -208,7 +208,7 @@ export function contactWorld(scene,hero,surface){
    break
   }
   p.x=x;p.z=z;p.ang=ang
-  tyreContact(surface,p,under,dt,probe)
+  tyreContact(surface,p,under||!!p.e?.r.deck,dt,probe)
   return impact
  }
  function cameraDistance(origin,direction,limit){

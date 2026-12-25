@@ -13,9 +13,14 @@ export function network(data){
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
  for(const r of data.roads){
   let a=node(r.p[0])
-  for(const p of r.p.slice(1)){
+  for(let i=1;i<r.p.length;i++){
+   const p=r.p[i]
    const b=node(p);if(a===b)continue;
    const e=edge(a,b,r);if(!r.one)e.rev=edge(b,a,r)
+   if(r.deck){
+    e.y0=r.y[i-1];e.slope=(r.y[i]-e.y0)/e.len
+    if(e.rev){e.rev.y0=r.y[i];e.rev.slope=-e.slope}
+   }
    for(let i=0;i<=Math.ceil(e.len/15);i++){
     const k=cell(lerp(a.x,b.x,i/Math.ceil(e.len/15)),lerp(a.z,b.z,i/Math.ceil(e.len/15)));
     if(!grid.has(k))grid.set(k,[]);let list=grid.get(k);if(list.at(-1)!==e)list.push(e)

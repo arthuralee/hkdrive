@@ -4,6 +4,14 @@ const width=1521, rows=1401
 export function setTerrain(samples){
  if(samples.length!==width*rows)throw new Error('Invalid Hong Kong elevation grid')
  grid=samples
+ // Preserve the road at the Tim Wa and Legislative Council junctions.
+ for(let x=-520;x<=-310;x+=10)for(let z=3020;z<=3100;z+=10){
+  const distance=Math.abs(z-(3063+(x+415)*.104))
+  const taper=Math.max(0,Math.min(1,(34-distance)/17))
+  const along=Math.min(1,(x+520)/80,(-310-x)/80)
+  const i=(z+3000)/10*width+(x+5800)/10
+  grid[i]=Math.round(grid[i]+(75-grid[i])*taper*along*along*(3-2*along))
+ }
 }
 export function height(x,z){
  if(!grid)return 0

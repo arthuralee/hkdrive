@@ -10,6 +10,7 @@ export default [
   },
   {
     road: 'Pok Fu Lam Road',
+    pitch: 18,
     url: 'https://commons.wikimedia.org/wiki/File:HK_Pokfulam_Road_%E8%96%84%E6%89%B6%E6%9E%97%E9%81%93_Pok_Fu_Lam_Road_view_Chi_Fu_Fa_Yuen_March-2012.jpg',
     spot: 'Below Chi Fu Fa Yuen', x: -3265.81, z: 6129.68, heading: 44,
     style: 'residential', wall: '#d2cfc3', glass: '#5f7380', accent: '#948778',
@@ -38,7 +39,7 @@ export default [
   {
     road: 'Repulse Bay Road',
     url: 'https://commons.wikimedia.org/wiki/File:Repulse_Bay_Road_2015.jpg',
-    spot: 'Above the beach at The Repulse Bay', x: 2591.25, z: 7908.87, heading: 281,
+    spot: 'Above the beach at The Repulse Bay', x: 2591.25, z: 7908.87, heading: 281, viewHeading: 249,
     style: 'coastal', wall: '#e1ddd0', glass: '#6e9ca8', accent: '#617971',
     features: ['palms', 'canopy', 'balconies', 'trees', 'retaining'],
     sign: ['影灣園', 'The Repulse Bay'],
@@ -56,7 +57,7 @@ export default [
   {
     road: 'Wong Chuk Hang Road',
     url: 'https://commons.wikimedia.org/wiki/File:Wong_Chuk_Hang_Road_towards_Island_Road.JPG',
-    spot: 'Ocean Park Road flyover', x: 318.11, z: 6640.71, heading: 105,
+    spot: 'Ocean Park Road flyover', x: 522.5, z: 6719.6, heading: 129,
     style: 'express', wall: '#aca99d', glass: '#789697', accent: '#40a66b',
     features: ['bands', 'palms', 'trees', 'lamps', 'barrier'],
     sign: ['香島道', 'Island Road'],
@@ -137,7 +138,7 @@ export default [
   {
     road: 'Shek Pai Wan Road',
     url: 'https://commons.wikimedia.org/wiki/File:Shek_Pai_Wan_Road_202108.jpg',
-    spot: 'Shek Pai Wan Road near Aberdeen Main Road', x: -2185.78, z: 6740.45, heading: 159,
+    spot: 'Shek Pai Wan Road near Aberdeen Main Road', x: -2185.78, z: 6740.45, heading: 159, viewHeading: 174, pitch: 9,
     style: 'market', wall: '#be9883', glass: '#626979', accent: '#864f42',
     features: ['bands', 'awnings', 'railing', 'shutters', 'ac', 'lamps'],
     sign: ['香港仔大道', 'Aberdeen Main Road'],

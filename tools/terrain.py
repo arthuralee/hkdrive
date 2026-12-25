@@ -18,10 +18,10 @@ def sample(path):
     v=meta['nrows']-.5-(n-meta['yllcorner'])/meta['cellsize']
     return nd.map_coordinates(grid,[v,u],order=1).clip(min=0)
 
-def build(raw):
+def build(raw,roads=None):
     from scipy.spatial import cKDTree
     # Sample centerlines independently of the hillside on either side of a road cut.
-    roads=json.load(open('data.json'))['roads']
+    if roads is None:roads=json.load(open('data.json'))['roads']
     samples=[];width=[];direction=[]
     for r in roads:
         if r['tunnel']: continue

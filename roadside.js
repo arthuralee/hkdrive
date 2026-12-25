@@ -177,6 +177,7 @@ function roadSign(group, point, segments, profile, gantry) {
 export function roadside(world, data, stops) {
   const groups = []
   for (const stop of stops) {
+    if ([7,9,13,15,23].includes(stop.profile.index))continue
     const {x, z, profile} = stop
     const segments = nearSegments(data.roads, x, z)
     const group = new T.Group()

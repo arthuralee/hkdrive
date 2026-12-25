@@ -1,3 +1,5 @@
+import {height} from './elevation.js'
+import {deckStarts} from './deck-starts.js'
 import {places,locate,district} from './places.js'
 import {clamp,wrap} from './net.js'
 export const $=id=>document.getElementById(id)
@@ -160,7 +162,7 @@ export function createUI(data,net,player,warp,change,stops){
   if(!names.has(e.r.en))names.set(e.r.en,[])
   names.get(e.r.en).push(e)
  }
- const favorites=places.map(p=>[p,locate(net,p)]).filter(([p,s])=>s)
+ const favorites=deckStarts(net).map(s=>[s.place,s]).concat(places.map(p=>[p,locate(net,p)]).filter(([p,s])=>s))
  let region=0
  function search(){
   const v=$('search').value.trim().toLowerCase(),results=$('results');results.replaceChildren()
@@ -249,7 +251,7 @@ export function createUI(data,net,player,warp,change,stops){
   $('gear').textContent=player.v<-.2?'R':v?'D'+(player.gear||1):'N'
   $('trip').textContent=(player.trip/1000).toFixed(2)+' KM'
   const grade=Math.round((player.grade||0)*100)
-  const reading=Math.round(player.altitude||0)+' m  ·  '+(grade>0?'↗ +':grade<0?'↘ ':'')+grade+'%'
+  const reading=(player.e?.r.deck&&player.altitude-height(player.x,player.z)>2?"Elevated · ":"")+Math.round(player.altitude||0)+' m  ·  '+(grade>0?'↗ +':grade<0?'↘ ':'')+grade+'%'
   if($('grade').textContent!==reading)$('grade').textContent=reading
   let r=n?.e.r
   if(r?.en&&label!==r.en){

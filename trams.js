@@ -18,6 +18,12 @@ const liveries = [
   [94, 0x265c76, 0xe4dec8, 0xa7d8da, '香港電車  HONG KONG TRAMWAYS'],
   [58, 0x852b2d, 0xe9ddc4, 0xf0ab66, '港島電車  ISLAND TRAM'],
   [173, 0x41685e, 0xebe6ca, 0xf7c98a, 'DING DING  叮叮'],
+  [78, 0x272a2b, 0x414441, 0xa48654, '18 ON LAN STREET'],
+  [24, 0x338044, 0xf1eee0, 0xc2caab, '香港電車  HONG KONG TRAMWAYS'],
+]
+const referenceTrams = [
+  { x: 355.87, z: 3693.73, heading: 83, across: 5.8, ahead: 13, variant: 4 },
+  { x: -2702.45, z: 2454.43, heading: 270, across: 5.8, ahead: 13, variant: 5 },
 ]
 const steel = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.48, metalness: 0.28 })
 const solid = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.77 })
@@ -503,6 +509,10 @@ function makeBody(variant) {
     box(side * 1.004, 2.7, 0, 0.023, 0.47, 7.98, cream)
     box(side * 1.022, 2.425, 0, 0.017, 0.044, 8.33, gold)
     box(side * 1.004, 0.835, 0, 0.024, 0.26, 7.96, cream)
+    if (variant === 5) {
+      box(side * 1.013, 2.56, 0, 0.024, 0.78, 8.33, cream)
+      box(side * 1.017, 0.80, 0, 0.024, 0.5, 8.31, cream)
+    }
     box(side * 1.024, 1.012, 0, 0.025, 0.043, 8.37, gold)
     for (const [center, height] of [[1.65, 1.22], [3.68, 1.29]]) {
       box(side, center + height / 2 - 0.024, 0, 0.084, 0.064, 8.42, body)
@@ -691,6 +701,53 @@ function servicePosition(service, time) {
   return null
 }
 
+// On a direct arrival at a reference stop, phase the closest scheduled tram
+// to the mapped boarding point. It continues its usual service after arrival.
+function stageArrival(site, tracks, fleet, now, scene) {
+  const heading = site.heading * Math.PI / 180
+  const dx = Math.sin(heading), dz = -Math.cos(heading)
+  const x = site.x + dx * site.ahead - dz * site.across
+  const z = site.z + dz * site.ahead + dx * site.across
+  let best = 8, track, distance
+  for (const edge of tracks.near(x, z)) {
+    const span = edge.span
+    const follow = span.dx * dx + span.dz * dz
+    if (Math.abs(follow) < .74 || span.trail.length < 58) continue
+    const along = T.MathUtils.clamp((x-span.a.x)*span.dx+(z-span.a.z)*span.dz, 0, edge.length)
+    const score = Math.hypot(x-span.a.x-span.dx*along, z-span.a.z-span.dz*along) + (follow > 0 ? .95 : 0)
+    if (score >= best) continue
+    best = score
+    track = span.trail
+    distance = span.start + along
+  }
+  if (!track) return
+  const running = fleet.filter(car => car.trail === track)
+  if (!running.length) return
+  const {cycle, trips} = running[0].service
+  const nearestStop = trips.find(trip => trip.dwell > 0 && Math.abs(trip.to-distance) < 4.3)
+  const trip = nearestStop || trips.find(trip => distance >= trip.from && distance <= trip.to)
+  if (!trip) return
+  let target = trip.start + trip.duration + .06
+  if (!nearestStop) {
+    let low = trip.start, high = trip.start + trip.duration
+    for (let i=0; i<22; i++) {
+      const mid = (low + high) / 2
+      if (servicePosition(running[0].service, mid) < distance) low = mid
+      else high = mid
+    }
+    target = (low + high) / 2
+  }
+  const delta = car => Math.abs((((now + car.offset - target) % cycle + cycle * 1.5) % cycle) - cycle / 2)
+  const car = running.reduce((closest, entry) => delta(entry) < delta(closest) ? entry : closest)
+  car.offset = ((target-now)%cycle+cycle)%cycle
+  if (car.variant !== site.variant) {
+    if (car.model) scene.remove(car.model)
+    car.model = null
+    car.variant = site.variant
+  }
+  car.previous = null
+}
+
 export function trams(scene, data, net) {
   if (!data.tracks?.length) return () => []
   const tracks = network(data.tracks)
@@ -705,7 +762,7 @@ export function trams(scene, data, net) {
     const turnaround = trail.spans.reduce((best, span) => span.a.z > best.a.z ? span : best).start
     const count = Math.max(1, Math.round(trail.length / 205))
     for (let index = 0; index < count; index++) {
-      const variant = (fleet.length + Math.round(trail.length)) % liveries.length
+      const variant = (fleet.length + Math.round(trail.length)) % 4
       fleet.push({ trail, service, offset: (index + 0.34) * service.cycle / count,
         variant, west: west.start, eastboundLength, turnaround, model: null, labels: null })
     }
@@ -718,8 +775,15 @@ export function trams(scene, data, net) {
   const point = {}
   const front = {}
   const rear = {}
+  let previousX = Infinity, previousZ = Infinity
   return (x, z, timeSeconds) => {
     showTrack(x, z)
+    if (Math.hypot(x-previousX,z-previousZ) > 100) {
+      const site = referenceTrams.find(stop => Math.hypot(x-stop.x,z-stop.z) < 9)
+      if (site) stageArrival(site, tracks, fleet, timeSeconds, scene)
+    }
+    previousX = x
+    previousZ = z
     const rail=[]
     for (const car of fleet) {
       let time = (timeSeconds + car.offset) % car.service.cycle

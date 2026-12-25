@@ -1,3 +1,4 @@
+export const nightFactor={value:0}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
 import {height} from './elevation.js'
@@ -24,8 +25,9 @@ export function environment(scene,world,data){
  });env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=1.12;
  scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00048)
  const sky=new T.Mesh(new T.SphereGeometry(5900,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
+ uniforms:{night:nightFactor},
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 v;
+ fragmentShader:`uniform float night;varying vec3 v;
  float hash(vec2 p){return fract(sin(dot(mod(p,330.),vec2(52.31,92.21)))*4225.8);}
  float n(vec2 p){vec2 f=fract(p);f=f*f*(3.-2.*f);vec2 i=floor(p);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -36,6 +38,7 @@ export function environment(scene,world,data){
  color=mix(color,vec3(1.,.985,.966),smoothstep(.53,.84,cloud)*.82*smoothstep(.02,.22,alt));
  float sun=max(0.,dot(d,normalize(vec3(.47,.97,.36))));
  color+=vec3(1.,.8,.59)*(.19*pow(sun,9.)+.78*pow(sun,160.));
+ color=mix(color,mix(vec3(.056,.086,.15),vec3(.002,.005,.018),pow(alt,.36)),night);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`}))
@@ -43,13 +46,27 @@ export function environment(scene,world,data){
  const sun=new T.DirectionalLight(0xffead0,2.48);sun.castShadow=true
  sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.045;sun.shadow.radius=2
- scene.add(sun,sun.target,new T.HemisphereLight(0xe7f2ff,0xb8b1a9,1.68))
+ const hemi=new T.HemisphereLight(0xf1f6ff,0xc8c1bc,2.08)
+ const lamps=Array.from({length:4},()=>new T.PointLight(0xffb760,0,29,1.65))
+ scene.add(sun,sun.target,hemi,...lamps)
  horizon(world,data)
  bridge(world,data.roads)
  const sea=new T.Mesh(new T.PlaneGeometry(32000,32000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
- return (camera,player,renderer)=>{
+ return (camera,player,renderer,night=false)=>{
+  nightFactor.value=night?1:0
+  hemi.intensity=night?.36:2.08
+  sun.color.setHex(night?0x6a94c8:0xfff5e8);sun.intensity=night?.16:2.62
+  scene.environmentIntensity=night?.20:1.12
+  scene.fog.color.setHex(night?0x212d45:0xbfccda)
+  for(const [i,l] of lamps.entries()){
+   l.intensity=night?32:0
+   if(night){
+    const a=player.ang,dist=i*19+5,side=i%2?4:-4
+    l.position.set(player.x+Math.sin(a)*dist+Math.cos(a)*side,player.altitude+5,player.z-Math.cos(a)*dist+Math.sin(a)*side)
+   }
+  }
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
   if((anchor.x-x)**2+(anchor.z-z)**2>16){
@@ -117,7 +134,7 @@ export function surface(scene,data){
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
-   let mesh=new T.Mesh(geom,mats[kind]);mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
+   let mesh=new T.Mesh(geom,mats[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
    if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,curb))}
   }
   scene.add(g);built.set(chunk,g);return g
@@ -171,11 +188,17 @@ export function foliage(scene,trees){
 
 export function streetTrees(data,net){
  return data.trees.filter(([x,z])=>{
+  if(x>485&&x<615&&Math.abs(z-6719.6-(x-522.5)*.72)<15)return false
+  if(Math.hypot(x+1531,z-3834)<9)return false
+  if(Math.hypot(x-2249.6,z-3684.7)<2||Math.hypot(x+2183.3,z-6747)<2||Math.hypot(x+2177,z-6752.1)<2)return false
   if(Math.abs(x-1500)<147&&Math.abs(z-3310)<52)return false
   if(x>1020&&x<1420&&z>1000&&z<3020){
    const tunnel=net.nearest(x,z,null,e=>e.r.en==='Cross-Harbour Tunnel')
    if(tunnel?.d<12)return false
   }
+  const a=x-2591.25,b=z-7908.87,u=.191*a-.982*b,t=-.982*a-.191*b
+  if(u>-30&&u< -6&&t>11&&t<85)return false
+  if(x> -1260&&x< -1190&&Math.abs(z-3097.05-(x+1254.1)*.344)<11)return false
   // Keep the dam deck open between the two wooded approaches.
   if(z>7242&&z<7404&&Math.abs(x-5265.29-(z-7222.25)*.485)<12)return false
   if(x>-83&&x<-37&&z>-1194&&z<-1133)return false

@@ -75,7 +75,7 @@ function buildNetwork(input) {
       auto: AUTOWAY.test(data.kind),
       local: LOCAL.test(data.kind),
     };
-    roads.push(road);
+    if(!data.deck)roads.push(road);
 
     for (let i = 0; i < pts.length; i++) {
       const a = pts[i];
@@ -91,7 +91,7 @@ function buildNetwork(input) {
         a.dx = d2.x;
         a.dz = d2.z;
       }
-      addTo(nodes, `${Math.round(a.x * 10)},${Math.round(a.z * 10)}`, {road, i, p: a});
+      if(!data.deck)addTo(nodes, `${Math.round(a.x * 10)},${Math.round(a.z * 10)}`, {road, i, p: a});
       if (!b) continue;
       const segment = {a, b, road, len: b.s - a.s};
       const buffer = road.half + 4;
@@ -569,6 +569,8 @@ function streetSigns(draw, art) {
 function makeFurniture(net, art) {
   const occupied = new Map();
   function reserve(p, clearance, radius) {
+    // Keep the tunnel throat clear where the two bores flare into surface lanes.
+    if(Math.abs(p.z-2939)<25&&Math.abs(p.x-1330+(p.z-2926)*.5)<12)return false
     if (net.nearest(p, clearance) < clearance) return false;
     const x = Math.floor(p.x / 4), z = Math.floor(p.z / 4);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {

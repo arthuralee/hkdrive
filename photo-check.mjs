@@ -1,4 +1,9 @@
-import {overpasses} from './overpasses.js'
+import {keepSouthBuilding} from './match-south.js'
+import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
+import {deckStarts} from './deck-starts.js'
+import {islandFootbridges} from './match-island.js'
+import {streetDetails} from './street-details.js'
+import {floorFor,atLevel} from './decks.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -39,17 +44,18 @@ const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),c
 globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})}
 const world=new T.Group(),scene=new T.Scene()
 scene.add(world)
-const ground=surface(world,data),green=foliage(world,streetTrees(data,net).concat(ground.woods)),streets=streetTiles(world,data)
-const walk=junctions(world,data),tram=trams(world,data,net),signs=roadside(world,data,stops)
-const viaducts=overpasses(world,data,stops)
+const ground=surface(world,data),green=foliage(world,streetTrees(data,net).filter(keepKowloonTree).concat(ground.woods)),streets=streetTiles(world,data)
+const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tram=trams(world,data,net),signs=roadside(world,data,stops)
+const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
-const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)),data.roads.filter(r=>!r.tunnel))
+for(const b of omitKowloon(data,stops))omitted.add(b)
+const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
 const cross=crossing(scene,data),hero=makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 let total=0,blocked=[],worst=0
-const samples=process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...places.map(p=>locate(net,p))]:stops
+const samples=process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
 for(const n of samples){
  const {e,t}=n
- const p={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
+ const p={e,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
  const {x,z}=p
  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
  const under=cross(p,n,world,{cars:[]})
@@ -123,4 +129,37 @@ if(process.argv.includes('--drive')){
  }
  assert(success)
  assert.equal(failures,0)
+}
+
+if(process.argv.includes('--raised')){
+ assert.equal(deckStarts(net).length,4)
+ let samples=0,levelErrors=0,last,fail=new Set()
+ // Probe the lower road, including the width of the overhanging structure.
+ const lower = new Set([1204074027,863710750,85392444,501135808,882502505])
+ let below=0
+ const ways=new Set()
+ for(const e of net.links){
+  if(!(lower.has(e.r.id)||(e.r.deck&&['Magazine Gap Road','Cotton Tree Drive','Harcourt Road Flyover','Harcourt Road','Garden Road','Robinson Road','May Road'].includes(e.r.en))||(e.r.en==='Lung Wo Road'&&e.a.x>-535&&e.a.x<-300)))continue
+  ways.add(e.r.id)
+  for(let t=0;t<e.len;t+=1.5){
+   const p={e,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:7,len:4.63,side:0,spin:0}
+   const {x,z,ang}=p
+   if(!last||Math.hypot(last.x-x,last.z-z)>62){
+    ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
+    last=p
+   }
+   collisions.refresh(x,z,false)
+   const q=atLevel(net,p,e,net.driveable(x,z,e))
+   if(!q||Math.abs(floorFor(q.e)(x,z)-floorFor(e)(x,z))>1.6)levelErrors++
+   samples++
+   if(lower.has(e.r.id))below++
+   if(collisions.blocked(p,x,z,ang,false)&&!fail.has(e.r.id)){
+    console.log('Blocked',e.r.en,e.r.id,x.toFixed(2),z.toFixed(2),floorFor(e)(x,z).toFixed(2))
+    fail.add(e.r.id)
+   }
+  }
+ }
+ console.log('Raised roads and Tamar',ways.size,'ways',samples,'samples including',below,'lower road positions',levelErrors,'level errors',fail.size,'obstructions')
+ assert.equal(levelErrors,0)
+ assert.equal(fail.size,0)
 }

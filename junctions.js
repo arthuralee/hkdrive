@@ -57,7 +57,7 @@ function mapGeometry(roads, buildings) {
       const length = Math.hypot(bX - x, bZ - z);
       if (length < 0.06) continue;
       const edge = {x, z, length, dx: (bX - x) / length, dz: (bZ - z) / length,
-        half: road.w / 2, kind: road.kind, name: road.en || road.name, zh: road.zh};
+        y:road.y?.[i-1],end:road.y?.[i],half: road.w / 2, kind: road.kind, name: road.en || road.name, zh: road.zh};
       const pad = edge.half + 20;
       indexBounds(edges, edge, Math.min(x, bX) - pad, Math.min(z, bZ) - pad,
         Math.max(x, bX) + pad, Math.max(z, bZ) + pad);
@@ -89,6 +89,16 @@ function mapGeometry(roads, buildings) {
     return clearance;
   }
 
+  function deckRise(x,z) {
+    let rise=0
+    for (const e of edges.get(gridKey(x,z))||[]) {
+      if(e.y==null)continue
+      const t=Math.max(0,Math.min(e.length,(x-e.x)*e.dx+(z-e.z)*e.dz))
+      if(Math.hypot(x-e.x-t*e.dx,z-e.z-t*e.dz)<e.half+3.2)
+        rise=Math.max(rise,e.y+(e.end-e.y)*t/e.length-terrainHeight(x,z))
+    }
+    return rise
+  }
   function curb(x, z, maxDistance) {
     const candidates = [];
     for (const e of edges.get(gridKey(x, z)) || []) {
@@ -115,7 +125,7 @@ function mapGeometry(roads, buildings) {
     }
     return true;
   }
-  return {curb, roadClearance, insideBuilding, free};
+  return {curb, deckRise, roadClearance, insideBuilding, free};
 }
 
 function at(p, along, across) {
@@ -344,7 +354,7 @@ function batches(group) {
           mesh.setColorAt(i, color.setHex(hex));
         }
         mesh.receiveShadow = material === solid;
-        mesh.userData.solid=true;chunk.add(mesh);
+        mesh.name="Transit";mesh.userData.solid=true;chunk.add(mesh);
       }
       for (const [material, {pos, uv}] of t.faces) {
         const geometry = new THREE.BufferGeometry();
@@ -746,12 +756,13 @@ function bridges(art, atlas, map, bridges) {
       continue;
     }
     const spans = [];
-    let visibleFromRoad = false;
+    let visibleFromRoad = false, rise=0;
     for (let i = 1; i < points.length; i++) {
       const span = direction(points[i - 1], points[i]);
       const samples = Math.max(2, Math.ceil(span.length / 10));
       for (let j = 0; j <= samples; j++) {
         const p = at(span, span.length * j / samples, 0);
+        rise=Math.max(rise,map.deckRise(p.x,p.z));
         if (map.roadClearance(p.x, p.z) < (bridge.covered === 'yes' ? 8 : 3.5)) visibleFromRoad = true;
       }
       spans.push(span);
@@ -760,7 +771,7 @@ function bridges(art, atlas, map, bridges) {
     const style = bridgeStyle(spans[0], bridge);
     style.rails = rails;
     const width = Math.max(1.55, Math.min(7, Number(bridge.width) || 3.65));
-    const clearance = 5.62 + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
+    const clearance = 5.62 + rise + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
     for (const span of spans) {
       const pieces = Math.max(1, Math.ceil(span.length / 12));
       for (let i = 0; i < pieces; i++) {

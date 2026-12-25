@@ -1,3 +1,4 @@
+import {floorFor} from './decks.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -29,7 +30,7 @@ const grades=[]
 let worst={},minY=Infinity
 for(const e of net.links){
  if(e.rev&&e.id>e.rev.id)continue
- const sample=e.r.tunnel?boreHeight:height
+ const sample=floorFor(e)
  for(let t=0;t<e.len;t+=4){
    const x=e.a.x+t*e.dx,z=e.a.z+t*e.dz
    const slope=Math.abs(incline({x,z,ang:e.ang},sample,2))

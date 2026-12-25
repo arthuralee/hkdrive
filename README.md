@@ -1,12 +1,12 @@
 # Hong Kong Drive 香港
 
-A browser-based free drive on an OpenStreetMap surface-road network on Hong Kong Island, Ap Lei Chau and in central Kowloon, linked by the two bores of the Cross-Harbour Tunnel. The local origin is 114.17° E, 22.31° N. X increases eastward, Z southward, one world unit per metre. The graph contains 678.98 km of mapped carriageways and 1,249 distinct English street names.
+A browser-based free drive on an OpenStreetMap road network on Hong Kong Island, Ap Lei Chau and in central Kowloon, linked by the two bores of the Cross-Harbour Tunnel. The local origin is 114.17° E, 22.31° N. X increases eastward, Z southward, one world unit per metre. The graph contains 761.52 km of mapped carriageways and 1,262 distinct English street names.
 
 ## Running the game
 
 Use Node 22 or newer. Run `npm install`, `npm run build`, `node check.mjs`, and serve `dist/` with an HTTP server. No runtime API, credentials, or third-party requests are required. WebGL 2 is required.
 
-WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
+WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. The first four HK Island stops give direct access to Harcourt Road Flyover, Cotton Tree Drive, Magazine Gap Road and the Tamar underpass. Use ?drive=Harcourt, ?drive=CottonTree, ?drive=MagazineGap or ?drive=Tamar for direct starts. The pause menu changes the time of day. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
 
@@ -16,7 +16,7 @@ Terrain is adapted from the [5 m grid Digital Terrain Model](https://www.landsd.
 
 The game resamples the source on a 10 m grid, filters vegetation and structure spikes, fits gradients along mapped roads and blends the roadway back into the hillside. The two Cross-Harbour Tunnel bores use an approximate descent to −24 m and the Ap Lei Chau Bridge uses an estimated raised deck profile. The HUD reports road height in metres relative to HKPD and signed percent grade in the direction the car faces. Gravity affects speed on slopes, with automatic hold at rest.
 
-Run `node elevation-check.mjs` to test the terrain. To rebuild it, download [Whole_HK_DTM_5m.zip](https://www.landsd.gov.hk/landsd_psi_data/SMO/data/Whole_HK_DTM_5m.zip), install NumPy, SciPy and pyproj, then run `python tools/terrain.py /path/to/Whole_HK_DTM_5m.zip` and rebuild the game. The adapted grid is distributed under ODbL 1.0 in `dist/terrain.bin` as gzip-compressed little-endian signed 16-bit heights in 2 cm units, 1521 columns by 1401 rows, starting at X −5800, Z −3000.
+Run `node elevation-check.mjs` to test the terrain. To rebuild it, download [Whole_HK_DTM_5m.zip](https://www.landsd.gov.hk/landsd_psi_data/SMO/data/Whole_HK_DTM_5m.zip), install NumPy, SciPy, Shapely 2, OSQP and pyproj, then run `python tools/rebuild_roads.py /path/to/Whole_HK_DTM_5m.zip` with the original raw.json and features.json extracts and rebuild the game. The adapted grid is distributed under ODbL 1.0 in `dist/terrain.bin` as gzip-compressed little-endian signed 16-bit heights in 2 cm units, 1521 columns by 1401 rows, starting at X −5800, Z −3000.
 
 ## Sound
 
@@ -34,7 +34,7 @@ Run `node contact-check.mjs`, `node median-check.mjs`, `node impacts-check.mjs` 
 
 ## What is mapped
 
-Centerlines, carriageway directions, intersections, many lane counts, road names, building outlines, many floor counts, parks, shoreline, and traffic signal nodes are derived from the Geofabrik Hong Kong OSM extract dated 2026-12-24. Map lengths count the two directions of divided roads separately. The map uses a local metric projection. Clipping to a connected component excludes some roads. Private roads, most service roads and elevated ways, and tunnels other than the Cross-Harbour Tunnel are filtered out. Selected approaches and bridges are included. Road heights are fitted to terrain. The two tunnel interiors are isolated from the surface. Overlapping ramps and other grade separations are simplified. Buildings are clipped where necessary to keep road surfaces clear.
+Centerlines, carriageway directions, intersections, many lane counts, road names, building outlines, many floor counts, parks, shoreline, and traffic signal nodes are derived from the Geofabrik Hong Kong OSM extract dated 2026-12-24. Map lengths count the two directions of divided roads separately. The map uses a local metric projection. Clipping to a connected component excludes some roads. Road import stages the ground network and adds connected elevated roads and ramps from the original extract. The deck pass fits 1,470 sections, including approaches, with shared heights at joins and approximate vertical separation at crossings. OSM layers determine relative order. Actual structural heights, grades, supports, lane markings and clearances are estimates. The Ap Lei Chau Bridge and Tai Tam dam use terrain-based profiles. Private roads, many service roads and most tunnels are omitted. The Cross-Harbour Tunnel has separate bores, while Lung Wo Road uses a cut with a roof at Tamar. Run `node crossing-check.mjs` to check the level selector at central crossings and GPS routes to the Peak, `node photo-check.mjs --scene --raised` to sample key deck lanes and Tamar for obstructions, `--scene --drive` to exercise the tunnel portals and curb crossing, and `--scene --all` to check the starts. Buildings are clipped where necessary to keep road surfaces clear.
 
 The route planner uses a directed graph and simple way-to-way turn restrictions. It omits conditional rules, vehicle-specific rules, restrictions via multiple ways and legal driving checks. It is a game, unsuitable for real navigation. The map includes signal nodes, crossing polygons and paths, tram tracks, stops, MTR entrances and pedestrian bridges. Nearby station names are inferred when needed. Signal timing, lane paint, widths where absent, junction furniture, district labels, traffic behavior, trees, architecture and distant vistas are approximate. The trams and pedestrians are animated scenery and can overlap vehicles.
 
@@ -44,7 +44,7 @@ Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road
 
 The three regional photo lists cover 48 selected roads. Each uses a representative view of a section or adjoining landmark. The profiles control facade treatments, signs, vegetation, roadside fixtures and selected structures. Views and buildings are approximate, and photos span different years. The complete reference list is in `dist/credits.txt`.
 
-Run `node photo-check.mjs --scene --all` for road profiles, lane placement and starting clearance. Use `node photo-check.mjs --scene --drive` for the four tunnel approaches and the Nathan Road sidewalk crossing.
+Run `node crossing-check.mjs` to check the level selector at central crossings and GPS routes to the Peak, `node photo-check.mjs --scene --all` for road profiles, lane placement and starting clearance. Use `node photo-check.mjs --scene --drive` for the four tunnel approaches and the Nathan Road sidewalk crossing.
 
 Original models draw on views of the SOGO crossing and frontage, the Central station entrance, Argyle Centre, Queensway and the tunnel approaches. The game embeds no reference photographs.
 

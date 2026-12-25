@@ -1,3 +1,4 @@
+import {floorFor} from './decks.js'
 import {height} from './elevation.js'
 import {boreHeight} from './bore.js'
 
@@ -7,11 +8,17 @@ export function incline(p,ground=height,d=3){
  return (ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/(2*d)
 }
 export function seat(model,p,under){
- const ground=under?boreHeight:height
+ const ground=under?boreHeight:floorFor(p.e)
  const dx=Math.cos(p.ang)*.86,dz=Math.sin(p.ang)*.86
  const camber=(ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/1.72
  const tilt=incline(p,ground,p.kind==='bus'?3.2:1.45)
- const y=ground(p.x,p.z)+(under?.045:0)
+ // The two axles can straddle a ramp seam. Use their support plane where
+ // the lane rises away from a sag, preserving chassis clearance at a crest.
+ let y=ground(p.x,p.z)+(under?.045:p.e?.r.deck?.035:0)
+ if(!under&&p.e?.r.deck){
+  const d=p.kind==='bus'?3.2:1.45,a=Math.sin(p.ang)*d,b=-Math.cos(p.ang)*d
+  y=Math.max(y,.035+.5*(ground(p.x+a,p.z+b)+ground(p.x-a,p.z-b)))
+ }
  model.position.set(p.x,y+.017+(p.lift||0),p.z)
  model.rotation.set(Math.atan(tilt)+(p.pitch||0),-p.ang,Math.atan(camber)+(p.roll||0),'YXZ')
  return y

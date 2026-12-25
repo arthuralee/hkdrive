@@ -53,6 +53,7 @@ export function pedestrians(scene, data) {
   ]));
 
   function walkable(x, z) {
+    if(x> -514&&x< -319&&Math.abs(z-(3063+(x+415)*.104))<11)return false
     if (sidewalks.size) {
       const walks = sidewalks.get((Math.floor(x / 200) * 200) + ':' + (Math.floor(z / 200) * 200)) ?? [];
       const onWalk = walks.some(({ rings, box: [left, top, right, bottom] }) =>

@@ -38,7 +38,10 @@ for i,t,p in d:
  approach=p[0][1]>4030 or 900<p[0][0]<1600 and (200<p[0][1]<1200 or 2700<p[0][1]<3400) and k in ('primary','trunk','trunk_link','primary_link')
 
  if k in ('primary','secondary','tertiary','primary_link','secondary_link','tertiary_link','residential','unclassified','living_street','service','trunk','trunk_link'):
-  if not tunnel and (t.get('access') in ['private','no'] or t.get('motor_vehicle')=='no' or t.get('area')=='yes' or t.get('tunnel') in ['yes','building_passage'] or (not approach and t.get('bridge') in ['yes','viaduct']) or t.get('location')=='underground' or t.get('service') in ('parking_aisle','driveway','drive-through','alley') or (k=='service' and 'name' not in t)):continue
+  if not tunnel and (t.get('access') in ['private','no'] or t.get('motor_vehicle')=='no' or t.get('area')=='yes' or t.get('tunnel') in ['yes','building_passage'] or t.get('location')=='underground' or t.get('service') in ('parking_aisle','driveway','drive-through','alley') or (k=='service' and 'name' not in t)):continue
+  # This pass paints ground polygons. The next pass reads the full extract
+  # again in tools/flyovers.py to fit all connected bridges and ramp nodes.
+  if not (tunnel or approach) and t.get('bridge') in ('yes','viaduct'):continue
   if t.get('oneway')=='-1':p=p[::-1]
   one=t.get('oneway') in ['yes','1','-1','true'] or t.get('junction')=='roundabout'
   lanes=max(1,min(6,int(num(t.get('lanes'),(2 if k in ('primary','trunk','secondary') else 1) if one else (4 if k in ('primary','trunk') else 2)))))
