@@ -4,6 +4,8 @@ import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
+fs.cpSync('climb','dist/climb',{recursive:true})
+fs.copyFileSync('tools/landsd.csv','dist/landsd.csv')
 fs.copyFileSync('terrain.bin','dist/terrain.bin')
 fs.copyFileSync('template.html','dist/index.html')
 const bytes=fs.readFileSync('data.json')
@@ -14,6 +16,7 @@ import path from 'node:path'
 const req=createRequire(import.meta.url)
 let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data under ODbL 1.0.\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nThe adapted database is available in this directory as kowloon.bin (gzip compressed JSON).\n'
 notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
+notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
 notices+='\nPhoto references for the 48 selected roads\n'
 for(const p of profiles){
  notices+='\n'+p.road+' · '+p.spot+(p.photo?' · photo '+p.photo:'')+'\n'+p.url+'\n'

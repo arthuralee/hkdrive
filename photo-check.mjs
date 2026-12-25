@@ -52,7 +52,7 @@ for(const b of omitKowloon(data,stops))omitted.add(b)
 const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
 const cross=crossing(scene,data),hero=makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 let total=0,blocked=[],worst=0
-const samples=process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
+const samples=process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
 for(const n of samples){
  const {e,t}=n
  const p={e,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
@@ -162,4 +162,11 @@ if(process.argv.includes('--raised')){
  console.log('Raised roads and Tamar',ways.size,'ways',samples,'samples including',below,'lower road positions',levelErrors,'level errors',fail.size,'obstructions')
  assert.equal(levelErrors,0)
  assert.equal(fail.size,0)
+}
+
+if(process.argv.includes('--peak')){
+ const {climb}=await import('./peak-check.js')
+ climb({scene,net,hero,collisions,surfaceAt,load(x,z){
+  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
+ }},process.argv.includes('--traffic'))
 }

@@ -7,6 +7,9 @@ Terrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Ko
 https://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html
 The smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.
 
+Selected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.
+https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en
+
 Photo references for the 48 selected roads
 
 Nathan Road · T.O.P, Mong Kok

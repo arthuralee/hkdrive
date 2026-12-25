@@ -15,9 +15,13 @@ export function seat(model,p,under){
  // The two axles can straddle a ramp seam. Use their support plane where
  // the lane rises away from a sag, preserving chassis clearance at a crest.
  let y=ground(p.x,p.z)+(under?.045:p.e?.r.deck?.035:0)
- if(!under&&p.e?.r.deck){
+ if(!under){
   const d=p.kind==='bus'?3.2:1.45,a=Math.sin(p.ang)*d,b=-Math.cos(p.ang)*d
-  y=Math.max(y,.035+.5*(ground(p.x+a,p.z+b)+ground(p.x-a,p.z-b)))
+  // Evaluate all four contact patches, including diagonal grade changes
+  // across the two terrain triangles under each axle.
+  const front=ground(p.x+a+dx,p.z+b+dz)+ground(p.x+a-dx,p.z+b-dz)
+  const rear=ground(p.x-a+dx,p.z-b+dz)+ground(p.x-a-dx,p.z-b-dz)
+  y=Math.max(y,(p.e?.r.deck?.035:0)+.25*(front+rear))
  }
  model.position.set(p.x,y+.017+(p.lift||0),p.z)
  model.rotation.set(Math.atan(tilt)+(p.pitch||0),-p.ang,Math.atan(camber)+(p.roll||0),'YXZ')

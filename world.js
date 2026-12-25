@@ -167,15 +167,15 @@ export function foliage(scene,trees){
  })
  const mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,alphaTest:.37}),geom=new T.PlaneGeometry(1,1)
  let grid=new Map()
- for(let [x,z] of trees){
-  let k=Math.floor(x/96)+Math.floor(z/96)*1000;if(!grid.has(k))grid.set(k,[]);grid.get(k).push([x,z])
+ for(let [x,z,size] of trees){
+  let k=Math.floor(x/96)+Math.floor(z/96)*1000;if(!grid.has(k))grid.set(k,[]);grid.get(k).push([x,z,size])
  }
  let list=[],dummy=new T.Object3D
  for(let points of grid.values()){
   let mesh=new T.InstancedMesh(geom,mat,points.length*3),n=0
   mesh.userData.trunks=[]
-  for(let [x,z] of points){
-   let h=6.4+rand()*5.5,w=h*(.96+rand()*.27),angle=rand()*3
+  for(let [x,z,size] of points){
+   let h=size||6.4+rand()*5.5,w=h*((size?1.45:.96)+rand()*.27),angle=rand()*3
    mesh.userData.trunks.push([x,height(x,z),z,w*.0206,h*.36])
    for(let j=0;j<3;j++){
     dummy.position.set(x,h*.5+height(x,z),z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)

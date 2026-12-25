@@ -50,3 +50,20 @@ assert(descent&&descent.path[0]===peak.e)
 assert(height(peak.x,peak.z)-height(chater.x,chater.z)>365)
 assert(height(-1067,7136)>15)
 console.log('Peak Road to Central',Math.round(descent.len),'m. Bridge elevation',height(-1067,7136).toFixed(1),'m.')
+
+// The source includes duplicate observations at shared vertices. Compare the
+// model with the actual support height including the terrain under the slab.
+const byWay=new Map(data.roads.map(r=>[r.id,r]))
+const vertices=new Set(),errors=[]
+for(const row of readFileSync('tools/landsd.csv','utf8').trim().split('\n').slice(1)){
+ const [way,,index,x,z,,,,,model]=row.split(',')
+ const r=byWay.get(+way)
+ assert(r?.deck&&r.p[index][0]===+x&&r.p[index][1]===+z)
+ const fit=Math.max(height(+x,+z),r.y[index])
+ errors.push(Math.abs(fit-Number(model)))
+ vertices.add(x+','+z)
+}
+errors.sort((a,b)=>a-b)
+const p95=errors[Math.floor(errors.length*.95)]
+console.log('LandsD surface fit (m)',errors.length,vertices.size,p95,errors.at(-1))
+assert(vertices.size>=325&&p95<.06&&errors.at(-1)<.25)

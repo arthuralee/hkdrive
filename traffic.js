@@ -61,13 +61,42 @@ export function traffic(scene,net,player,median,contactWorld){
     if(o===q||separate(q.e,o.e||playerEdge))continue
     if((q.e.r.deck||(o.e||playerEdge).r.deck)&&Math.abs(roadY(q.e,q.x,q.z)-roadY(o.e||playerEdge,o.x,o.z))>3.4)continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
-    if(a>0&&a<24&&Math.abs(b)<1.94){
+    if(a<=0||a>=24)continue
+    // Leave room for the nose of a turning vehicle, including a car
+    // converging from the neighbouring lane at a short ramp merge.
+    const turn=wrap(o.ang-q.ang)
+    // A hairpin puts the returning lane ahead in world space. Cars on
+    // opposite legs of that bend are not following one another.
+    if(Math.cos(turn)<-.25&&o.e?.r.en===q.e.r.en&&Math.abs(b)>1.65)continue
+    const extent=Math.abs(Math.cos(turn))*(o.width||1.94)/2+Math.abs(Math.sin(turn))*o.len/2
+    const closingLateral=b*Math.sin(turn)>0
+    const margin=closingLateral?Math.min(.8,Math.abs(Math.sin(turn))*.65*Math.abs(o.v)):0
+    if(Math.abs(b)<(Math.cos(turn)>.4?q.width/2+extent+.18+margin:1.94)){
      let room=a-(q.len+(o.len||4.8))*.5
-     limit=Math.min(limit,Math.max(0,(room-1.65)*1.4))
+     const leading=Math.max(0,o.v*Math.cos(turn))
+     const headway=Math.max(0,(room-2)*1.1)
+     const safe=Math.sqrt(Math.max(0,leading**2+12*(room-2.2)))
+     limit=Math.min(limit,headway,safe)
     }
    }
    let probe=q.e,remaining=probe.len-q.t;
    for(let i=0;i<6&&remaining<22;i++){
+    // At a narrow side-road mouth, wait behind the edge of the main
+    // carriageway until both the near and the far lanes have a gap.
+    if(!probe.b.signal&&probe.r.one&&probe.r.w<5&&probe.r.kind==='residential'){
+     const main=probe.b.out.find(e=>!e.r.one&&e.r.kind==='secondary')
+     if(main){
+      const conflict=[player,...cars].some(other=>{
+       if(other===q||other.e?.r!==main.r)return false
+       const x=probe.b.x-other.x,z=probe.b.z-other.z
+       const forward=x*Math.sin(other.ang)-z*Math.cos(other.ang)
+       return forward>-other.len&&Math.hypot(x,z)<Math.max(8,other.v*2.8+4)
+      })
+      const room=remaining-main.r.w*.5-q.len*.5-1
+      if(conflict&&room>-.5)limit=Math.min(limit,Math.sqrt(Math.max(0,12*room)),Math.max(0,room*1.5))
+      break
+     }
+    }
     if(probe.b.signal){
      let light=phase(Math.abs(probe.dz)>=Math.abs(probe.dx),clock)
      const gap=remaining-q.len/2-.9
@@ -77,6 +106,21 @@ export function traffic(scene,net,player,median,contactWorld){
     let possible=net.options(probe)
     if(possible.length!==1)break
     probe=possible[0];remaining+=probe.len
+   }
+   // Brake before tight hillside bends. The turning radius at the next
+   // change of heading limits speed even when there is no traffic ahead.
+   if(q.e.r.en==='Peak Road'||q.e.r.en==='Magazine Gap Road'||q.e.r.en==='Garden Road'){
+    let lane=q.e,ahead=q.e.len-q.t
+    for(let j=0;j<8&&ahead<26;j++){
+     const next=net.options(lane).find(e=>e.r.en===lane.r.en)
+     if(!next)break
+     const turn=Math.abs(wrap(next.ang-lane.ang))
+     if(turn>.07){
+      const radius=.5*(lane.len+next.len)/turn
+      limit=Math.min(limit,Math.sqrt(2.55*radius+6.2*Math.max(0,ahead-3)))
+     }
+     lane=next;ahead+=lane.len
+    }
    }
    if(q.e.r.kind==='residential')limit=Math.min(7,limit)
    q.v=clamp(limit,q.v-dt*9,q.v+dt*2.6)

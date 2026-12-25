@@ -12,12 +12,18 @@ export function network(data){
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
  for(const r of data.roads){
-  let a=node(r.p[0])
+  let a=node(r.p[0]),prior
   for(let i=1;i<r.p.length;i++){
    const p=r.p[i]
    const b=node(p);if(a===b)continue;
    const e=edge(a,b,r);if(!r.one)e.rev=edge(b,a,r)
+   if(!r.deck&&!r.tunnel)a.atGrade=b.atGrade=true
    if(r.deck){
+    if(prior){
+     prior.after=e;e.before=prior
+     if(e.rev){e.rev.after=prior.rev;prior.rev.before=e.rev}
+    }
+    prior=e
     e.y0=r.y[i-1];e.slope=(r.y[i]-e.y0)/e.len
     if(e.rev){e.rev.y0=r.y[i];e.rev.slope=-e.slope}
    }
@@ -88,7 +94,11 @@ export function network(data){
     path.reverse();let points=[start,...path.slice(1).map(q=>q.a),dest]
     return {path,points,len:points.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-points[i].x,p.z-points[i].z),0)}
    }
-   for(const q of options(e))push(q,d+q.len+Math.abs(wrap(e.ang-q.ang))*4,e)
+   for(const q of options(e)){
+    // Discourage shortcuts through slower residential streets and driveways.
+    const cost=q.r.kind==="residential"||q.r.kind==="service"?1.6:1
+    push(q,d+q.len*cost+Math.abs(wrap(e.ang-q.ang))*4,e)
+   }
   }
   return null
  }

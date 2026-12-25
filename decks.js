@@ -1,4 +1,4 @@
-// Connected 3D decks. y samples are fitted in tools/flyovers.py. Keep bridge
+// Shared deck heights from tools/flyovers.py and tools/landsd_fit.py. Keep bridge
 // lanes separate from the street underneath even where they share an x/z.
 import * as T from 'three'
 import {height} from './elevation.js'
@@ -10,20 +10,33 @@ export function roadY(e,x,z,extend=0){
  return e.y0+t*e.slope
 }
 export function floorFor(e){
- return e?.r.deck?(x,z)=>Math.max(height(x,z),roadY(e,x,z,7)):e?.r.tunnel?boreHeight:height
+ if(!e?.r.deck)return e?.r.tunnel?boreHeight:height
+ return (x,z)=>{
+  // Follow the adjoining slab under the front or rear axle instead of
+  // extending a single tangent across changes of grade.
+  const t=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz
+  const h=height(x,z)
+  const section=t<0&&e.before||t>e.len&&e.after||e
+  let y=roadY(section,x,z,7)
+  const seam=Math.min(e.a.atGrade?t:Infinity,e.b.atGrade?e.len-t:Infinity)
+  // Generated approach ramps are already feathered into the terrain grid.
+  if(!e.r.ramp&&seam<3 && Math.abs(h-y)<.8)y=h+Math.max(0,seam/3)*(y-h)
+  return Math.max(h,y)
+ }
 }
 export function atLevel(net,p,from,edges){
- // Select the nearest reachable surface at the current elevation, independent of heading.
+ // Select the nearest reachable surface at the current elevation, with a preference for staying on the current street.
  const y=roadY(from,p.x,p.z,1.2)
  let cost=Infinity,result
  for(const e of edges){
   const q=net.nearest(p.x,p.z,p.ang,null,[e])
   if(!q)continue
-  const delta=Math.abs(roadY(q.e,q.x,q.z)-y)
+  const delta=from.r.deck||e.r.deck?Math.abs(roadY(q.e,q.x,q.z)-y):0
   const heading=1-Math.cos(p.ang-q.e.ang)
   const link=(e.a===from.a||e.a===from.b||e.b===from.a||e.b===from.b)
   if((from.r.deck||e.r.deck)&&!link&&delta>1.1&&q.d<e.r.w/2+2)continue
-  const score=q.d+Math.min(2.6,delta*2.8)+1.25*heading-(link?.12:0)
+  const continuity=from.r.en&&e.r.en===from.r.en&&q.d<e.r.w/2&&heading<.28
+  const score=q.d+(link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading-(link?.12:0)-(continuity?2.05:0)
   if(score<cost){result=q;cost=score}
  }
  return result
@@ -57,6 +70,9 @@ export function carriageways(world,data,net){
    const parts=group(cx,cz)
    function pt(t,s,h){
     const a=normals[i-1],b=normals[i]
+    // The short Cotton Tree connector fans back into three lanes.
+    // Carry the asphalt to the adjoining edges across the fork.
+    if(r.id===249578516)s*=1+1.49*((i-1+t)/(pts.length-1))**2
     return [x+(X-x)*t+s*(a[0]+(b[0]-a[0])*t),r.y[i-1]+(r.y[i]-r.y[i-1])*t+h+.035,z+(Z-z)*t+s*(a[1]+(b[1]-a[1])*t)]
    }
    function quad(k,a,b,c,d,color){

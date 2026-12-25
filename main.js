@@ -1,3 +1,4 @@
+import {advance} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
 import {deckStarts} from './deck-starts.js'
@@ -8,7 +9,7 @@ import {roadside} from './roadside.js'
 import {contactWorld} from './contact.js'
 import {photoStops} from './photo-roads.js'
 import {height,setTerrain} from './elevation.js'
-import {seat,incline,gravity} from './grade.js'
+import {seat,incline} from './grade.js'
 import {boreHeight} from './bore.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface} from './medians.js'
@@ -25,7 +26,7 @@ import {streetTiles} from './streets.js'
 import {makeVehicle} from './vehicles.js'
 import {traffic} from './traffic.js'
 import {surface,foliage,environment,streetTrees} from './world.js'
-import {network,clamp,lerp,wrap} from './net.js'
+import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
 async function main(){
@@ -34,7 +35,7 @@ async function main(){
  let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.16,6300),quality=!mobile,slow=0,autoScale=1
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
- let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
+ let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,wasMoving=false,lastHUD=-10
  let jolt=0,lastCrash=-1,refreshContact=true,photoAngle=null,photoPitch=0
  const assets=preload()
  let ctx=null,stage=null,sound=false,muted=false,level=.8,drive=driveState()
@@ -135,7 +136,7 @@ async function main(){
  function warp(n){
   if(!n)return
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
-  Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;reverseWait=0
+  Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
 
   player.night=[16,22,25].includes(n.profile?.index)
   $('time').textContent=player.night?'Night':'Daylight'
@@ -186,26 +187,10 @@ async function main(){
  const down=k=>+keys.has(k)
  function physics(dt){
   const p=player,w=down('KeyW'),s=down('KeyS'),hand=down('Space')
-  const steer=down('KeyD')-down('KeyA'),speed=Math.abs(p.v)
+  const steer=down('KeyD')-down('KeyA')
   if(w||s)photoAngle=null
   if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
-  if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-14.2*dt)
-  else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-12.4*dt);reverseWait=.27}
-  else if(w){p.v+=dt*(7.7-speed*.129);reverseWait=0}
-  else if(s){if(reverseWait<=0)p.v=Math.max(-10,p.v-dt*5);else reverseWait-=dt}
-  else{reverseWait=0;p.v=Math.sign(p.v)*Math.max(0,speed-dt*(.63+.032*speed))}
-  const grade=incline(p,floorFor(near.e))
-  p.v=gravity(p.v,grade,dt)
-  p.v-=p.v*speed*.0024*dt
-  const damp=1-Math.exp(-dt*(steer?6.7:10.5))
-  p.steer=lerp(p.steer,steer,damp)
-  let delta=p.steer*(.635/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/2.77,-1.33,1.33)
-  p.slip=lerp(p.slip,hand?clamp(-omega*.45,-.64,.64):0,1-Math.exp(-dt*(hand?5:3.9)))
-  p.side*=Math.exp(-dt*3.6);p.spin*=Math.exp(-dt*3.8)
-  const prev={x:p.x,z:p.z,ang:p.ang}
-  p.ang+=dt*(omega*(hand?1.45:1)+p.spin)
-  p.x+=dt*(Math.sin(p.ang+p.slip)*p.v+Math.cos(p.ang+p.slip)*p.side)
-  p.z+=dt*(-Math.cos(p.ang+p.slip)*p.v+Math.sin(p.ang+p.slip)*p.side)
+  const prev=advance(p,dt,steer,w,s,hand)
   trafficSim.update(dt,sim,near.e)
   crash(trafficSim.collide(near.e))
   const segments=net.driveable(p.x,p.z,near.e)

@@ -696,7 +696,9 @@ function decorateJunctions(net, art, furniture, slow, streetPlate) {
     const axis = ordered[0];
     const multi = ordered.filter(a => a.road.main).length;
     const chance = coordHash(junction.x, junction.z);
-    const cross = (multi >= 2 || relevant.length >= 4 && chance < 0.38) && spaced(lastCrossing, junction, 23);
+    const mayBend = Math.hypot(junction.x+1220.09,junction.z-4067.37)<1;
+    if (mayBend) yellowBox(art,junction,{dx:.03,dz:1,road:axis.road},{dx:1,dz:-.03,road:axis.road});
+    const cross = !mayBend && (multi >= 2 || relevant.length >= 4 && chance < 0.38) && spaced(lastCrossing, junction, 23);
     const signals = cross && spaced(lastSignal, junction, 29);
     const across = ordered.find(a => Math.abs(axis.dx * a.dz - axis.dz * a.dx) > 0.75);
     if (cross && across && relevant.length >= 4 && chance < 0.54 && Math.hypot(junction.x-1506,junction.z-3309)>45 && !net.markings.some(([,p])=>Math.hypot(p[0][0]-junction.x,p[0][1]-junction.z)<8)) yellowBox(art, junction, axis, across);
@@ -793,6 +795,7 @@ function profileStreetscape(net, art, furniture, clip) {
   for (const road of net.roads) {
     const profile = profileFor(road.en);
     if (!profile || road.length < 8 || road.kind.endsWith('_link')) continue;
+    const climb = road.kind==='secondary' && (road.en==='Peak Road'||road.en==='Magazine Gap Road');
     const parapet = profile.has('parapet');
     const railing = profile.has('railing');
     const hedge = profile.has('hedge');
@@ -813,31 +816,31 @@ function profileStreetscape(net, art, furniture, clip) {
         const varied = coordHash(center.x, center.z, 1939);
         const length = near ? 3.7 : 4.8;
         const next = Math.min(end - 1.4, s + length);
-        if (!near && varied < .38) {
+        if (!climb && !near && varied < .38) {
           s += 13;
           continue;
         }
         for (const side of [-1, 1]) {
           if (inMedian(net, road, (s + next) * .5, side)) continue;
-          const edge = side * (road.half + .62);
+          const edge = side * (road.half + (climb ? 2.03 : .62));
           const foot = at(road, (s + next) * .5, edge);
           if (clip && !clip(foot.x, foot.z) && !clip(center.x, center.z)) continue;
-          const hill = at(road, (s + next) * .5, edge + side * 2);
+          const hill = at(road, (s + next) * .5, edge + side * (climb ? 8 : 2));
           const rise = terrainHeight(hill.x, hill.z) - terrainHeight(foot.x, foot.z);
-          const wall = retaining && rise > .25;
-          const outerWall = parapet && (!retaining || near && rise < .10);
+          const wall = retaining && rise > (climb ? .53 : .25);
+          const outerWall = parapet && (climb ? rise < -.43 : !retaining || near && rise < .10);
           const rim = barrier || outerWall || railing;
           const offset = edge + side * (wall && rim ? 1.1 : 0);
           const far = !near && (side === -1 ? varied > .57 : varied < .82);
-          if (far && !wall) continue;
+          if (far && !wall && !climb) continue;
 
           if (wall) roadsideRun(net, road, s, next, offset, .52, (p, span, grade) => {
             const height = Math.min(2.65, rise * .88 + .62);
             art.box(p, -.09, span, .50, height, masonry, grade);
             art.box(p, height - .13, span + .015, .61, .13, coping, grade);
-            if (near && stone) {
+            if ((near||climb) && stone) {
               const face = {...move(p, 0, -side * .254), dx: p.dx, dz: p.dz};
-              art.box(face, height * .5, span, .018, .035, coping, grade);
+              for(let y=.37;y<height-.14;y+=.37)art.box(face, y, span, .019, .023, coping, grade);
             }
           });
           if (rim) roadsideRun(net, road, s, next, edge, barrier || outerWall ? .64 : .10, (p, span, grade) => {
@@ -871,7 +874,7 @@ function profileStreetscape(net, art, furniture, clip) {
             art.box(p, ground + .52, 1.15, .78, .31, foliage);
           }
         }
-        s += near ? length : 13;
+        s += near || climb ? length : 13;
       }
     }
   }
