@@ -1,0 +1,189 @@
+import {pedestrians} from './people.js'
+import * as T from 'three'
+import {gunzipSync,strFromU8} from 'fflate'
+import {buildCity} from './buildings.js'
+import {buildStreets} from './streets.js'
+import {makeVehicle} from './vehicles.js'
+import {traffic} from './traffic.js'
+import {surface,foliage,environment} from './world.js'
+import {network,clamp,lerp,wrap} from './net.js'
+import {$,createUI,soundIcon,tell} from './ui.js'
+const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
+async function main(){
+ const mobile=matchMedia('(pointer:coarse)').matches
+ let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:!mobile,powerPreference:'high-performance',alpha:false})
+ let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.12,1600),quality=!mobile,slow=0,autoScale=1
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
+ const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
+ let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
+ let ctx=null,volume,motor,filter,sound=false
+ function resize(){
+  let w=innerWidth,h=innerHeight
+  renderer.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt((quality?2100000:930000)/w/h),quality?1.65:1.2)*autoScale);renderer.setSize(w,h,false)
+  camera.aspect=w/h;camera.updateProjectionMatrix()
+  $('quality').textContent=quality?'Graphics · High':'Graphics · Eco'
+  renderer.shadowMap.needsUpdate=true
+ }
+ addEventListener('resize',resize);resize()
+ const res=await fetch('kowloon.bin');if(!res.ok)throw Error('Map download failed. Reload to try again.')
+ const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
+ const net=network(data)
+ const spawn=net.nearest(-111,-1409,Math.PI,e=>e.r.en==='Nathan Road',net.links)
+ await step('Mapping Kowloon…')
+ const sky=environment(scene),ground=surface(scene,data),green=foliage(scene,data.trees)
+ ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
+ await step('Painting lanes and crossings…')
+ const streets=buildStreets(scene,data.roads,data.signals)
+ await step('Building the skyline…')
+ const city=buildCity(scene,data.buildings,data.roads,{x:spawn.x,z:spawn.z,radius:175})
+ const hero=makeVehicle('player',0xe02c19);scene.add(hero)
+ await step('Starting traffic…')
+ const trafficSim=traffic(scene,net,player),walk=pedestrians(scene,data)
+ function change(mode){
+  sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
+  $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
+  if(volume)volume.gain.setTargetAtTime(mode||!sound?0:.052,ctx.currentTime,.05)
+  previous=performance.now()
+ }
+ function warp(n){
+  if(!n)return
+  let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
+  Object.assign(player,p,{v:0,steer:0,slip:0});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
+  trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  ui?.update(n,0)
+ }
+ function audio(force=true){
+  if(!ctx){
+   let Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return
+   ctx=new Audio;volume=ctx.createGain();volume.gain.value=0;volume.connect(ctx.destination)
+   filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=300;filter.connect(volume)
+   motor=[1,1.014,2.01,.5].map((v,i)=>{let s=ctx.createOscillator(),g=ctx.createGain();s.type=i===3?'triangle':'sawtooth';s.frequency.value=v*48;g.gain.value=[.46,.3,.18,.5][i];s.connect(g).connect(filter);s.start();return [s,v]})
+  }
+  ctx.resume()
+  if(force)sound=!sound;soundIcon(sound);volume.gain.setTargetAtTime(sound?.052:0,ctx.currentTime,.04)
+ }
+ function horn(){
+  if(!sound)audio()
+  if(!ctx)return
+  for(let f of [370,466]){
+   let osc=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.035;osc.frequency.value=f;osc.type='sawtooth';osc.connect(g).connect(ctx.destination);osc.start();g.gain.setTargetAtTime(0,ctx.currentTime+.24,.02);osc.stop(ctx.currentTime+.37)
+  }
+ }
+ function cam(){view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
+ function reset(){warp(net.nearest(player.x,player.z,player.ang)||spawn);change('');tell('Back on the road')}
+ ui=createUI(data,net,player,warp,change)
+ warp(spawn);soundIcon(false)
+ $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
+ $('resume').onclick=()=>change('');$('reset').onclick=reset
+ $('quality').onclick=()=>{quality=!quality;autoScale=1;slow=-500;resize()}
+ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>change(''))
+ const remap={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
+ addEventListener('keydown',e=>{
+  if(e.code==='Escape'||e.code==='KeyP'&&e.target!==$('search')){if(!e.repeat)change(sceneMode?'':'pauseScreen');return}
+  if(e.target===$('search')&&!$('atlas').hidden)return
+  if(e.code==='KeyM'){if(!e.repeat)sceneMode==='atlas'?change(''):ui.open();return}
+  if(sceneMode)return
+  let k=remap[e.code]||e.code
+  if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(k)){e.preventDefault();keys.add(k)}
+  if(!e.repeat)({KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:horn})[k]?.()
+ })
+ addEventListener('keyup',e=>keys.delete(remap[e.code]||e.code))
+ addEventListener('blur',()=>{keys.clear();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&!sceneMode)change('pauseScreen')})
+ for(let b of document.querySelectorAll('[data-key]')){
+  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);b.classList.add('down');keys.add(b.dataset.key)}
+  b.onlostpointercapture=b.onpointercancel=b.onpointerup=()=>{b.classList.remove('down');keys.delete(b.dataset.key)}
+ }
+ $('view').onpointerdown=e=>{pointer=[e.clientX,e.clientY,orbit,look];$('view').setPointerCapture(e.pointerId)}
+ $('view').onpointermove=e=>{if(pointer){orbit=pointer[2]-(e.clientX-pointer[0])*.006;look=clamp(pointer[3]+(e.clientY-pointer[1])*.006,-.25,.61)}}
+ $('view').onpointerup=$('view').onpointercancel=()=>pointer=null
+ const down=k=>+keys.has(k)
+ function physics(dt){
+  const p=player,w=down('KeyW'),s=down('KeyS'),hand=down('Space')
+  const steer=down('KeyD')-down('KeyA'),speed=Math.abs(p.v)
+  if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
+  if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-14.2*dt)
+  else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-12.4*dt);reverseWait=.27}
+  else if(w){p.v+=dt*(7.7-speed*.129);reverseWait=0}
+  else if(s){if(reverseWait<=0)p.v=Math.max(-10,p.v-dt*5);else reverseWait-=dt}
+  else{reverseWait=0;p.v=Math.sign(p.v)*Math.max(0,speed-dt*(.63+.032*speed))}
+  p.v-=p.v*speed*.0024*dt
+  const damp=1-Math.exp(-dt*(steer?6.7:10.5))
+  p.steer=lerp(p.steer,steer,damp)
+  let delta=p.steer*(.635/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/2.77,-1.33,1.33)
+  p.slip=lerp(p.slip,hand?clamp(-omega*.45,-.64,.64):0,1-Math.exp(-dt*(hand?5:3.9)))
+  let a=p.ang+omega*dt*(hand?1.45:1),x=p.x+Math.sin(a+p.slip)*p.v*dt,z=p.z-Math.cos(a+p.slip)*p.v*dt
+  const segments=net.around(x,z),q=net.nearest(x,z,null,null,segments,true)
+  let road=q?.e.r,limit=(road?.w||0)/2-.73
+  if(q&&q.d>limit){
+   let off=q.d-limit,nx=(x-q.x)/q.d,nz=(z-q.z)/q.d
+   let outward=Math.sign(p.v)*(Math.sin(a)*nx-Math.cos(a)*nz)
+   x-=nx*off;z-=nz*off
+   if(outward>.2){
+    let target=Math.cos(a-q.e.ang)>0?q.e.ang:q.e.ang+Math.PI
+    if(speed>2)a+=wrap(target-a)*Math.min(1,dt*5)
+    p.v*=Math.exp(-dt*(outward*9))
+   }
+  }
+  let other=trafficSim.hits(x,z,a)
+  if(other&&Math.hypot(x-other.x,z-other.z)<Math.hypot(p.x-other.x,p.z-other.z)){
+   x=p.x;z=p.z;p.v*=-.16
+  }
+  p.x=x;p.z=z;p.ang=a;travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
+  near=net.nearest(x,z,a,null,segments)||near
+  trafficSim.update(dt,sim)
+ }
+ const target=new T.Vector3
+ function render(dt){
+  let p=player,speed=Math.abs(p.v)
+  yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
+  if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
+  hero.position.set(p.x,.017,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.z=p.steer*Math.min(speed/340,.04)
+  hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351;if(i<2)w.rotation.y=-p.steer*.34})
+  hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
+  let a=(view===1?p.ang:yaw)+orbit
+  const portrait=camera.aspect<1
+  const fov=(portrait?73:59)+speed*.24
+  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+  if(view===1){
+   camera.position.set(p.x+Math.sin(p.ang)*1.09,1.36,p.z-Math.cos(p.ang)*1.09)
+   target.set(camera.position.x+Math.sin(a)*12,1.03+look*9,camera.position.z-Math.cos(a)*12)
+  }else{
+   let back=(view===2?10.6:7.75)+(portrait?1.3:0)+speed*.025,h=(view===2?5.45:3.16)+look*5
+   for(let d=2.8;d<=back;d+=.6){
+    let n=net.nearest(p.x-Math.sin(a)*d,p.z+Math.cos(a)*d,null)
+    if(n&&n.d>n.e.r.w/2+1.5){back=d-.45;break}
+   }
+   camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
+   target.set(p.x+Math.sin(a)*5.5,1.12+look*2,p.z-Math.cos(a)*5.5)
+  }
+  camera.lookAt(target)
+  if(ctx&&sound){
+   let gear=Math.floor(speed*3.6/28),f=47+speed*4+speed%7.78*4.9-gear*6+down('KeyW')*12
+   for(let [s,r] of motor)s.frequency.setTargetAtTime(f*r,ctx.currentTime,.085)
+   filter.frequency.setTargetAtTime(220+speed*18+down('KeyW')*280,ctx.currentTime,.06)
+  }
+  walk(p.x,p.z,sim);streets.tick(sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  for(let group of [city,streets])for(let m of group.children){
+   let g=m.geometry;if(!g)continue
+   if(!g.boundingSphere)g.computeBoundingSphere()
+   const center=g.boundingSphere.center
+   m.visible=Math.hypot(center.x+m.position.x-p.x,center.z+m.position.z-p.z)<g.boundingSphere.radius+(group===city?(quality?465:340):(quality?198:140))
+  }
+  if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}renderer.render(scene,camera)
+ }
+ function frame(now){
+  let dt=clamp((now-previous)*.001,0,.22);previous=now
+  if(!sceneMode){
+   if(dt>.052&&slow>=0&&autoScale>.6){
+    if(++slow>7){autoScale=Math.max(.58,autoScale*.79);slow=0;resize()}
+   }else if(slow>0)slow--
+   sim+=dt;let n=Math.ceil(dt*75)
+   for(let j=0;j<n;j++)physics(dt/n)
+   render(dt)
+  }
+  requestAnimationFrame(frame)
+ }
+ await step('Starting engine…');render(0);$('cover').hidden=true;previous=performance.now();requestAnimationFrame(frame)
+}
+main().catch(e=>{console.error(e);$('load').textContent=e.message.includes('WebGL')?'This game requires WebGL 2. Enable hardware acceleration to drive.':e.message})

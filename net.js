@@ -1,0 +1,90 @@
+export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
+export function network(data){
+ const nodes=new Map, grid=new Map, links=[],rules=new Map;
+ function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
+ for(const [a,b,r] of data.bans){
+  if(!rules.has(a))rules.set(a,{no:new Set,only:new Set})
+  rules.get(a)[r.startsWith('only')?'only':'no'].add(b)
+ }
+ function edge(a,b,r){
+  let dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+  let e={a,b,r,len,dx:dx/len,dz:dz/len,ang:Math.atan2(dx,-dz),id:links.length};a.out.push(e);links.push(e);return e
+ }
+ const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
+ for(const r of data.roads){
+  let a=node(r.p[0])
+  for(const p of r.p.slice(1)){
+   const b=node(p);if(a===b)continue;
+   const e=edge(a,b,r);if(!r.one)e.rev=edge(b,a,r)
+   for(let i=0;i<=Math.ceil(e.len/15);i++){
+    const k=cell(lerp(a.x,b.x,i/Math.ceil(e.len/15)),lerp(a.z,b.z,i/Math.ceil(e.len/15)));
+    if(!grid.has(k))grid.set(k,[]);let list=grid.get(k);if(list.at(-1)!==e)list.push(e)
+   }
+   a=b
+  }
+ }
+ for(let p of data.signals||[]){const n=nodes.get(p.join(','));if(n)n.signal=true}
+ function around(x,z,n=1){
+  const k=cell(x,z),list=new Set
+  for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
+   const c=grid.get(k+j*1000+i);if(c)for(let e of c)list.add(e)
+  }
+  return [...list]
+ }
+ function nearest(x,z,angle,filter,list=around(x,z),surface=false){
+  let best=Infinity,result
+  for(let e of list){
+   if(filter&&!filter(e))continue;
+   if(angle!=null&&e.rev&&Math.cos(angle-e.ang)<0)e=e.rev;
+   let t=clamp((x-e.a.x)*e.dx+(z-e.a.z)*e.dz,0,e.len),px=e.a.x+t*e.dx,pz=e.a.z+t*e.dz;
+   const d=Math.hypot(px-x,pz-z)
+   const score=d-(surface?e.r.w*.5:0)+(angle==null?0:1.5*(1-Math.cos(angle-e.ang)))
+   if(score<best){best=score;result={e,t,x:px,z:pz,d}}
+  }
+  return result
+ }
+ function options(e){
+  if(e.options)return e.options
+  let rule=rules.get(e.r.id)
+  let out=e.b.out.filter(q=>q.b!==e.a&&!rule?.no.has(q.r.id))
+  if(rule?.only.size&&out.some(q=>rule.only.has(q.r.id)))out=out.filter(q=>rule.only.has(q.r.id))
+  return e.options=out
+ }
+ function route(start,dest){
+  if(!start||!dest)return null
+  let heap=[],dist=new Map,prev=new Map;
+  function push(e,d,p){
+   if(dist.has(e)&&dist.get(e)<=d)return
+   dist.set(e,d);prev.set(e,p);
+   let i=heap.length,v={e,d,f:d+Math.hypot(dest.x-e.b.x,dest.z-e.b.z)}
+   while(i>0&&heap[(i-1)>>1].f>v.f){heap[i]=heap[(i-1)>>1];i=(i-1)>>1}heap[i]=v
+  }
+  const initial=start.e===dest.e&&dest.t<start.t?{...start.e}:start.e
+  push(initial,start.e.len-start.t,null);
+  if(!start.e.r.one){let q=start.e.b.out.find(q=>q.b===start.e.a);if(q)push(q,start.t,null)}
+  while(heap.length){
+   const {e,d}=heap[0],last=heap.pop()
+   if(heap.length){let i=0;while(2*i+1<heap.length){
+    let j=2*i+1;if(j+1<heap.length&&heap[j+1].f<heap[j].f)j++
+    if(heap[j].f>=last.f)break;heap[i]=heap[j];i=j
+   }heap[i]=last}
+   if(d>dist.get(e))continue
+   if((e===dest.e||(!e.r.one&&e.b===dest.e.a&&e.a===dest.e.b))&&
+    (prev.get(e)||(e===start.e?dest.t>=start.t:dest.t<=start.t))){
+    let path=[];for(let q=e;q;q=prev.get(q))path.push(q)
+    path.reverse();let points=[start,...path.slice(1).map(q=>q.a),dest]
+    return {path,points,len:points.slice(1).reduce((s,p,i)=>s+Math.hypot(p.x-points[i].x,p.z-points[i].z),0)}
+   }
+   for(const q of options(e))push(q,d+q.len+Math.abs(wrap(e.ang-q.ang))*4,e)
+  }
+  return null
+ }
+ function lane(e,index=0){
+  const n=e.r.lanes
+  return e.r.one?((n-1)/2-clamp(index,0,n-1))*e.r.w/n:n>1?e.r.w/Math.max(n,2)*.5:0
+ }
+ function pose(e,t,off=lane(e)){
+  return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
+ }
+ return {nodes,links,around,nearest,options,route,pose,lane}
+}

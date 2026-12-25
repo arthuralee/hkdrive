@@ -1,0 +1,757 @@
+import {phase} from './signals.js'
+import * as THREE from 'three';
+
+const CELL = 16;
+const TILE = 112;
+const SIDEWALK = 0.135;
+const WHITE = 0xe5e1d7;
+const YELLOW = 0xe8ad24;
+const POLE = 0x515f57;
+const GALVANIZED = 0x727870;
+const SIGNAL = 0x242723;
+const BLUE = 0x275c7a;
+const ARTERIAL = /^(trunk|primary|secondary|tertiary)(?:_link)?$/;
+const LOCAL = /^(residential|unclassified|living_street)$/;
+const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|road)(?:_link)?$/;
+const AUTOWAY = /^(motorway|trunk)(?:_link)?$/;
+const LONG_DASH = 10;
+
+function hash(n) {
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function coordHash(x, z, salt = 0) {
+  return hash(Math.imul(Math.round(x * 2), 73856093) ^ Math.imul(Math.round(z * 2), 19349663) ^ salt);
+}
+
+function normalize(x, z) {
+  const l = Math.hypot(x, z) || 1;
+  return {x: x / l, z: z / l};
+}
+
+function point(x, z, y = 0.024) {
+  return [x, y, z];
+}
+
+function move(p, along, sidestep, forward = p) {
+  return {x: p.x + forward.dx * along - forward.dz * sidestep, z: p.z + forward.dz * along + forward.dx * sidestep};
+}
+
+function addTo(map, key, value) {
+  let values = map.get(key);
+  if (!values) map.set(key, values = []);
+  values.push(value);
+}
+
+function buildNetwork(input) {
+  const roads = [];
+  const index = new Map();
+  const nodes = new Map();
+
+  for (const data of input) {
+    if (!DRIVABLE.test(data.kind) || !(data.w > 2)) continue;
+    const pts = [];
+    for (const [x, z] of data.p) {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+      const prev = pts.at(-1);
+      const distance = prev ? Math.hypot(x - prev.x, z - prev.z) : 0;
+      if (prev && distance < 0.035) continue;
+      pts.push({x, z, s: prev ? prev.s + distance : 0});
+    }
+    if (pts.length < 2) continue;
+    const road = {
+      ...data,
+      pts,
+      length: pts.at(-1).s,
+      gaps: [],
+      id: roads.length,
+      half: data.w * 0.5,
+      main: ARTERIAL.test(data.kind),
+      auto: AUTOWAY.test(data.kind),
+      local: LOCAL.test(data.kind),
+    };
+    roads.push(road);
+
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const prev = pts[i - 1];
+      const d1 = prev ? normalize(a.x - prev.x, a.z - prev.z) : null;
+      const d2 = b ? normalize(b.x - a.x, b.z - a.z) : null;
+      const d = d1 && d2 ? normalize(d1.x + d2.x, d1.z + d2.z) : d1 || d2;
+      const dot = d2 ? d2.x * d.x + d2.z * d.z : 1;
+      a.nx = -d.z / Math.max(0.64, dot);
+      a.nz = d.x / Math.max(0.64, dot);
+      if (d2) {
+        a.dx = d2.x;
+        a.dz = d2.z;
+      }
+      addTo(nodes, `${Math.round(a.x * 10)},${Math.round(a.z * 10)}`, {road, i, p: a});
+      if (!b) continue;
+      const segment = {a, b, road, len: b.s - a.s};
+      const buffer = road.half + 4;
+      for (let ix = Math.floor((Math.min(a.x, b.x) - buffer) / CELL); ix <= Math.floor((Math.max(a.x, b.x) + buffer) / CELL); ix++) {
+        for (let iz = Math.floor((Math.min(a.z, b.z) - buffer) / CELL); iz <= Math.floor((Math.max(a.z, b.z) + buffer) / CELL); iz++) {
+          addTo(index, `${ix},${iz}`, segment);
+        }
+      }
+    }
+  }
+
+  function nearest(p, extra = 0) {
+    const cell = index.get(`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
+    let depth = Infinity;
+    if (cell) for (const {a, road, len} of cell) {
+      const dx = p.x - a.x, dz = p.z - a.z;
+      const t = Math.min(len, Math.max(0, dx * a.dx + dz * a.dz));
+      depth = Math.min(depth, Math.hypot(dx - t * a.dx, dz - t * a.dz) - road.half);
+      if (depth < extra - 0.5) return depth;
+    }
+    return depth;
+  }
+
+  const junctions = [];
+  for (const hits of nodes.values()) {
+    const arms = [];
+    for (const hit of hits) {
+      const {road, i, p} = hit;
+      for (const dir of [-1, 1]) {
+        const target = road.pts[i + dir];
+        if (!target) continue;
+        const d = normalize(target.x - p.x, target.z - p.z);
+        const same = arms.findIndex(a => a.dx * d.x + a.dz * d.z > 0.953);
+        const arm = {
+          ...hit, dx: d.x, dz: d.z, dir,
+          entry: !road.one || dir === -1,
+          exit: !road.one || dir === 1,
+          reach: dir === 1 ? road.length - p.s : p.s,
+        };
+        if (same === -1) arms.push(arm);
+        else if (arms[same].road.w < road.w) arms[same] = arm;
+      }
+    }
+    if (arms.length < 3) continue;
+    const p = hits[0].p;
+    const relevant = arms.filter(a => a.road.main || a.road.local || a.road.w > 6.5);
+    for (const {road, p: vertex} of hits) {
+      const crossing = arms.filter(item => item.road !== road);
+      const wider = Math.max(3, ...crossing.map(item => item.road.half));
+      const gap = Math.min(17, wider + (relevant.length >= 3 ? 5.3 : 2.0));
+      road.gaps.push([vertex.s - gap, vertex.s + gap]);
+    }
+    junctions.push({x: p.x, z: p.z, arms, relevant});
+  }
+  for (const road of roads) {
+    road.gaps.sort((a, b) => a[0] - b[0]);
+    const spans = [];
+    let end = 0;
+    for (const [a, b] of road.gaps) {
+      if (a > end) spans.push([end, a]);
+      end = Math.max(end, b);
+    }
+    if (end < road.length) spans.push([end, road.length]);
+    road.spans = spans;
+  }
+
+  return {roads, junctions, nearest};
+}
+
+function at(road, s, offset = 0) {
+  const pts = road.pts;
+  let lo = 0, hi = pts.length - 1;
+  while (hi - lo > 1) {
+    const middle = (hi + lo) >> 1;
+    if (pts[middle].s <= s) lo = middle;
+    else hi = middle;
+  }
+  const a = pts[lo], b = pts[hi];
+  const t = THREE.MathUtils.clamp((s - a.s) / (b.s - a.s), 0, 1);
+  return {
+    x: a.x + (b.x - a.x) * t + (a.nx + (b.nx - a.nx) * t) * offset,
+    z: a.z + (b.z - a.z) * t + (a.nz + (b.nz - a.nz) * t) * offset,
+    dx: a.dx,
+    dz: a.dz,
+    end: b.s,
+  };
+}
+
+function makeGeometryBatches(group) {
+  const batches = new Map();
+  const colors = new Map();
+  const paint = new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+  const fixture = new THREE.MeshLambertMaterial({vertexColors: true});
+  const glows = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, toneMapped: false});
+  const getColor = (hex) => {
+    if (!colors.has(hex)) colors.set(hex, new THREE.Color(hex));
+    return colors.get(hex);
+  };
+
+  function face(material, points, hex = 0xffffff, uv, normal, indices) {
+    const centerX = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+    const centerZ = points.reduce((sum, p) => sum + p[2], 0) / points.length;
+    const tileX = Math.floor(centerX / TILE) * TILE;
+    const tileZ = Math.floor(centerZ / TILE) * TILE;
+    const id = `${tileX}:${tileZ}:${material.id}`;
+    let batch = batches.get(id);
+    if (!batch) {
+      batch = {material, tileX, tileZ, pos: [], col: [], idx: [], uv: [], norm: []};
+      batches.set(id, batch);
+    }
+
+    if (!normal) {
+      const [a, b, c] = points;
+      const u = [b[0]-a[0], b[1]-a[1], b[2]-a[2]];
+      const v = [c[0]-a[0], c[1]-a[1], c[2]-a[2]];
+      const n = [u[1]*v[2]-u[2]*v[1], u[2]*v[0]-u[0]*v[2], u[0]*v[1]-u[1]*v[0]];
+      const divisor = Math.hypot(...n) || 1;
+      normal = n.map(value => value / divisor);
+    }
+    const first = batch.pos.length / 3;
+    const color = material.vertexColors ? getColor(hex) : null;
+    for (const [i, p] of points.entries()) {
+      batch.pos.push(p[0] - tileX, p[1], p[2] - tileZ);
+      const n = Array.isArray(normal[0]) ? normal[i] : normal;
+      batch.norm.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127));
+      if (color) batch.col.push(Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255));
+      if (uv) batch.uv.push(...uv[i]);
+      if (!indices && i >= 2) batch.idx.push(first, first + i - 1, first + i);
+    }
+    if (indices) for (const index of indices) batch.idx.push(first + index);
+  }
+
+  function flush() {
+    for (const batch of batches.values()) {
+      const {material, tileX, tileZ, pos, idx, norm, col, uv} = batch;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geometry.setAttribute('normal', new THREE.Int8BufferAttribute(norm, 3, true));
+      if (col.length) geometry.setAttribute('color', new THREE.Uint8BufferAttribute(col, 3, true));
+      if (uv.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geometry.setIndex(idx);
+      geometry.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(tileX, 0, tileZ);
+      mesh.receiveShadow = material !== glows;
+      mesh.castShadow = material === fixture;
+      if (material === paint || material.userData.groundPaint) mesh.renderOrder = 1;
+      group.add(mesh);
+    }
+    batches.clear();
+  }
+
+  return {face, paint, fixture, glows, flush};
+}
+
+function makeIllustrator(draw) {
+  const {face, paint, fixture, glows} = draw;
+  function flat(points, color, y = 0.024) {
+    let verts = points.map(p => point(p.x, p.z, y));
+    const [a, b, c] = verts;
+    if ((b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]) < 0) verts = verts.reverse();
+    face(paint, verts, color, undefined, [0, 1, 0]);
+  }
+
+  function stripe(a, b, width, color, y) {
+    const d = normalize(b.x - a.x, b.z - a.z);
+    const x = d.z * width * 0.5, z = -d.x * width * 0.5;
+    flat([{x: a.x + x, z: a.z + z}, {x: b.x + x, z: b.z + z},
+      {x: b.x - x, z: b.z - z}, {x: a.x - x, z: a.z - z}], color, y);
+  }
+
+  function roadStripe(road, start, end, offset, width, color) {
+    let s = start;
+    while (s + 0.006 < end) {
+      const a = at(road, s, offset - width / 2);
+      const t = Math.min(end, a.end);
+      if (t <= s) break;
+      flat([a, at(road, t, offset - width / 2), at(road, t, offset + width / 2),
+        at(road, s, offset + width / 2)], color);
+      s = t;
+    }
+  }
+
+  function box(p, y, length, width, height, color, material = fixture) {
+    const corners = [
+      move(p, -length/2, -width/2), move(p, -length/2, width/2),
+      move(p, length/2, width/2), move(p, length/2, -width/2),
+    ];
+    const a = corners.map(c => point(c.x, c.z, y));
+    const b = corners.map(c => point(c.x, c.z, y + height));
+    face(material, b, color);
+    face(material, a.slice().reverse(), color);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      face(material, [a[i], a[j], b[j], b[i]], color);
+    }
+  }
+
+  function rod(a, b, r1, r2, color, sides = 7) {
+    const axis = new THREE.Vector3(b[0]-a[0], b[1]-a[1], b[2]-a[2]).normalize();
+    const tangent = new THREE.Vector3().crossVectors(axis, Math.abs(axis.y) > 0.9 ?
+      new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0)).normalize();
+    const bitangent = new THREE.Vector3().crossVectors(axis, tangent);
+    const rings = [[], []];
+    const normals = [];
+    for (let i = 0; i < sides; i++) {
+      const angle = i * Math.PI * 2 / sides;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const n = [tangent.x * cos + bitangent.x * sin, tangent.y * cos + bitangent.y * sin,
+        tangent.z * cos + bitangent.z * sin];
+      normals.push(n);
+      rings[0].push(a.map((v, j) => v + n[j] * r1));
+      rings[1].push(b.map((v, j) => v + n[j] * r2));
+    }
+    const indices = [];
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      indices.push(i, j, j + sides, i, j + sides, i + sides);
+    }
+    face(fixture, rings.flat(), color, undefined, [...normals, ...normals], indices);
+    face(fixture, rings[1], color, undefined, [axis.x, axis.y, axis.z]);
+  }
+
+  function lens(p, y, radius, color) {
+    const points = [];
+    for (let i = 0; i < 10; ++i) {
+      const angle = i * Math.PI / 5;
+      const v = move(p, 0, Math.cos(angle) * radius);
+      points.push(point(v.x, v.z, y + Math.sin(angle) * radius));
+    }
+    face(glows, points, color);
+  }
+
+  return {flat, stripe, roadStripe, box, rod, lens};
+}
+
+function drawRoads(net, art) {
+  for (const road of net.roads) {
+    const {half, kind, spans, length} = road;
+    if (kind === 'service' && half < 3.8 || length < 5) continue;
+    const lanes = Math.min(Math.max(road.lanes || (road.one ? 1 : 2), 1), Math.max(1, Math.round(road.w / 2.35)));
+    const drawCentre = !road.one && lanes >= 2 && half >= 2.35;
+    const edges = !road.auto && half >= 2.45 && (road.main || road.local && hash(road.id + 532) > 0.18);
+    const faded = hash(road.id + 315) > 0.78;
+    const white = faded ? 0xc8c6b9 : WHITE;
+    const yellow = faded ? 0xd19f27 : YELLOW;
+    const contraction = road.main ? 0.57 : 0.45;
+    for (const [start, end] of spans) {
+      if (end - start < 2) continue;
+      if (edges) for (const side of [-1, 1]) {
+        art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow);
+        art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow);
+      }
+      if (road.auto && half >= 3) for (const side of [-1, 1]) {
+        art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white);
+      }
+      if (lanes < 2) continue;
+      const driveHalf = half - (edges ? 0.65 : 0.28);
+      const positions = [];
+      if (drawCentre) {
+        positions.push(0);
+        const withDirection = Math.ceil(lanes / 2);
+        const againstDirection = lanes - withDirection;
+        for (let lane = 1; lane < withDirection; lane++) positions.push(-lane * driveHalf / withDirection);
+        for (let lane = 1; lane < againstDirection; lane++) positions.push(lane * driveHalf / againstDirection);
+      } else {
+        for (let lane = 1; lane < lanes; lane++) positions.push(-driveHalf + lane * (driveHalf * 2 / lanes));
+      }
+      const period = road.main || road.auto ? LONG_DASH : 6.0;
+      const dash = road.main || road.auto ? 4.1 : 2.5;
+      for (const offset of positions) {
+        for (let n = Math.floor(start / period) * period; n < end; n += period) {
+          const from = Math.max(n, start), to = Math.min(end, n + dash);
+          if (to - from > 0.5) art.roadStripe(road, from, to, offset, offset === 0 ? 0.14 : 0.115, white);
+        }
+      }
+    }
+  }
+}
+
+function arrow(art, p, branch = 0) {
+  const color = WHITE;
+  art.stripe(move(p, -1.55, 0), move(p, branch ? -0.3 : 0.77, 0), 0.24, color, 0.028);
+  if (!branch) {
+    art.flat([move(p, 0.55, -0.42), move(p, 1.57, 0), move(p, 0.55, 0.42)], color, 0.028);
+    return;
+  }
+  const bend = move(p, 0.12, branch * 0.34);
+  art.stripe(move(p, -0.39, 0), bend, 0.24, color, 0.028);
+  art.stripe(bend, move(p, 0.12, branch * 0.75), 0.24, color, 0.028);
+  art.flat([move(p, 0.12 - 0.34, branch * 0.61), move(p, 0.12, branch * 1.27),
+    move(p, 0.12 + 0.34, branch * 0.61)], color, 0.028);
+}
+
+function yellowBox(art, junction, a, b) {
+  const sin = Math.abs(a.dx * b.dz - a.dz * b.dx);
+  const long = Math.max(2.1, b.road.half - 0.55) / sin;
+  const wide = Math.max(2.1, a.road.half - 0.55) / sin;
+  const local = (u, v) => ({
+    x: junction.x + a.dx * long * u + b.dx * wide * v,
+    z: junction.z + a.dz * long * u + b.dz * wide * v,
+  });
+  for (const direction of [-1, 1]) {
+    art.stripe(local(-1, direction), local(1, direction), 0.155, YELLOW, 0.03);
+    art.stripe(local(direction, -1), local(direction, 1), 0.155, YELLOW, 0.03);
+    const step = 1.05 / Math.max(long, wide);
+    for (let shift = -2 + step; shift < 2 - 0.05; shift += step) {
+      const from = Math.max(-1, -1 - shift), to = Math.min(1, 1 - shift);
+      art.stripe(local(from, direction * (from + shift)), local(to, direction * (to + shift)), 0.11, YELLOW, 0.03);
+    }
+  }
+}
+
+function crossingArm(net, art, arm, junction, cross) {
+  const {road, dir, p, dx, dz} = arm;
+  const clear = junction.relevant.reduce((value, other) => {
+    if (other === arm) return value;
+    const angle = Math.abs(dx * other.dz - dz * other.dx);
+    return angle > 0.52 ? Math.max(value, other.road.half / angle) : value;
+  }, 3);
+  const setback = Math.max(5, Math.min(12.6, clear + 1.55));
+  const pointAt = (away, side) => at(road, p.s + away * dir, side * dir);
+  if (arm.reach < setback + 3 || road.half < 2.15) return null;
+
+  if (cross) {
+    const start = Math.max(0.75, road.half - 0.55);
+    const n = Math.max(3, Math.floor(start * 2 / 0.78));
+    const pitch = 2 * start / n;
+    for (let i = 0; i < n; i++) {
+      const side = -start + pitch * (i + 0.5);
+      art.stripe(pointAt(setback - 1.35, side), pointAt(setback + 1.35, side), pitch * 0.62, YELLOW, 0.032);
+    }
+  }
+  if (arm.entry) {
+    const stop = setback + (cross ? 2.16 : 0.05);
+    const inboundSide = road.one ? -road.half + 0.38 : 0.10;
+    art.stripe(pointAt(stop, inboundSide), pointAt(stop, road.half - 0.34), 0.33, WHITE, 0.035);
+    if (arm.reach > stop + 5 && road.w > 5.3) {
+      const multi = road.one && road.lanes > 1 && road.w > 5.9;
+      const count = multi ? Math.min(4, road.lanes) : 1;
+      const isLeft = junction.arms.some(other => other !== arm && other.exit && dx * other.dz - dz * other.dx > 0.65);
+      const isRight = junction.arms.some(other => other !== arm && other.exit && dx * other.dz - dz * other.dx < -0.65);
+      for (let i = 0; i < count; i++) {
+        const side = road.one ? (road.w - 0.65) * (0.5 - (i + 0.5) / count) : road.half * 0.54;
+        const v = pointAt(stop + 5.6, side);
+        v.dx *= -dir;
+        v.dz *= -dir;
+        const turn = multi && i === 0 && isLeft ? -1 : multi && i === count - 1 && isRight ? 1 : 0;
+        arrow(art, v, turn);
+      }
+    }
+  }
+
+  const signalPos = pointAt(setback - 1.6, road.half + 0.52);
+  if (net.nearest(signalPos, 0.27) < 0.27) return null;
+  return {signalPos: {...signalPos, dx, dz}, setback, pointAt};
+}
+
+function paintText(draw) {
+  if (typeof document === 'undefined') return () => {};
+  const canvas = document.createElement('canvas');
+  canvas.width = 192;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#e5e1d8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 88px "Noto Sans CJK HK", "Microsoft JhengHei", sans-serif';
+  ctx.fillText('慢駛', 96, 100, 176);
+  ctx.font = '900 102px "Arial Narrow", Arial, sans-serif';
+  ctx.fillText('SLOW', 96, 281, 172);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  const material = new THREE.MeshStandardMaterial({
+    map, roughness: 0.88, alphaTest: 0.38, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+  });
+  material.userData.groundPaint = true;
+  return p => {
+    const verts = [move(p, -2.15, -1.15), move(p, -2.15, 1.15), move(p, 2.15, 1.15), move(p, 2.15, -1.15)];
+    draw.face(material, verts.map(v => point(v.x, v.z, 0.03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]], [0, 1, 0]);
+  };
+}
+
+function streetSigns(draw, art) {
+  if (typeof document === 'undefined') return () => {};
+  const cache = new Map();
+  const cellW = 256, cellH = 92, columns = 8, rows = 20;
+  let sheet;
+  let used = 0;
+
+  function artFor(road) {
+    const key = `${road.en || ''}\n${road.zh || ''}`;
+    if (cache.has(key)) return cache.get(key);
+    if (used % (columns * rows) === 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = columns * cellW;
+      canvas.height = rows * cellH;
+      const ctx = canvas.getContext('2d', {alpha: false});
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      sheet = {canvas, ctx, tex, material: new THREE.MeshStandardMaterial({map: tex, roughness: 0.72, metalness: 0.06})};
+    }
+    const cell = used++ % (columns * rows);
+    const x = cell % columns * cellW, y = Math.floor(cell / columns) * cellH;
+    const {ctx, tex, canvas, material} = sheet;
+    ctx.fillStyle = '#28343a';
+    ctx.fillRect(x, y, cellW, cellH);
+    ctx.fillStyle = '#eeefdf';
+    ctx.fillRect(x + 5, y + 5, cellW - 10, cellH - 10);
+    ctx.fillStyle = '#e5e7d9';
+    ctx.fillRect(x + 5, y + 82, cellW - 10, 5);
+    ctx.fillStyle = '#202827';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (road.en) {
+      ctx.font = 'bold 28px Arial, sans-serif';
+      ctx.fillText(road.en, x + cellW / 2, y + (road.zh ? 29 : 47), cellW - 26);
+    }
+    if (road.zh) {
+      ctx.font = 'bold 31px "Noto Sans CJK HK", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(road.zh, x + cellW / 2, y + (road.en ? 61 : 47), cellW - 28);
+    }
+    tex.needsUpdate = true;
+    const l = (x + 1) / canvas.width, r = (x + cellW - 1) / canvas.width;
+    const t = 1 - (y + 1) / canvas.height, b = 1 - (y + cellH - 1) / canvas.height;
+    const result = {material, uv: [[l, b], [r, b], [r, t], [l, t]]};
+    cache.set(key, result);
+    return result;
+  }
+
+  return (p, road) => {
+    const width = THREE.MathUtils.clamp((road.en?.length || 11) * 0.072 + 0.32, 1.02, 2.02);
+    const height = 0.43;
+    const level = 2.25;
+    const {material, uv} = artFor(road);
+    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, level + 0.16), 0.042, 0.041, POLE);
+    art.box(p, level, 0.043, width, height, SIGNAL);
+    for (const dir of [1, -1]) {
+      const left = move(p, dir * 0.0234, dir * width / 2);
+      const right = move(p, dir * 0.0234, -dir * width / 2);
+      draw.face(material, [point(left.x, left.z, level), point(right.x, right.z, level),
+        point(right.x, right.z, level + height), point(left.x, left.z, level + height)], undefined, uv);
+    }
+  };
+}
+
+function makeFurniture(net, art) {
+  const occupied = new Map();
+  function reserve(p, clearance, radius) {
+    if (net.nearest(p, clearance) < clearance) return false;
+    const x = Math.floor(p.x / 4), z = Math.floor(p.z / 4);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const near = occupied.get(`${x + dx},${z + dz}`);
+      if (near?.some(v => Math.hypot(v.x - p.x, v.z - p.z) < radius)) return false;
+    }
+    addTo(occupied, `${x},${z}`, p);
+    return true;
+  }
+
+  function signal(p, green, pedestrian) {
+    const bottom = 2.43;
+    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, 3.71), 0.069, 0.064, POLE);
+    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, SIDEWALK + 0.19), 0.115, 0.088, GALVANIZED);
+    const board = move(p, 0.08, 0);
+    Object.assign(board, {dx: p.dx, dz: p.dz});
+    art.box(board, bottom - 0.08, 0.075, 0.42, 1.1, 0x242820);
+    art.box(board, bottom, 0.24, 0.292, 0.94, SIGNAL);
+    const colors = green ? [0xff0000,0x00ff00,0x0000ff] : [0xff00ff,0x00ffff,0xffff00];
+    for (let i = 0; i < colors.length; i++) {
+      const y = bottom + (2 - i) * 0.284 + 0.17;
+      const front = move(board, 0.127, 0);
+      Object.assign(front, {dx: p.dx, dz: p.dz});
+      art.lens(front, y, 0.096, colors[i]);
+      const visor = move(front, 0.055, 0);
+      Object.assign(visor, {dx: p.dx, dz: p.dz});
+      art.box(visor, y + 0.071, 0.2, 0.244, 0.056, SIGNAL);
+    }
+    if (!pedestrian) return;
+    const base = {x: p.x, z: p.z, dx: p.dz, dz: -p.dx};
+    const h = { ...move(base, 0.13, 0), dx: base.dx, dz: base.dz };
+    art.box(h, 1.92, 0.20, 0.206, 0.47, SIGNAL);
+    const front = {...move(h, 0.102, 0), dx: h.dx, dz: h.dz};
+    art.lens(front, 2.26, 0.061, green ? 0x0000ff : 0xffff00);
+    art.lens(front, 2.04, 0.061, green ? 0xff0000 : 0xff00ff);
+    const button = {...move(base, 0.085, 0), dx: base.dx, dz: base.dz};
+    art.box(button, 1.07, 0.10, 0.14, 0.20, 0xb89731);
+  }
+
+  function railing(arm, approach) {
+    const {road} = arm;
+    const side = road.half + 0.23;
+    const start = approach.setback + 2.25;
+    for (const sideSign of [-1, 1]) {
+      const ends = [approach.pointAt(start, side * sideSign), approach.pointAt(start + 3.2, side * sideSign)];
+      if (arm.reach < start + 3.2 || !ends.every(p => net.nearest(p, 0.12) >= 0.12)) continue;
+      const middle = {x: (ends[0].x + ends[1].x) / 2, z: (ends[0].z + ends[1].z) / 2};
+      if (!reserve(middle, 0.10, 2.35)) continue;
+      const d = normalize(ends[1].x - ends[0].x, ends[1].z - ends[0].z);
+      const l = Math.hypot(ends[1].x - ends[0].x, ends[1].z - ends[0].z);
+      const base = {...middle, dx: d.x, dz: d.z};
+      const coat = road.main ? 0x527067 : GALVANIZED;
+      art.box(base, 1.13, l, 0.045, 0.042, coat);
+      art.box(base, 0.46, l, 0.035, 0.034, coat);
+      for (let i = 0; i <= 12; ++i) {
+        const column = {...move(base, l * (i / 12 - 0.5), 0), dx: d.x, dz: d.z};
+        const isPost = i % 6 === 0;
+        if (isPost) art.box(column, SIDEWALK, 0.056, 0.057, 1.065, coat);
+        else art.rod(point(column.x, column.z, 0.48), point(column.x, column.z, 1.135), 0.015, 0.015, coat, 4);
+      }
+    }
+  }
+
+  function lamp(p, side, major) {
+    const h = major ? 9.15 : 7.2;
+    const it = major ? 2.24 : 1.38;
+    const q = move(p, 0, -side * it);
+    const curve = move(p, 0, -side * 0.55);
+    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, h - 0.82), major ? 0.105 : 0.083, 0.054, GALVANIZED);
+    art.rod(point(p.x, p.z, SIDEWALK), point(p.x, p.z, SIDEWALK + 0.20), 0.142, 0.12, POLE);
+    art.rod(point(p.x, p.z, h - 0.82), point(curve.x, curve.z, h - 0.2), 0.055, 0.047, GALVANIZED);
+    art.rod(point(curve.x, curve.z, h - 0.2), point(q.x, q.z, h), 0.047, 0.038, GALVANIZED);
+    const casePosition = {...q, dx: p.dz * side, dz: -p.dx * side};
+    art.box(casePosition, h - 0.08, 0.65, 0.28, 0.13, 0x505852);
+    art.box(casePosition, h - 0.104, 0.49, 0.185, 0.025, 0xd4d2ac);
+  }
+
+  function utility(p) {
+    const y = SIDEWALK + 0.055;
+    art.box(p, SIDEWALK, 0.49, 0.87, 0.072, 0x878780);
+    art.box(p, y, 0.46, 0.79, 0.94, 0x69756c);
+    art.box(p, y + 0.94, 0.50, 0.83, 0.049, 0x5a665e);
+    const face = {...move(p, 0.235, 0), dx: p.dx, dz: p.dz};
+    art.box(face, y + 0.62, 0.013, 0.18, 0.19, 0x474d47);
+    art.box(face, y + 0.67, 0.015, 0.105, 0.08, 0xd2bc65);
+  }
+
+  return {reserve, signal, railing, lamp, utility};
+}
+
+function decorateJunctions(net, art, furniture, slow, streetPlate) {
+  const sorted = net.junctions.sort((a, b) => b.relevant.length - a.relevant.length);
+  const lastSign = new Map();
+  const lastSignal = new Map();
+  const lastCrossing = new Map();
+
+  function spaced(map, p, radius) {
+    const x = Math.floor(p.x / radius), z = Math.floor(p.z / radius);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      const v = map.get(`${x + dx},${z + dz}`);
+      if (v && Math.hypot(p.x - v.x, p.z - v.z) < radius) return false;
+    }
+    map.set(`${x},${z}`, p);
+    return true;
+  }
+
+  for (const junction of sorted) {
+    const {relevant} = junction;
+    if (relevant.length < 3 || relevant.every(a => a.road.auto)) continue;
+    const ordered = relevant.slice().sort((a, b) => Number(b.road.main) - Number(a.road.main) || b.road.w - a.road.w);
+    const axis = ordered[0];
+    const multi = ordered.filter(a => a.road.main).length;
+    const chance = coordHash(junction.x, junction.z);
+    const cross = (multi >= 2 || relevant.length >= 4 && chance < 0.38) && spaced(lastCrossing, junction, 23);
+    const signals = cross && spaced(lastSignal, junction, 29);
+    const across = ordered.find(a => Math.abs(axis.dx * a.dz - axis.dz * a.dx) > 0.75);
+    if (cross && across && relevant.length >= 4 && chance < 0.54) yellowBox(art, junction, axis, across);
+    for (const arm of ordered) {
+      if (arm.road.auto) continue;
+      const approach = cross || arm.road.main || relevant.length >= 4
+        ? crossingArm(net, art, arm, junction, cross)
+        : null;
+      if (signals && approach) {
+        const {signalPos} = approach;
+
+        if (chance < 0.75) furniture.railing(arm, approach);
+      }
+      if (cross && approach && chance > 0.73 && arm.entry && !arm.road.one && arm.reach > approach.setback + 15) {
+        const p = approach.pointAt(approach.setback + 14, arm.road.half * 0.53);
+        const ahead = approach.pointAt(approach.setback + 12, arm.road.half * 0.53);
+        const d = normalize(ahead.x - p.x, ahead.z - p.z);
+        slow({...p, dx: d.x, dz: d.z});
+      }
+      if ((!arm.road.en && !arm.road.zh) || arm.reach < 6) continue;
+      const dist = Math.min(arm.reach - 0.5, (approach?.setback || 5.45) + 1.8);
+      const pos = at(arm.road, arm.p.s + arm.dir * dist, -arm.dir * (arm.road.half + 0.75));
+      if (net.nearest(pos, 0.32) < 0.32 || !spaced(lastSign, pos, 19)) continue;
+      if (furniture.reserve(pos, 0.28, 1.25)) streetPlate(pos, arm.road);
+      if (signals && chance < 0.19) {
+        const cabinet = at(arm.road, arm.p.s + arm.dir * (dist + 2.1), -arm.dir * (arm.road.half + 1.03));
+        if (furniture.reserve(cabinet, 0.62, 1.6)) furniture.utility(cabinet);
+      }
+    }
+  }
+}
+
+function installLamps(net, furniture) {
+  for (const road of net.roads) {
+    if (road.length < 15 || !(road.main || road.local || road.auto)) continue;
+    const major = road.main || road.auto;
+    const seed = hash(road.id + 214);
+    const interval = (major ? 35 : 55) + seed * 10;
+    for (const [start, end] of road.spans) {
+      if (end - start < 12) continue;
+      let count = 0;
+      for (let s = start + Math.min((end - start) * 0.5, 8 + seed * interval * 0.44); s < end - 5; s += interval) {
+        const side = (road.id + count++) % 2 ? -1 : 1;
+        for (const direction of [side, -side]) {
+          const p = at(road, s, direction * (road.half + 0.59));
+          if (!furniture.reserve(p, 0.34, 3.8)) continue;
+          furniture.lamp(p, direction, major);
+          break;
+        }
+      }
+    }
+  }
+}
+
+export function buildStreets(scene, roads, signals=[]) {
+  const group = new THREE.Group();
+  group.name = 'Kowloon road markings and street furniture';
+  const net = buildNetwork(roads);
+  const draw = makeGeometryBatches(group);
+  const art = makeIllustrator(draw);
+  const furniture = makeFurniture(net, art);
+  drawRoads(net, art);
+  decorateJunctions(net, art, furniture, paintText(draw), streetSigns(draw, art));
+  const signalNodes=new Set(signals.map(p=>p.join(',')));
+  for(const r of net.roads)for(let i=0;i<r.pts.length;i++){
+    const p=r.pts[i];if(!signalNodes.has(p.x+','+p.z))continue;
+    for(const dir of r.one?[1]:[1,-1]){
+      const a=r.pts[i-dir];if(!a)continue;
+      const d=normalize(p.x-a.x,p.z-a.z);
+      for(let off of [0,1.7,3.4]){
+        const loc={x:p.x+d.z*(r.half+.54)-d.x*off,z:p.z-d.x*(r.half+.54)-d.z*off,dx:-d.x,dz:-d.z};
+        if(!furniture.reserve(loc,.18,1.65))continue;
+        furniture.signal(loc,Math.abs(d.z)>=Math.abs(d.x),true);break
+      }
+    }
+  }
+  installLamps(net, furniture);
+  draw.flush();
+  const arrays=group.children.filter(m=>m.material===draw.glows).map(m=>{
+    const attr=m.geometry.attributes.color, codes=[];
+    for(let i=0;i<attr.array.length;i+=3){
+      const v=(attr.array[i]>100?4:0)+(attr.array[i+1]>100?2:0)+(attr.array[i+2]>100?1:0);
+      codes.push([0,2,1,4,0,3,5][v]);
+    }
+    return [attr,codes];
+  });
+  let prev=-1;
+  group.tick=t=>{
+    const a=phase(true,t),b=phase(false,t),stamp=a+3*b;
+    if(stamp===prev)return;
+    prev=stamp;
+    const bright=[[255,9,3],[255,114,0],[14,255,69]],dark=[[21,2,2],[17,7,1],[1,14,4]];
+    for(const [attr,codes] of arrays){
+      for(let i=0;i<codes.length;i++){const j=codes[i],k=j%3;attr.array.set((k===(j<3?a:b)?bright:dark)[k],i*3)}
+      attr.needsUpdate=true;
+    }
+  };
+  group.tick(0);
+  scene.add(group);
+  return group;
+}

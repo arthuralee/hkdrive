@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0e161e"><title>Kowloon Drive • 九龍</title><style>
+:root{color-scheme:dark;--y:#ffcd38;--pane:#101922db;--inset:clamp(18px,2.9vw,52px);--pad:max(var(--inset),env(safe-area-inset-left));font-family:Arial,"PingFang HK",sans-serif}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{background:#101922;margin:0;overscroll-behavior:none;touch-action:none;color:#fff;overflow:hidden}
+[hidden]{display:none!important}button,input{font:inherit;color:inherit}button{border:0;cursor:pointer}button:hover{filter:brightness(1.23)}button:active,.down{transform:scale(.94)}button:focus-visible{outline:2px solid var(--y)}
+#view,#hud,#cover{position:fixed;inset:0;width:100%;height:100%}#view{display:block}
+#hud{pointer-events:none;background:linear-gradient(#0c141d77,transparent 20%,transparent 70%,#09121e70);overflow:hidden}
+button,a,input{pointer-events:auto}
+#where{position:absolute;top:max(26px,env(safe-area-inset-top));left:var(--pad);text-shadow:0 2px 9px #000a}
+#area,.tag{font-weight:800;letter-spacing:.16em;color:var(--y);font-size:14px;text-transform:uppercase;display:flex;align-items:center;gap:9px}
+#area:before,.tag:before{content:'';display:inline-block;width:18px;height:11px;transform:skew(-22deg);background:repeating-linear-gradient(90deg,var(--y) 0px 4px,transparent 4px 7px);margin-right:2px}
+#street{font-weight:750;letter-spacing:-.04em;font-size:clamp(24px,2.2vw,38px);margin-top:5px}
+#street small{font-size:.65em;letter-spacing:.05em;margin-left:12px;font-weight:500;opacity:.92}
+#tools{display:flex;position:absolute;right:var(--pad);top:max(26px,env(safe-area-inset-top));gap:9px}
+.ic,.touch button{border-radius:50%;display:grid;place-items:center;padding:0;width:46px;height:46px;background:var(--pane);border:1px solid #ffffff38;backdrop-filter:blur(9px);box-shadow:0 3px 15px #0002}
+.ic:hover{background:#26333f}.ic svg,.touch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#mini{position:absolute;bottom:calc(var(--inset) + 9px);left:var(--pad);border:3px solid #fffc;box-shadow:0 0 0 5px #111820bd,0 4px 22px #0007;border-radius:50%;width:clamp(158px,15.2vw,240px);aspect-ratio:1;overflow:hidden;padding:0;background:#1c2b34}
+#mini canvas{width:100%;height:100%}
+#license{position:absolute;left:var(--pad);bottom:max(7px,env(safe-area-inset-bottom));font-size:11px;color:#fff;opacity:.8;text-shadow:0 1px 4px #000;text-decoration:none}
+#drive{position:absolute;right:var(--pad);bottom:var(--inset);width:clamp(175px,16vw,254px);aspect-ratio:1;filter:drop-shadow(0 2px 6px #0008)}
+#dial{width:100%}#read{position:absolute;top:25%;width:100%;text-align:center}
+#speed{font:italic 900 clamp(58px,5.4vw,91px)/.99 Arial;letter-spacing:-.065em;padding-right:5px;font-variant-numeric:tabular-nums}
+#read label{display:block;font-size:12px;letter-spacing:.18em;font-weight:700}
+#gear{font-weight:800;color:#111820;background:var(--y);padding:3px 7px;margin-right:8px;border-radius:4px;display:inline-block;font-style:italic}
+#trip{font:600 13px monospace;letter-spacing:.07em;position:absolute;bottom:8%;width:100%;text-align:center}
+#hint,#message,#guide{position:absolute;background:var(--pane);border:1px solid #ffffff26;box-shadow:0 3px 22px #0002;backdrop-filter:blur(10px);border-radius:13px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;font-weight:600}
+#hint{display:flex;align-items:center;gap:20px;bottom:var(--inset);padding:12px 17px;transition:opacity .35s}
+kbd{font:600 12px Arial;padding:4px 6px;border-radius:5px;background:#ffffff16;border:1px solid #ffffff55;margin-right:3px;min-width:22px;text-align:center;display:inline-block}
+#message{top:18%;padding:11px 16px}#guide{top:24px;padding:12px 19px}#guide b{color:var(--y);margin-right:12px}
+.touch{display:none}.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#04111bbd;backdrop-filter:blur(10px);padding:16px;z-index:5}
+.panel{position:relative;border:1px solid #ffffff2b;background:#111b24;border-radius:20px;max-height:100%;width:min(465px,98vw);padding:30px;overflow:auto;touch-action:pan-y}
+h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;letter-spacing:-.03em}
+.close{position:absolute;top:18px;right:18px;z-index:3;width:38px;height:38px}
+.panel h1{margin:9px 0 22px}.panel p,#info{font-size:14px;color:#b6c6d2;line-height:1.5}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid #fff1;font-size:15px}
+.actions{display:flex;gap:10px;margin:19px 0 12px}.act{border-radius:9px;background:#293b4a;padding:13px 16px;font-weight:700;font-size:15px;flex:auto}.primary{color:#161b1d;background:var(--y)}.act:disabled{opacity:.45}
+#atlas{grid-template-columns:340px 1fr;padding:0;gap:0;background:#111b24}
+#atlas aside{width:100%;height:100%;padding:30px 24px;display:flex;flex-direction:column;gap:16px;overflow:auto;touch-action:pan-y}
+#atlas input{background:#ffffff10;border:1px solid #ffffff30;border-radius:9px;padding:13px;width:100%;outline-color:var(--y);user-select:text;-webkit-user-select:text}
+#mapstage{position:relative;width:100%;height:100%;overflow:hidden;background:#263841}
+#big{display:block;width:100%;height:100%;cursor:crosshair}
+#zoom{display:flex;gap:7px;position:absolute;bottom:24px;right:24px}#zoom button{font-size:24px}
+#results{overflow:auto;max-height:38vh;flex:1;min-height:84px}
+#results button{display:block;text-align:left;background:transparent;border-bottom:1px solid #ffffff13;width:100%;padding:12px 0;font-size:15px;font-weight:600}
+#results button:hover{color:var(--y)}#results small{color:#a2b7c7;display:block;margin-top:4px;font-size:13px}
+#atlas .actions{margin:0;flex-wrap:wrap}#target{color:var(--y);font-size:19px;font-weight:bold}
+#cover{display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;background:radial-gradient(ellipse at top,#203545,#0e171f);gap:16px}#cover h1{font-size:clamp(36px,6vw,88px);font-weight:850;letter-spacing:-.065em}#load{color:#c6d5df;font-size:15px}
+#bar{width:min(330px,72vw);height:3px;background:#fff2;border-radius:2px;overflow:hidden}#bar i{display:block;width:38%;height:100%;background:var(--y);animation:loading 1.1s infinite alternate ease-in-out}@keyframes loading{to{transform:translateX(165%)}}
+@media(pointer:coarse),(max-width:760px){
+ #hint{display:none}.touch{display:flex;gap:12px;position:absolute;bottom:max(21px,env(safe-area-inset-bottom))}.touch button{height:68px;width:68px;background:#111a24b3}.touch button.down{background:#ffcd38bb;color:#131b25}.touch svg{width:32px;height:32px}
+ #left{left:var(--pad)}#right{right:var(--pad);align-items:end}#right button{border-radius:18px;width:61px}#right #go{height:89px;color:var(--y)}#right #go.down{color:#161c21}
+ #mini{bottom:115px;width:124px}#drive{width:138px;bottom:121px}#speed{font-size:43px}#read label{font-size:10px}#trip{font-size:11px}#license{font-size:9px;bottom:4px}
+ #area{font-size:11px}#street{font-size:22px}#street small{font-size:14px}#tools{gap:6px}.ic{height:39px;width:39px}.ic svg{width:19px;height:19px}#guide{top:80px;font-size:12px}
+}
+@media(max-width:650px){
+ #where{top:max(19px,env(safe-area-inset-top))}#tools{top:max(18px,env(safe-area-inset-top))}#street small{display:block;margin:3px 0}#where{max-width:48%}#guide{top:119px}#message{top:24%}
+ #atlas{grid-template-columns:100%;grid-template-rows:53% 47%}#atlas aside{grid-row:2;padding:15px;gap:8px}#atlas h1,#atlas .tag{display:none}#atlas .act{padding:11px}#results{min-height:45px}#atlas aside{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}#atlas input,#atlas .actions{grid-column:1/-1}#results{grid-row:2;grid-column:1}#atlas #details{grid-row:2;grid-column:2}
+}
+@media(max-height:540px){
+ :root{--inset:14px}#where,#tools{top:13px}#street{font-size:20px;margin-top:2px}#area{font-size:10px}
+ #mini{width:94px;bottom:98px}#drive{width:104px;bottom:103px}#speed{font-size:32px}#read label,#trip{font-size:9px}#gear{padding:2px 4px}
+ .touch button{height:59px;width:59px}#right #go{height:74px}.touch{bottom:19px}#guide{top:12px}#atlas aside{gap:8px;padding:14px}#atlas h1,#atlas .tag{display:none}#atlas{grid-template-columns:275px 1fr}#atlas .act{padding:10px 8px}#results{min-height:60px}
+}
+</style></head><body>
+<canvas id="view"></canvas>
+<div id="hud"><div id="where"><div id="area"></div><div id="street"></div></div>
+<div id="tools"><button id="audio" class="ic" title="Sound (F)" aria-label="Sound"></button><button id="cam" class="ic" title="Change camera (C)" aria-label="Change camera"></button><button id="map" class="ic" title="Street map (M)" aria-label="Street map"></button><button id="pause" class="ic" title="Pause (Esc)" aria-label="Pause"></button></div>
+<button id="mini" aria-label="Open map"><canvas id="radar" width="512" height="512"></canvas></button>
+<a id="license" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>
+<div id="drive"><canvas id="dial" width="500" height="500"></canvas><div id="read"><div id="speed">0</div><label><span id="gear">N</span>KM/H</label></div><div id="trip">0.00 KM</div></div>
+<div id="hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Handbrake</span><span><kbd>M</kbd> Map</span></div>
+<div id="left" class="touch"><button data-key="KeyA" aria-label="Steer left"></button><button data-key="KeyD" aria-label="Steer right"></button></div>
+<div id="right" class="touch"><button data-key="KeyS" aria-label="Brake or reverse"></button><button id="go" data-key="KeyW" aria-label="Accelerate"></button></div>
+<div id="message" hidden></div><div id="guide" hidden></div></div>
+<div id="pauseScreen" class="overlay" hidden><div class="panel"><button class="ic close" aria-label="Close"></button><div class="tag">九龍 · Hong Kong</div><h1>Kowloon Drive</h1>
+<div class="row">Accelerate / brake & reverse<span><kbd>W</kbd><kbd>S</kbd></span></div><div class="row">Steer<span><kbd>A</kbd><kbd>D</kbd></span></div>
+<div class="row">Handbrake<kbd>Space</kbd></div><div class="row">Camera / look around<span><kbd>C</kbd> Drag</span></div>
+<div class="row">Map / reset on road<span><kbd>M</kbd><kbd>R</kbd></span></div><div class="row">Horn / sound<span><kbd>H</kbd><kbd>F</kbd></span></div>
+<div class="actions"><button id="reset" class="act">Reset car</button><button id="quality" class="act">Graphics · High</button></div>
+<button id="resume" class="act primary" style="width:100%;margin-bottom:16px">Resume driving</button>
+<p>Surface roads in Kowloon · Map data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> via Geofabrik. Scenery, traffic, and road markings are simulated. <a href="credits.txt" target="_blank">Credits</a> · <a href="kowloon.bin" download="kowloon.json.gz">Map data</a></p></div></div>
+<div id="atlas" class="overlay" hidden><aside><div class="tag">九龍 · Hong Kong</div><h1>Street map</h1>
+<input autocomplete="off" id="search" placeholder="Find a street · 搜尋街道" aria-label="Search streets"><div id="results"></div>
+<div id="details"><div id="target">Free drive</div><p id="info">Tap a road to plan a route or move your car. Drag to pan.</p></div>
+<div class="actions"><button class="act primary" id="nav" disabled>Set route</button><button class="act" id="jump" disabled>Start here</button><button class="act" id="clear" hidden>Clear route</button></div></aside>
+<div id="mapstage"><canvas id="big"></canvas><button class="ic close" aria-label="Close"></button><div id="zoom"><button id="minus" class="ic" aria-label="Zoom out">−</button><button id="plus" class="ic" aria-label="Zoom in">+</button><button id="center" class="ic" aria-label="Find car"></button></div></div></div>
+<div id="cover"><div class="tag">香港 · Hong Kong</div><h1>Kowloon Drive</h1><div id="bar"><i></i></div><div id="load">Loading streets…</div></div>
+<script>window.onerror=function(m){document.getElementById('load').textContent=String(m).slice(0,160)}</script>
+<script src="drive.js"></script></body></html>

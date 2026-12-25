@@ -1,0 +1,18 @@
+import fs from 'node:fs'
+import {build} from 'esbuild'
+import zlib from 'node:zlib'
+fs.mkdirSync('dist',{recursive:true})
+fs.copyFileSync('template.html','dist/index.html')
+const bytes=fs.readFileSync('data.json')
+fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
+await build({entryPoints:['main.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
+import {createRequire} from 'node:module'
+import path from 'node:path'
+const req=createRequire(import.meta.url)
+let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data under ODbL 1.0.\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nThe adapted database is available in this directory as kowloon.bin (gzip compressed JSON).\n'
+for(let name of ['three','fflate','earcut']){
+ let p=path.dirname(req.resolve(name))
+ while(!fs.existsSync(path.join(p,'LICENSE'))&&p!==path.dirname(p))p=path.dirname(p)
+ notices+='\n'+name+'\n'+fs.readFileSync(path.join(p,'LICENSE'),'utf8')+'\n'
+}
+fs.writeFileSync('dist/credits.txt',notices)
