@@ -521,7 +521,7 @@ function roadIndex(roads) {
       const [ax, az] = points[i - 1], [bx, bz] = points[i];
       const dx = bx - ax, dz = bz - az, lengthSq = dx * dx + dz * dz;
       if (lengthSq < .04) continue;
-      const segment = {ax, az, dx, dz, lengthSq, width, profile, limitedAccess};
+      const segment = {ax, az, dx, dz, lengthSq, width, profile, limitedAccess, deck:road.deck};
       const padding = 27 + width / 2;
       for (let x = Math.floor((Math.min(ax, bx) - padding) / size); x <= Math.floor((Math.max(ax, bx) + padding) / size); x++) {
         for (let z = Math.floor((Math.min(az, bz) - padding) / size); z <= Math.floor((Math.max(az, bz) + padding) / size); z++) {
@@ -531,6 +531,17 @@ function roadIndex(roads) {
         }
       }
     }
+  }
+  // A shop can have a frontage on the lower street with a projecting
+  // sign at bridge level. Size each projection for its actual mounting point.
+  function deckMargin(x,z) {
+    let available = Infinity;
+    for (const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`) || []) {
+      if (!s.deck) continue;
+      const t = Math.max(0, Math.min(1, ((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.lengthSq));
+      available = Math.min(available, Math.hypot(x-s.ax-t*s.dx,z-s.az-t*s.dz)-s.width/2-.48);
+    }
+    return available;
   }
   return edge => {
     const [x, , z] = edge.point(edge.length / 2, 0);
@@ -547,7 +558,7 @@ function roadIndex(roads) {
       const score = clearance + 5 * (1 - facing) - (segment.profile ? 2 : 0);
       if (score < bestScore) {
         bestScore = score;
-        best = {clearance, profile: segment.profile, limitedAccess: segment.limitedAccess};
+        best = {clearance, profile: segment.profile, limitedAccess: segment.limitedAccess,deckMargin};
       }
     }
     return best;
@@ -585,7 +596,7 @@ function shops(batch, edge, ground, random, commercial, details) {
       continue;
     }
     const awningChance = !profile ? .42 : profile.has('awnings') ? .78 : .08;
-    if (clearance > 1.6 && !luxury && ornament() < awningChance) {
+    if (clearance > 1.6 && !luxury && ornament() < awningChance && road.deckMargin(x,z) > 1.18+width*.5) {
       const awning = ornament() < .5 ? 28 : 29;
       batch.face([shopEdge.point(u0 + gap, ground * .65, .03), shopEdge.point(u0 + gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .65, .03)], awning, 0xffffff, 1, 1);
       panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
@@ -596,7 +607,9 @@ function shops(batch, edge, ground, random, commercial, details) {
       const base = Math.max(4.15, ground * .89);
       const rise = 2.7 + ornament() * 1.5;
       const support = u0 + width * .72;
-      const reach = Math.min(clearance + 1.2, 2.2 + ornament() * 1.4);
+      const [sx,,sz]=edge.point(support,0);
+      const reach = Math.min(clearance + 1.2, 2.2 + ornament() * 1.4,road.deckMargin(sx,sz));
+      if(reach<.82)continue;
       beam(batch, shopEdge, support - .06, support + .06, base + rise - .32, base + rise - .19, 0, reach, 0, 0x59574f);
       beam(batch, shopEdge, support - .04, support + .04, base + .24, base + .31, 0, reach, 0, 0x716c62);
       const lateral = {point: (d, y, thickness = 0) => shopEdge.point(support - thickness, y, d)};
@@ -818,11 +831,19 @@ function prepareBuilding(building, findRoad) {
       seed: Math.floor(random() * 4294967296),
     });
   });
-  return {points, center, base, height, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
+  return {points, center, base, height, openBelow: building.openBelow, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
 function drawBuilding(batch, building, details) {
-  const {points, center, base, height, area, seed, commercial, office, style, tint, ground, edges} = building;
+  const {points, center, base, height, openBelow, area, seed, commercial, office, style, tint, ground, edges} = building;
+  if (openBelow && !details) {
+    const triangles = THREE.ShapeUtils.triangulateShape(points.map(([x,z]) => new THREE.Vector2(x,z)), []);
+    for (const triangle of triangles) {
+      const ordered = triangle.map(i => points[i]);
+      if (signedArea(ordered) < 0) ordered.reverse();
+      batch.face(ordered.map(([x,z]) => [x,base + .01,z]), 26, tint, 1, 1, true);
+    }
+  }
   for (const edge of edges) {
     if (edge.length < .09) continue;
     const {road, columns, tile, storefront, profile, facade, floorCount, floorHeight} = edge;
@@ -833,7 +854,7 @@ function drawBuilding(batch, building, details) {
       panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, wall, columns, floorCount, glazing);
       const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
       panel(batch, edge, 0, edge.length, base + .01, base + ground, 0, wallTile, wall, columns, 1, glazing);
-      panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, wall, columns, 1);
+      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, wall, columns, 1);
       if (height >= 6 && edge.length > 2.2 && !officeFacade) {
         panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
       }

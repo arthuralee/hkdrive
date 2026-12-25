@@ -2,6 +2,7 @@ export const nightFactor={value:0}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
 import {height} from './elevation.js'
+import {aberdeenAlignment} from './aberdeen.js'
 import {horizon} from './horizon.js'
 import * as T from 'three'
 import earcut from 'earcut'
@@ -87,9 +88,37 @@ function texture(type){
   c.putImageData(im,0,0)
  })
 }
+// Remove the DTM only where it would cross the opening or the inside of the portal.
+function portalOpenings(materials,roads){
+ const portals=roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63})))
+ if(!portals.length)return
+ const num=x=>x.toFixed(5)
+ const openings=portals.map(({p,half})=>`
+  {
+   vec2 offset=portalPosition.xz-vec2(${num(p.x)},${num(p.z)});
+   vec2 inward=vec2(${num(p.dx)},${num(p.dz)});
+   float t=dot(offset,inward);
+   if(t>-.13&&t<52.&&abs(dot(offset,vec2(inward.y,-inward.x)))<${num(half+.025)}&&
+      portalPosition.y<${num(p.y+5.45)}+t*${num(p.slope)}) discard;
+  }
+ `).join('')
+ for(const material of materials){
+  const compile=material.onBeforeCompile
+  material.onBeforeCompile=function(shader,renderer){
+   compile.call(this,shader,renderer)
+   shader.vertexShader='varying vec3 portalPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nportalPosition=position;')
+   shader.fragmentShader='varying vec3 portalPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+    '#include <clipping_planes_fragment>\n'+openings)
+  }
+  material.customProgramCacheKey=()=>compile.toString()+openings
+ }
+}
+
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
  const woods=hills(data,mats[1],mats[2].map)
+ portalOpenings([...mats,curb],data.roads)
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z,s,a,gr]=chunk,g=new T.Group
@@ -187,7 +216,10 @@ export function foliage(scene,trees){
 }
 
 export function streetTrees(data,net){
+ // These surveyed trees stand on approach lanes rather than the verge.
+ const approachTrees=[[-856.6,-54.6],[-860,-40],[-863.2,-25.2],[-866.2,-10.5],[5467.3,2997.1],[6505.4,3007.8]]
  return data.trees.filter(([x,z])=>{
+  if(approachTrees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<.45))return false
   if(x>485&&x<615&&Math.abs(z-6719.6-(x-522.5)*.72)<15)return false
   if(Math.hypot(x+1531,z-3834)<9)return false
   if(Math.hypot(x-2249.6,z-3684.7)<2||Math.hypot(x+2183.3,z-6747)<2||Math.hypot(x+2177,z-6752.1)<2)return false

@@ -1,6 +1,6 @@
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
 export function network(data){
- const nodes=new Map, grid=new Map, links=[],rules=new Map;
+ const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
  for(const [a,b,r] of data.bans){
   if(!rules.has(a))rules.set(a,{no:new Set,only:new Set})
@@ -12,6 +12,11 @@ export function network(data){
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
  for(const r of data.roads){
+  if(r.bore)r.portals.forEach(({approach},i)=>{
+   const [x,z]=i?r.p.at(-1):r.p[0],[nx,nz]=i?r.p.at(-2):r.p[1]
+   const length=Math.hypot(nx-x,nz-z)
+   portals.set(approach,{bore:r.bore,x,z,dx:(nx-x)/length,dz:(nz-z)/length,half:r.w/2+1.8})
+  })
   let a=node(r.p[0]),prior
   for(let i=1;i<r.p.length;i++){
    const p=r.p[i]
@@ -54,12 +59,31 @@ export function network(data){
   }
   return result
  }
- // Keep a vehicle on its own tube even where surface roads overlap a tunnel.
+ // Keep a vehicle on its own tube where surface roads overlap it.
  function driveable(x,z,from){
-  return around(x,z).filter(e=>{
+  function atPortal(p){
+   return Math.abs((x-p.x)*p.dz-(z-p.z)*p.dx)<p.half
+  }
+  function inward(p){
+   return (x-p.x)*p.dx+(z-p.z)*p.dz
+  }
+  const edges=around(x,z)
+  if(from.r.bore){
+   const exit=from.r.portals.find(({approach})=>{
+    const p=portals.get(approach)
+    return inward(p)<0&&atPortal(p)
+   })
+   return exit?edges.filter(e=>e.r.id===exit.approach):edges.filter(e=>e.r.bore===from.r.bore)
+  }
+  const entry=portals.get(from.r.id)
+  if(entry&&inward(entry)>=0&&atPortal(entry)){
+   const tube=edges.filter(e=>e.r.bore===entry.bore)
+   if(tube.length)return tube
+  }
+  return edges.filter(e=>{
+   if(e.r.bore)return false
    if(!from.r.tunnel&&!e.r.tunnel)return true
-   if(e.dz*from.dz<=0)return false
-   return e.r.en==='Cross-Harbour Tunnel'&&from.r.en===e.r.en
+   return e.dz*from.dz>0&&e.r.en==='Cross-Harbour Tunnel'&&from.r.en===e.r.en
   })
  }
  function options(e){

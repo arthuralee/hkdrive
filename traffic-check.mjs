@@ -57,3 +57,35 @@ for(let i=0;i<30;i++)tyreContact(surface,car,false,dt)
 assert.ok(car.lift>.05&&car.lift<.15)
 for(let i=0;i<30;i++)tyreContact(surface,car,true,dt)
 assert.ok(car.lift<.001)
+
+// Lane continuity when the left-hand slip road separates from Garden Road.
+{
+ const e=net.links.filter(e=>e.r.id===84809524).at(-1)
+ const player={...net.pose(e,0),e,len:4.63,width:1.94,v:0}
+ const sim=traffic(new Scene(),net,player,surface)
+ sim.init({e,x:player.x,z:player.z})
+ const cars=sim.cars.filter(q=>q.kind!=='bus').slice(0,3)
+ assert.equal(cars.length,3)
+ sim.cars.splice(0,sim.cars.length,...cars)
+ for(const [lane,q] of cars.entries()){
+  const t=e.len-.005
+  Object.assign(q,net.pose(e,t,net.lane(e,lane)),{e,t,lane,v:5})
+ }
+ sim.update(dt,1,e)
+ assert.deepEqual(cars.map(q=>[q.e.r.id,q.lane]),[[42258223,0],[492830380,0],[492830380,1]])
+}
+// Neither arm should wait forever for the other just before a merge.
+{
+ const [a,b]=[492830380,451886569].map(id=>net.links.filter(e=>e.r.id===id).at(-1))
+ const player={...net.pose(a,-30),e:a,len:4.63,width:1.94,v:0}
+ const sim=traffic(new Scene(),net,player,surface)
+ sim.init({e:a,x:player.x,z:player.z})
+ const pair=sim.cars.filter(q=>q.kind!=='bus').slice(0,2)
+ sim.cars.splice(0,sim.cars.length,...pair)
+ for(const [i,e] of [a,b].entries()){
+  const t=e.len-(i?1.85:4.89)
+  Object.assign(pair[i],net.pose(e,t,net.lane(e,0)),{e,t,lane:0,v:0})
+ }
+ sim.update(dt,1,a)
+ assert(pair[1].v>0&&pair[0].v===0)
+}

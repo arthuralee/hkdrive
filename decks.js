@@ -2,14 +2,18 @@
 // lanes separate from the street underneath even where they share an x/z.
 import * as T from 'three'
 import {height} from './elevation.js'
+import {aberdeenFloor} from './aberdeen.js'
+import {deckJoints,sections,deckOffset} from './deck-joins.js'
 import {boreHeight} from './bore.js'
 
 export function roadY(e,x,z,extend=0){
+ if(e?.r.bore)return aberdeenFloor(e.r)(x,z)
  if(!e?.r.deck)return e?.r.tunnel?boreHeight(x,z):height(x,z)
  const t=Math.min(e.len+extend,Math.max(-extend,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz))
  return e.y0+t*e.slope
 }
 export function floorFor(e){
+ if(e?.r.bore)return aberdeenFloor(e.r)
  if(!e?.r.deck)return e?.r.tunnel?boreHeight:height
  return (x,z)=>{
   // Follow the adjoining slab under the front or rear axle instead of
@@ -20,7 +24,10 @@ export function floorFor(e){
   let y=roadY(section,x,z,7)
   const seam=Math.min(e.a.atGrade?t:Infinity,e.b.atGrade?e.len-t:Infinity)
   // Generated approach ramps are already feathered into the terrain grid.
-  if(!e.r.ramp&&seam<3 && Math.abs(h-y)<.8)y=h+Math.max(0,seam/3)*(y-h)
+  if(!e.r.ramp&&seam<3){
+   const side=Math.min(1,Math.abs((x-e.a.x)*e.dz-(z-e.a.z)*e.dx)/1.4)
+   y+=(h-y)*(1-Math.max(0,seam/3))*side
+  }
   return Math.max(h,y)
  }
 }
@@ -42,7 +49,8 @@ export function atLevel(net,p,from,edges){
  return result
 }
 
-export function carriageways(world,data,net){
+export function carriageways(world,data,net,audit){
+ const joints=deckJoints(net)
  const tiles=new Map(),C=new T.Color()
  function group(x,z){
   const k=Math.floor(x/185)+1000*Math.floor(z/185)
@@ -53,15 +61,7 @@ export function carriageways(world,data,net){
  for(const r of data.roads){
   if(!r.deck)continue
   const pts=r.p,w=r.w/2
-  const dirs=pts.slice(1).map(([x,z],i)=>{
-   let a=x-pts[i][0],b=z-pts[i][1],l=Math.hypot(a,b)
-   return [-b/l,a/l]
-  })
-  const normals=pts.map((p,i)=>{
-   const a=dirs[i-1]||dirs[0],b=dirs[i]||a
-   const k=1/Math.max(1.45,1+a[0]*b[0]+a[1]*b[1])
-   return [(a[0]+b[0])*k,(a[1]+b[1])*k]
-  })
+  const {normals,widths,start,end}=sections(r,net,joints)
   let traveled=0
   for(let i=1;i<pts.length;i++){
    const [x,z]=pts[i-1],[X,Z]=pts[i],length=Math.hypot(X-x,Z-z)
@@ -73,7 +73,8 @@ export function carriageways(world,data,net){
     // The short Cotton Tree connector fans back into three lanes.
     // Carry the asphalt to the adjoining edges across the fork.
     if(r.id===249578516)s*=1+1.49*((i-1+t)/(pts.length-1))**2
-    return [x+(X-x)*t+s*(a[0]+(b[0]-a[0])*t),r.y[i-1]+(r.y[i]-r.y[i-1])*t+h+.035,z+(Z-z)*t+s*(a[1]+(b[1]-a[1])*t)]
+    const left=deckOffset(s,w,widths[i-1])*(1-t),right=deckOffset(s,w,widths[i])*t
+    return [x+(X-x)*t+left*a[0]+right*b[0],r.y[i-1]+(r.y[i]-r.y[i-1])*t+h+.035,z+(Z-z)*t+left*a[1]+right*b[1]]
    }
    function quad(k,a,b,c,d,color){
     C.setHex(color)
@@ -85,35 +86,89 @@ export function carriageways(world,data,net){
    const around=net.around(cx,cz)
    const depth=Math.max(.12,Math.min(1.1,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
-   if(clear>1.3 && !conflict(cx,cz,w+.45)){
-    band(1,w+.33,-w-.33,-depth,-depth,0x797872)
-    for(let s of [-1,1])band(1,s*(w+.33),s*(w+.33),-depth,0,concrete)
-   }
-   function conflict(x,z,margin,ground=false){
+   // Only open a parapet where another drivable surface actually reaches
+   // the edge at this level. A parallel ground road is not a slip lane.
+   function conflict(x,z,margin,ground=false,y=cy){
     for(const edge of around){
      if(edge.r===r||edge.r.tunnel)continue
-     const t=Math.min(edge.len,Math.max(0,(x-edge.a.x)*edge.dx+(z-edge.a.z)*edge.dz))
+     const u=(x-edge.a.x)*edge.dx+(z-edge.a.z)*edge.dz
+     const t=Math.min(edge.len,Math.max(0,u))
      const px=edge.a.x+t*edge.dx,pz=edge.a.z+t*edge.dz
-     if(Math.abs(roadY(edge,px,pz)-cy)>(ground?40:3.6))continue
-     if(Math.hypot(px-x,pz-z)<edge.r.w/2+margin)return true
+     if((px-x)**2+(pz-z)**2>=(edge.r.w/2+margin)**2)continue
+     if(ground)return true
+     if(!ground&&margin<1&&(start?.a===edge.r||start?.b===edge.r||end?.a===edge.r||end?.b===edge.r)&&
+        Math.abs(edge.dx*(X-x0)+edge.dz*(Z-z0))>.84*length)continue
+     const dy=roadY(edge,px,pz)-y
+     if(dy> (margin>1?-3.45:-2.35)&&dy<2.1)return true
     }
     return false
    }
+   const x0=x,z0=z
+   // A merge has a common cap. Split the underside into longitudinal
+   // strips, leaving space for the intersecting bridge instead of placing
+   // an end face across the neighbouring lanes.
+   const spans=Math.ceil((2*w+.68)/2.2)
+   const half=Math.max(widths[i-1],widths[i])
+   if(clear>.42){
+    let first=-1
+    for(let k=0;k<=spans;k++){
+     const u=(w+.33)*((k+.5)*2/spans-1)
+     const safe=k<spans&&[0,.33,.67,1].every(t=>{
+      const [px,py,pz]=pt(t,u,0)
+      return !conflict(px,pz,(half+.4)/spans+1.1,false,py)
+     })
+     if(safe&&first===-1)first=k
+     if(!safe&&first!==-1){
+      band(1,(w+.33)*(2*k/spans-1),(w+.33)*(2*first/spans-1),-depth,-depth,0x797872)
+      first=-1
+     }
+    }
+   }
+   const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
+   const high=green?2.35:.84
+   const count=Math.ceil(length/.85)
    for(const s of [-1,1]){
-
-    if([.02,.5,.98].some(t=>{const [x,,z]=pt(t,s*w,0);return conflict(x,z,.64)}))continue
-    band(0,s*(w-.19),s*(w-.08),.014,.014,r.one?white:yellow)
-    if(clear<.62)continue
+    let begin=-1
     const u=s*(w+.06),v=s*(w+.34)
-    const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
-    const high=green?2.35:.84
-    band(2,u,u,0,high,green?0x75ab92:0xa3a29b)
-    band(2,v,v,high,-.15,green?0x55957d:0xcac7bc)
-    band(2,u,v,high,high,0xd3d1c8)
-    band(2,u-s*.02,u-s*.02,.14,.21,0x6b6966)
-    if(!green){
-     band(2,u,u,1.02,1.105,0x8a8d8c)
-     for(let a=0;a<length;a+=3.25)band(2,u,u,.83,1.073,0x6a7072,a/length,Math.min(1,(a+.08)/length))
+    for(let j=0;j<=count;j++){
+     let state='end'
+     if(j<count){
+      const t=(j+.5)/count,[px,py,pz]=pt(t,u,0)
+      const drop=py-height(px,pz)
+      const rise=r.y[i-1]+(r.y[i]-r.y[i-1])*t-height(x+(X-x)*t,z+(Z-z)*t)
+      const exposed=drop>.42||rise>.44
+      const opening=conflict(px,pz,.54,false,py)
+      state=opening?'merge':exposed?'rail':'grade'
+      if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
+     }
+     if(state==='rail'&&begin<0)begin=j
+     if(begin<0||state==='rail')continue
+     const f=begin/count,g=j/count
+     begin=-1
+     const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)
+     strip(0,s*(w-.19),s*(w-.08),.014,.014,r.one?white:yellow)
+     // Shallow edge girders above a lower lane preserve headroom under
+     // oblique crossings. The centre girder can remain deeper.
+     let fascia=depth
+     for(let k=Math.round(f*count);k<=j;k++){
+      const [px,py,pz]=pt(k/count,v,0)
+      if(conflict(px,pz,1.25,false,py)){fascia=Math.min(.2,depth);break}
+     }
+     strip(1,v,v,-fascia,0,concrete)
+     strip(2,u,u,0,high,green?0x75ab92:0xa3a29b)
+     strip(2,v,v,high,-.15,green?0x55957d:0xcac7bc)
+     strip(2,u,v,high,high,0xd3d1c8)
+     strip(2,u-s*.02,u-s*.02,.14,.21,0x6b6966)
+     for(const t of [f,g])quad(2,pt(t,u,0),pt(t,v,0),pt(t,v,high),pt(t,u,high),concrete)
+     if(!green){
+      strip(2,u,u,1.02,1.105,0x8a8d8c)
+      strip(2,u,u+s*.085,1.105,1.105,0xccccca)
+      const n=Math.ceil((g-f)*length/3.25)
+      for(let a=0;a<n;a++){
+       const t=f+a*(g-f)/n
+       band(2,u,u,.83,1.073,0x6a7072,t,Math.min(g,t+.08/length))
+      }
+     }
     }
    }
    for(let lane=1;lane<r.lanes;lane++){

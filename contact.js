@@ -3,16 +3,17 @@ import {MeshBVH,ExtendedTriangle} from 'three-mesh-bvh'
 import {height} from './elevation.js'
 import {boreHeight} from './bore.js'
 import {seat} from './grade.js'
+import {floorFor} from './decks.js'
 import {wrap} from './net.js'
 
 // Both acceleration trees are built from render geometry. Bounds only reject
 // distant candidates. A contact requires the two triangles to intersect.
-function tree(vertices){
+function tree(vertices,indirect=false){
  if(!vertices.length)return null
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  g.computeBoundingBox()
- return new MeshBVH(g,{maxLeafTris:5})
+ return new MeshBVH(g,{maxLeafTris:5,indirect})
 }
 const a=new T.Vector3(),b=a.clone(),c=a.clone(),matrix=new T.Matrix4(),instance=matrix.clone()
 function collect(mesh,output,transform,x,z,r,y,vehicle=false){
@@ -42,16 +43,17 @@ function chassis(model){
 const neutral=new T.Object3D()
 const trunk=new T.CylinderGeometry(1,1,1,8)
 const m=new T.Matrix4(),sphere=new T.Sphere()
-function localScene(scene,x,z,y,r,under){
+function localScene(scene,x,z,y,r,under,sources){
  const vertices=[]
  scene.traverseVisible(o=>{
   if(!o.isMesh||!(o.userData.solid||o.userData.trunks))return
-  if(under&&!o.userData.bore)return
+  if(under&&o.userData.bore!==under)return
   const g=o.isInstancedMesh?o:o.geometry
   if(!g.boundingSphere)g.computeBoundingSphere()
   o.updateWorldMatrix(true,false)
   sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
   if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)return
+  const first=vertices.length/9
   if(o.userData.trunks){
    for(const [tx,ty,tz,radius,h] of o.userData.trunks){
     if(Math.hypot(x-tx,z-tz)>r+1)continue
@@ -68,8 +70,9 @@ function localScene(scene,x,z,y,r,under){
     collect(o,vertices,matrix,x,z,r,y)
    }
   }else collect(o,vertices,o.matrixWorld,x,z,r,y)
+  if(sources&&vertices.length/9>first)sources.push({first,mesh:o})
  })
- return tree(vertices)
+ return tree(vertices,!!sources)
 }
 
 // Wheel positions and radius are shared with the coupe in vehicles.js.
@@ -111,14 +114,17 @@ export function tyreContact(surface,p,under,dt,probe){
  return patches
 }
 
-export function contactWorld(scene,hero,surface){
+export function contactWorld(scene,hero,surface,{onContact}={}){
+ const sources=onContact?[]:null
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
  let world,lastX=Infinity,lastZ=Infinity,lastTube=false
- function refresh(x,z,under,force=false){
-  if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&under===lastTube)return
-  lastX=x;lastZ=z;lastTube=under
-  world=localScene(scene,x,z,(under?boreHeight:height)(x,z),35,under)
+ function refresh(x,z,under,force=false,edge){
+  const tube=edge?.r.bore||under
+  if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&tube===lastTube)return
+  lastX=x;lastZ=z;lastTube=tube
+  if(sources)sources.length=0
+  world=localScene(scene,x,z,(edge?floorFor(edge):under?boreHeight:height)(x,z),35,tube,sources)
  }
  // Transform only nearby triangles into the frame of the coachwork.
  // Large pavement triangles below the sill are rejected before a mesh walk.
@@ -130,12 +136,21 @@ export function contactWorld(scene,hero,surface){
  }
  const test={
   intersectsBounds:box=>bounds.intersectsBox(box),
-  intersectsTriangle:wall=>{
+  intersectsTriangle:(wall,index)=>{
    local.a.copy(wall.a).applyMatrix4(inverse)
    local.b.copy(wall.b).applyMatrix4(inverse)
    local.c.copy(wall.c).applyMatrix4(inverse)
    local.needsUpdate=true
    if(!carTree.geometry.boundingBox.intersectsTriangle(local)||!carTree.shapecast(narrow))return false
+   if(onContact){
+    let lo=0,hi=sources.length
+    while(lo+1<hi){
+     const mid=(lo+hi)>>1
+     if(sources[mid].first>index)hi=mid
+     else lo=mid
+    }
+    onContact(sources[lo].mesh,[wall.a.toArray(),wall.b.toArray(),wall.c.toArray()],pose)
+   }
    wall.getNormal(normal)
    return true
   }

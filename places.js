@@ -18,6 +18,8 @@ export const places=[
  ['Shau Kei Wan','筲箕灣','Shau Kei Wan Road',6000,3320,100],
  ['Chai Wan','柴灣','Chai Wan Road',7200,4800,90],
  ['Aberdeen','香港仔','Aberdeen Main Road',-1500,6840,80],
+ ['Aberdeen Tunnel (Wan Chai entrance)','香港仔隧道（灣仔入口）','Aberdeen Tunnel',1089,4339,165,'Southbound portal'],
+ ['Aberdeen Tunnel (Wong Chuk Hang entrance)','香港仔隧道（黃竹坑入口）','Aberdeen Tunnel',916,6322,27,'Northbound portal'],
  ['Wong Chuk Hang','黃竹坑','Wong Chuk Hang Road',-95,6600,85],
  ['Ap Lei Chau','鴨脷洲','Main Street, Ap Lei Chau',-1360,7410,90],
  ['Repulse Bay','淺水灣','Repulse Bay Road',3100,7980,150],
@@ -51,10 +53,11 @@ export function locate(net,p){
  return q&&q.d<closest.d+22?q:closest
 }
 export function district({x,z},r){
+ if(r?.bore)return 'Aberdeen Tunnel · 香港仔隧道'
  if(r?.tunnel)return 'Victoria Harbour · 維多利亞港'
  let side=z>1930||x>2000||x< -1200,best=Infinity,which
  for(let p of places){
-  if(p[0]==='Victoria Harbour'||(p[4]>1930)!==side)continue
+  if(p[0]==='Victoria Harbour'||p[0].startsWith('Aberdeen Tunnel (')||(p[4]>1930)!==side)continue
   let d=(p[3]-x)**2+(p[4]-z)**2
   if(d<best){best=d;which=p}
  }

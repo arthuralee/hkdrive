@@ -304,7 +304,9 @@ function makeStop(tile, x, z, dx, dz, input, index, trail) {
   const box = (side, along, y, w, h, l, color) => painter.box(...local(side, along, y), w, h, l, color, yaw)
   const name = Array.isArray(input) ? input[2] : input.en
   const chinese = Array.isArray(input) ? input[3] : input.zh
-  const shelter = index % 4 !== 1 && trail.length > 120
+  // The cemetery flag fits on the verge across from the narrow island.
+  const cemetery = name === 'Hong Kong Cemetery'
+  const shelter = !cemetery && index % 4 !== 1 && trail.length > 120
   if (shelter) {
     // Narrow safety island, boarding edge marking and a slim flat canopy.
     box(-1.71, -1.25, 0.078, 1.14, 0.156, 11.6, 0xaaa69d)
@@ -322,7 +324,9 @@ function makeStop(tile, x, z, dx, dz, input, index, trail) {
     box(-1.91, -2.25, 0.61, 0.42, 0.12, 2.9, 0x6b7771)
     box(-2.11, -2.25, 0.37, 0.07, 0.47, 2.7, 0x7d8a83)
   }
-  painter.rod(local(-1.75, 4.4, 0.12), local(-1.75, 4.4, 2.63), 0.048, 0x5b7568)
+  const side = cemetery ? 1.45 : -1.75
+  const [signX, , signZ] = local(side, 4.4, 0)
+  painter.rod(local(side, 4.4, 0.12), local(side, 4.4, 2.63), 0.048, 0x5b7568)
   const signMaterial = name || chinese ? signTexture((ctx, w, h) => {
     ctx.fillStyle = '#f3f0e2'
     ctx.fillRect(0, 0, w, h)
@@ -338,7 +342,7 @@ function makeStop(tile, x, z, dx, dz, input, index, trail) {
     ctx.font = 'bold 18px sans-serif'
     ctx.fillText(name || '', w / 2, 92, w - 10)
   }, 256, 104) : null
-  tile.signs.push({ x: x + dx * 4.4 + dz * 1.75, z: z + dz * 4.4 - dx * 1.75, yaw, signMaterial })
+  tile.signs.push({ x: signX, z: signZ, yaw, signMaterial })
 }
 
 function staticTrack(scene, tracks, stops, net) {

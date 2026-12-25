@@ -1,0 +1,479 @@
+{
+ "25604775": [
+  {
+   "highway": "service",
+   "lanes": "1",
+   "oneway": "yes",
+   "service": "link",
+   "surface": "asphalt",
+   "turn": "reverse"
+  },
+  [
+   [
+    -939.19,
+    3423.72
+   ],
+   [
+    -944.34,
+    3425.38
+   ],
+   [
+    -948.44,
+    3429.78
+   ],
+   [
+    -949.54,
+    3434.39
+   ],
+   [
+    -947.35,
+    3440.98
+   ]
+  ]
+ ],
+ "33619981": [
+  {
+   "bridge": "viaduct",
+   "bridge:structure": "building",
+   "highway": "service",
+   "layer": "2",
+   "level:ref": "3",
+   "location": "podium",
+   "maxheight": "4.5",
+   "maxweight": "4",
+   "oneway": "yes",
+   "service": "driveway",
+   "surface": "concrete"
+  },
+  [
+   [
+    1162.41,
+    702.49
+   ],
+   [
+    1169.29,
+    700.44
+   ],
+   [
+    1178.99,
+    699.23
+   ],
+   [
+    1188.26,
+    698.85
+   ],
+   [
+    1204.67,
+    698.75
+   ],
+   [
+    1220.99,
+    698.95
+   ],
+   [
+    1233.09,
+    699.77
+   ],
+   [
+    1242.57,
+    701.08
+   ],
+   [
+    1250.08,
+    702.86
+   ],
+   [
+    1263.58,
+    703.14
+   ],
+   [
+    1273.99,
+    704.73
+   ],
+   [
+    1276.52,
+    705.06
+   ],
+   [
+    1298.15,
+    708.63
+   ],
+   [
+    1301.21,
+    709.2
+   ],
+   [
+    1305.34,
+    710.76
+   ],
+   [
+    1308.18,
+    712.35
+   ],
+   [
+    1310.98,
+    714.3
+   ],
+   [
+    1312.6,
+    716.52
+   ],
+   [
+    1313.78,
+    719.26
+   ],
+   [
+    1314.19,
+    724.89
+   ],
+   [
+    1313.77,
+    741.34
+   ],
+   [
+    1309.05,
+    788.85
+   ],
+   [
+    1302.68,
+    852.89
+   ],
+   [
+    1303.28,
+    861.42
+   ],
+   [
+    1303.86,
+    869.81
+   ]
+  ]
+ ],
+ "102821061": [
+  {
+   "bridge": "yes",
+   "highway": "service",
+   "layer": "1",
+   "note:service": "site",
+   "oneway": "yes",
+   "surface": "asphalt",
+   "usage": "access"
+  },
+  [
+   [
+    -167.65,
+    1127.21
+   ],
+   [
+    -163.07,
+    1124.14
+   ],
+   [
+    -159.14,
+    1120.3
+   ],
+   [
+    -155.97,
+    1115.81
+   ],
+   [
+    -153.69,
+    1110.81
+   ],
+   [
+    -152.36,
+    1105.48
+   ],
+   [
+    -152.03,
+    1100.01
+   ],
+   [
+    -152.71,
+    1094.57
+   ]
+  ]
+ ],
+ "102821130": [
+  {
+   "bridge": "yes",
+   "foot": "no",
+   "highway": "service",
+   "lanes": "2",
+   "layer": "1",
+   "note:service": "site",
+   "surface": "asphalt",
+   "usage": "access"
+  },
+  [
+   [
+    -252.25,
+    1143.6
+   ],
+   [
+    -167.65,
+    1127.21
+   ]
+  ]
+ ],
+ "442610592": [
+  {
+   "bridge": "viaduct",
+   "bridge:structure": "building",
+   "highway": "service",
+   "layer": "2",
+   "oneway": "yes",
+   "service": "driveway",
+   "surface": "concrete"
+  },
+  [
+   [
+    1303.86,
+    869.81
+   ],
+   [
+    1299.28,
+    874.98
+   ],
+   [
+    1293.03,
+    878.22
+   ]
+  ]
+ ],
+ "451889073": [
+  {
+   "highway": "service",
+   "lanes": "1",
+   "oneway": "yes",
+   "surface": "asphalt"
+  },
+  [
+   [
+    -862.35,
+    3443.45
+   ],
+   [
+    -901.86,
+    3433.31
+   ],
+   [
+    -939.19,
+    3423.72
+   ]
+  ]
+ ],
+ "925402156": [
+  {
+   "bridge": "yes",
+   "highway": "motorway_link",
+   "interchange": "yes",
+   "junction": "interchange",
+   "junction:name": "北角交匯處 North Point Interchange",
+   "junction:name:en": "North Point Interchange",
+   "junction:name:zh": "北角交匯處",
+   "lanes": "1",
+   "layer": "2",
+   "maxspeed": "70",
+   "name": "北角交匯處 North Point Interchange",
+   "name:en": "North Point Interchange",
+   "name:zh": "北角交匯處",
+   "name:zh-Hans": "北角交汇处",
+   "name:zh-Hant": "北角交匯處",
+   "noaddress": "yes",
+   "oneway": "yes",
+   "separation:right": "yes",
+   "surface": "asphalt"
+  },
+  [
+   [
+    3348.13,
+    1743.67
+   ],
+   [
+    3358.47,
+    1740.47
+   ]
+  ]
+ ],
+ "925402161": [
+  {
+   "bridge": "yes",
+   "carriageway": "dual",
+   "carriageway_ref": "E",
+   "change:lanes": "no|yes|no",
+   "direction:ref": "E",
+   "highway": "motorway",
+   "lanes": "3",
+   "layer": "3",
+   "maxspeed": "70",
+   "name": "東區走廊 Island Eastern Corridor",
+   "name:en": "Island Eastern Corridor",
+   "name:zh": "東區走廊",
+   "name:zh-Hans": "东区走廊",
+   "name:zh-Hant": "東區走廊",
+   "network": "HK",
+   "network:area": "national",
+   "network:guid": "HK",
+   "network:name": "香港主要幹線 Hong Kong Strategic Routes",
+   "network:name:en": "Hong Kong Strategic Routes",
+   "network:name:zh": "香港主要幹線",
+   "network:wikidata": "Q115916223",
+   "oneway": "yes",
+   "ref": "4",
+   "shoulder": "no",
+   "surface": "asphalt",
+   "turn:lanes": "through|through;slight_right|slight_right"
+  },
+  [
+   [
+    3451.62,
+    1741.56
+   ],
+   [
+    3472.97,
+    1740.53
+   ],
+   [
+    3496.28,
+    1741.76
+   ],
+   [
+    3506.58,
+    1742.15
+   ]
+  ]
+ ],
+ "1120037540": [
+  {
+   "access_control": "full",
+   "bridge": "yes",
+   "foot": "no",
+   "highway": "primary",
+   "lanes": "3",
+   "layer": "1",
+   "maxspeed": "70",
+   "name": "紅磡繞道 Hung Hom Bypass",
+   "name:en": "Hung Hom Bypass",
+   "name:zh": "紅磡繞道",
+   "oneway": "yes",
+   "surface": "asphalt",
+   "traffic_control": "no",
+   "turn:lanes": "merge_to_right|none|none"
+  },
+  [
+   [
+    1245.85,
+    1173.93
+   ],
+   [
+    1236.86,
+    1176.14
+   ],
+   [
+    1224.99,
+    1178.37
+   ],
+   [
+    1213.06,
+    1180.48
+   ],
+   [
+    1200.87,
+    1182.01
+   ],
+   [
+    1189.92,
+    1182.97
+   ],
+   [
+    1165.38,
+    1185.36
+   ],
+   [
+    1153.7,
+    1186.46
+   ],
+   [
+    1141.96,
+    1187.84
+   ]
+  ]
+ ],
+ "1247688833": [
+  {
+   "bridge": "yes",
+   "carriageway": "dual",
+   "carriageway_ref": "E",
+   "change:lanes": "no|yes|no",
+   "direction:ref": "E",
+   "highway": "motorway",
+   "lanes": "3",
+   "layer": "3",
+   "maxspeed": "70",
+   "name": "東區走廊 Island Eastern Corridor",
+   "name:en": "Island Eastern Corridor",
+   "name:zh": "東區走廊",
+   "name:zh-Hans": "东区走廊",
+   "name:zh-Hant": "東區走廊",
+   "network": "HK",
+   "network:area": "national",
+   "network:guid": "HK",
+   "network:name": "香港主要幹線 Hong Kong Strategic Routes",
+   "network:name:en": "Hong Kong Strategic Routes",
+   "network:name:zh": "香港主要幹線",
+   "network:wikidata": "Q115916223",
+   "oneway": "yes",
+   "ref": "4",
+   "shoulder": "no",
+   "surface": "asphalt",
+   "turn:lanes": "through|through;slight_right|slight_right"
+  },
+  [
+   [
+    3506.58,
+    1742.15
+   ],
+   [
+    3516.73,
+    1743.13
+   ],
+   [
+    3529.22,
+    1744.33
+   ],
+   [
+    3561.46,
+    1747.85
+   ]
+  ]
+ ],
+ "1382980366": [
+  {
+   "bridge": "viaduct",
+   "bridge:structure": "building",
+   "buffer:left": "gore",
+   "buffer:left:marking": "chevrons",
+   "buffer:left:marking:colour": "white",
+   "highway": "service",
+   "layer": "2",
+   "marking:left": "solid_line",
+   "marking:left:colour": "white",
+   "oneway": "yes",
+   "placement": "transition",
+   "separation:left": "no",
+   "service": "driveway",
+   "surface": "concrete",
+   "traffic_mode:left": "motor_vehicle"
+  },
+  [
+   [
+    1293.03,
+    878.22
+   ],
+   [
+    1284.27,
+    884.6
+   ]
+  ]
+ ]
+}

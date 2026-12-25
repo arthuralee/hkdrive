@@ -19,6 +19,13 @@ const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|residential|unclas
 const AUTOWAY = /^(motorway|trunk)(?:_link)?$/;
 const LONG_DASH = 10;
 
+// The lower frontage roads and flyover lanes overlap here. Leave a gap in
+// street furniture where the raised driving envelope meets the curb.
+function clearFlyoverFixture({x,z}) {
+  return Math.hypot(x - 855.4, z + 1771.5) > 2.2 &&
+    Math.hypot(x - 1136.6, z - 3362.8) > 2.2;
+}
+
 function hash(n) {
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
   n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
@@ -569,6 +576,7 @@ function streetSigns(draw, art) {
 function makeFurniture(net, art) {
   const occupied = new Map();
   function reserve(p, clearance, radius) {
+    if (!clearFlyoverFixture(p)) return false;
     // Keep the tunnel throat clear where the two bores flare into surface lanes.
     if(Math.abs(p.z-2939)<25&&Math.abs(p.x-1330+(p.z-2926)*.5)<12)return false
     if (net.nearest(p, clearance) < clearance) return false;
@@ -783,7 +791,7 @@ function roadsideRun(net, road, start, end, offset, width, draw) {
   const d = normalize(b.x - a.x, b.z - a.z);
   const p = {x: (a.x + b.x) * .5, z: (a.z + b.z) * .5, dx: d.x, dz: d.z};
   const clearance = width * .5 + .10;
-  if ([a, p, b].some(q => net.nearest(q, clearance) < clearance)) return;
+  if ([a, p, b].some(q => !clearFlyoverFixture(q) || net.nearest(q, clearance) < clearance)) return;
   const span = Math.hypot(b.x - a.x, b.z - a.z);
   if (span < 1.8) return;
   const y0 = terrainHeight(a.x, a.z), y1 = terrainHeight(b.x, b.z);

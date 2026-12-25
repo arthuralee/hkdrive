@@ -4,3 +4,9 @@ if len(sys.argv)!=2:raise SystemExit("Usage: python tools/rebuild_roads.py Whole
 # The first pass normalizes bridge flags. Repave after the heights move.
 for stage in ["prepare.py","enrich.py","tools/tamar.py","tools/flyovers.py","tools/bowen.py","tools/approaches.py","tools/landsd_fit.py","tools/approaches.py"]:
  subprocess.run([sys.executable,stage,*([sys.argv[1]] if stage=="tools/flyovers.py" else [])],check=True)
+for stage in [
+    ["tools/bridge_links.py"],
+    ["tools/flyover_vertical.py", "data.json", "terrain.bin", "data.json", "terrain.bin"],
+    ["tools/aberdeen.py"], ["tools/approaches.py"], ["tools/kornhill.py"],
+]:
+    subprocess.run([sys.executable, *stage], check=True)

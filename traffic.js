@@ -8,6 +8,7 @@ export function traffic(scene,net,player,median,contactWorld){
  let seed=729,time=0,lastDt=0
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
  function spawn(e,t,kind,lane){
+  lane=Math.min(lane,e.r.lanes-1)
   const p=net.pose(e,t,net.lane(e,lane))
   if(p.x>1498&&p.x<1526&&p.z>3293&&p.z<3317)return
   if(cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<8))return
@@ -48,7 +49,21 @@ export function traffic(scene,net,player,median,contactWorld){
   recycle()
  }
  function separate(a,b){
+  if(a.r.bore||b.r.bore){
+   if(a.r.bore&&b.r.bore)return a.r.bore!==b.r.bore
+   const [tube,street]=a.r.bore?[a,b]:[b,a]
+   return !tube.r.portals.some(p=>p.approach===street.r.id)
+  }
   return a.r.tunnel!==b.r.tunnel && (a.r.en!=='Cross-Harbour Tunnel'||b.r.en!=='Cross-Harbour Tunnel')
+ }
+ // The two curved arms of a merge can overlap well before the
+ // shared node. Check the next few segments while the player closes.
+ function mergeDistance(e,x,z){
+  let d=(e.b.x-x)*e.dx+(e.b.z-z)*e.dz
+  for(let i=0;i<5&&d<35;i++){
+   if(e.b.out.length!==1||e.b.out[0].r!==e.r)return {node:e.b,d}
+   e=e.b.out[0];d+=e.len
+  }
  }
  function update(dt,clock,playerEdge){
   lastDt=dt
@@ -61,6 +76,24 @@ export function traffic(scene,net,player,median,contactWorld){
     if(o===q||separate(q.e,o.e||playerEdge))continue
     if((q.e.r.deck||(o.e||playerEdge).r.deck)&&Math.abs(roadY(q.e,q.x,q.z)-roadY(o.e||playerEdge,o.x,o.z))>3.4)continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
+    if(o===player&&q.e.r!==playerEdge.r&&q.e.r.one&&playerEdge.r.one&&
+       Math.abs(b)<12&&a>-16&&a<15&&Math.cos(q.ang-player.ang)>.4&&player.v>1){
+     const npc=mergeDistance(q.e,q.x,q.z),user=mergeDistance(playerEdge,o.x,o.z)
+     if(npc&&npc.node===user?.node&&user.d/Math.max(player.v,1)<npc.d/Math.max(q.v,2)+1.6){
+      const room=npc.d-17
+      limit=Math.min(limit,Math.sqrt(Math.max(0,12*room)),Math.max(0,room))
+     }
+    }
+    // Two converging noses can each see the other as "in front".
+    // Assign the shared merge to the closer car while still upstream.
+    if(o!==player&&o.e!==q.e&&o.e.b===q.e.b&&q.e.r.one&&o.e.r.one&&
+       q.e.dx*o.e.dx+q.e.dz*o.e.dz>.25&&Math.abs(b)<8){
+     const here=q.e.len-q.t,there=o.e.len-o.t
+     if(here<there||here===there&&q.e.r.id<o.e.r.id)continue
+     const gap=here-there-(o.len+q.len)*.5-1.3
+     limit=Math.min(limit,Math.max(0,gap*1.2))
+     continue
+    }
     if(a<=0||a>=24)continue
     // Leave room for the nose of a turning vehicle, including a car
     // converging from the neighbouring lane at a short ramp merge.
@@ -83,16 +116,19 @@ export function traffic(scene,net,player,median,contactWorld){
    for(let i=0;i<6&&remaining<22;i++){
     // At a narrow side-road mouth, wait behind the edge of the main
     // carriageway until both the near and the far lanes have a gap.
-    if(!probe.b.signal&&probe.r.one&&probe.r.w<5&&probe.r.kind==='residential'){
+    if(!probe.b.signal&&probe.r.one&&probe.r.w<5&&(probe.r.kind==='residential'||probe.r.kind==='tertiary')){
      const main=probe.b.out.find(e=>!e.r.one&&e.r.kind==='secondary')
      if(main){
+      // A shallow merge needs more setback than a right-angle turn.
+      const cos=Math.abs(main.dx*probe.dx+main.dz*probe.dz)
+      const setback=(main.r.w*.5+.9)/Math.max(.3,Math.sqrt(1-cos*cos))+q.len*.5+1
       const conflict=[player,...cars].some(other=>{
        if(other===q||other.e?.r!==main.r)return false
        const x=probe.b.x-other.x,z=probe.b.z-other.z
        const forward=x*Math.sin(other.ang)-z*Math.cos(other.ang)
-       return forward>-other.len&&Math.hypot(x,z)<Math.max(8,other.v*2.8+4)
+       return forward>-other.len&&Math.hypot(x,z)<Math.max(setback+5,other.v*2.8+setback)
       })
-      const room=remaining-main.r.w*.5-q.len*.5-1
+      const room=remaining-setback
       if(conflict&&room>-.5)limit=Math.min(limit,Math.sqrt(Math.max(0,12*room)),Math.max(0,room*1.5))
       break
      }
@@ -132,8 +168,18 @@ export function traffic(scene,net,player,median,contactWorld){
     if(!next.length){q.kill=true;q.t=q.e.len;break}
     let score=e=>Math.abs(wrap(e.ang-q.e.ang))+(e.r.name===q.e.r.name?0:.7)
     next.sort((a,b)=>score(a)-score(b))
-    q.e=rand()<.87?next[0]:next[Math.floor(rand()*next.length)]
-    q.lane=Math.min(q.e.r.lanes-1,q.lane)
+    // If an entire carriageway forks into matching lane groups,
+    // preserve left-to-right order through the split.
+    if(q.e.r.one&&next.length>1&&next.every(e=>e.r.one)&&next.reduce((n,e)=>n+e.r.lanes,0)===q.e.r.lanes){
+     next.sort((a,b)=>wrap(a.ang-q.e.ang)-wrap(b.ang-q.e.ang))
+     for(const e of next){
+      if(q.lane<e.r.lanes){q.e=e;break}
+      q.lane-=e.r.lanes
+     }
+    }else{
+     q.e=rand()<.87?next[0]:next[Math.floor(rand()*next.length)]
+     q.lane=Math.min(q.e.r.lanes-1,q.lane)
+    }
    }
    let p=net.pose(q.e,q.t,net.lane(q.e,q.lane))
    // Ease a displaced car back into traffic instead of teleporting it to its lane.

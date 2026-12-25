@@ -11,3 +11,13 @@ export function deckStarts(net){
   return n&&{...n,key,place:[en,zh,label,n.x,n.z]}
  }).filter(Boolean)
 }
+
+// Use the mapped way and direction, not an XZ search that can land
+// on an unrelated road beneath the selected flyover.
+export function inspectedStart(net,id){
+ if(!id)return
+ const e=net.links.find(e=>e.r.id===Number(id)&&(e.r.deck||/\bFlyover\b/i.test(e.r.en)||e.r.en==='Ap Lei Chau Bridge'))
+ if(!e)return
+ const t=Math.min(2,e.len*.5)
+ return {e,t,x:e.a.x+t*e.dx,z:e.a.z+t*e.dz,d:0}
+}

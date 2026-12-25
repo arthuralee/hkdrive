@@ -37,7 +37,7 @@ for(let i=0;i<ends.length;i++){
   const r=net.route(from,to)
   assert.ok(r,'Missing route for '+p[0])
   if(p[0]==='Victoria Harbour')continue
-  const tubes=r.path.filter(e=>e.r.tunnel)
+  const tubes=r.path.filter(e=>e.r.tunnel&&!e.r.bore)
   assert.equal(tubes.length>0,p[4]<1930,p[0])
   if(!tubes.length)continue
   const dir=from===home?-1:1
@@ -46,7 +46,7 @@ for(let i=0;i<ends.length;i++){
  }
 }
 let samples=0
-for(let e of net.links.filter(e=>e.r.tunnel)){
+for(let e of net.links.filter(e=>e.r.tunnel&&!e.r.bore)){
  for(let i=0;i<=Math.ceil(e.len/2);i++){
   const {x,z}=net.pose(e,Math.min(i*2,e.len),0)
   let segs=net.driveable(x,z,e)

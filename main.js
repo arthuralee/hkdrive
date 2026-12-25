@@ -1,7 +1,7 @@
 import {advance} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
-import {deckStarts} from './deck-starts.js'
+import {deckStarts,inspectedStart} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
 import {floorFor,atLevel} from './decks.js'
@@ -10,7 +10,6 @@ import {contactWorld} from './contact.js'
 import {photoStops} from './photo-roads.js'
 import {height,setTerrain} from './elevation.js'
 import {seat,incline} from './grade.js'
-import {boreHeight} from './bore.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface} from './medians.js'
 import {places,locate} from './places.js'
@@ -105,7 +104,11 @@ async function main(){
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
  const selectedPhoto=stops.find(s=>s.profile.road.toLowerCase()===query.get('road')?.toLowerCase())
- const spawn=selectedPhoto||deckStarts(net).find(s=>s.key.toLowerCase()===query.get('drive')?.toLowerCase())||locate(net,placeFor('start')||places[0])
+ const driveKey=query.get('drive')?.toLowerCase()
+ const tubeStart=driveKey==='aberdeen-south'?'Aberdeen Tunnel (Wan Chai entrance)':
+  driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
+ const spawn=selectedPhoto||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
+  locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
  await step('Mapping Hong Kong…')
@@ -251,7 +254,7 @@ async function main(){
    jolt*=Math.exp(-dt*10)
   }
   walk(p.x,p.z,sim);streets(p.x,p.z,sim);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
-  contact.refresh(p.x,p.z,under,refreshContact);refreshContact=false
+  contact.refresh(p.x,p.z,under,refreshContact,p.e);refreshContact=false
   if(view!==1&&photoAngle===null){
    eye.set(p.x,p.altitude+1.19+p.lift,p.z)
    direction.subVectors(camera.position,eye)

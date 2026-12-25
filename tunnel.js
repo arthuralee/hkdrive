@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {boreHeight} from './bore.js'
+import {aberdeenTubes} from './aberdeen-render.js'
 
 // The road's XZ survey stays in the navigation network. Hide the surface layer
 // in the covered section so that grade-separated streets cannot intrude.
 export function crossing(scene,data){
  const group=new T.Group(),mouths=new T.Group()
  scene.add(group,mouths)
+ const hillside=aberdeenTubes(scene,data)
  const box=new T.BoxGeometry(),matrix=new T.Matrix4(),quaternion=new T.Quaternion(),up=new T.Vector3(0,1,0)
  const buckets=new Map()
  function beam(root,x,y,z,w,h,l,ang,color,rise=0){
@@ -33,7 +35,7 @@ export function crossing(scene,data){
    let m=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0x4aff85,side:T.DoubleSide}));m.rotation.y=-a;m.position.set(X-.095*Math.sin(a),y+5.15,Z+.095*Math.cos(a));mouths.add(m)
   }
  }
- for(const r of data.roads.filter(r=>r.tunnel)){
+ for(const r of data.roads.filter(r=>r.tunnel&&!r.bore)){
   for(let i=1;i<r.p.length;i++){
    let [x,z]=r.p[i-1],[X,Z]=r.p[i],len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,a=Math.atan2(dx,-dz),half=r.w/2+.43
    const floor=station=>boreHeight(x+dx*station,z+dz*station)-.155
@@ -94,11 +96,16 @@ export function crossing(scene,data){
  }
  return (p,n,world,traffic)=>{
   const under=!!n?.e.r.tunnel
-  const core=under&&p.z>1119&&p.z<2891
+  const active=n?.e.r.bore
+  const core=under&&!active&&p.z>1119&&p.z<2891
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
+  for(const [id,{tube,portals}] of hillside){
+   tube.visible=id===active||portals.some(({x,z})=>Math.hypot(p.x-x,p.z-z)<170)
+  }
   for(let q of traffic.cars){
-   q.model.visible=q.e.r.tunnel?group.visible:!core
+   q.model.visible=q.e.r.bore?hillside.get(q.e.r.bore).tube.visible:
+    q.e.r.tunnel?group.visible:!core
   }
   return under
  }

@@ -105,7 +105,7 @@ function nearSegments(roads, x, z) {
       if (Math.max(ax, bx) < x - 110 || Math.min(ax, bx) > x + 110 ||
           Math.max(az, bz) < z - 110 || Math.min(az, bz) > z + 110) continue
       const len = Math.hypot(bx - ax, bz - az)
-      if (len > 0) segments.push({ax, az, len, dx: (bx - ax) / len, dz: (bz - az) / len, r})
+      if (len > 0) segments.push({ax, az, len, dx: (bx - ax) / len, dz: (bz - az) / len, r, index:i})
     }
   }
   return segments
@@ -115,7 +115,7 @@ function project(segment, x, z) {
   const {ax, az, len, dx, dz} = segment
   const t = Math.max(0, Math.min(len, (x - ax) * dx + (z - az) * dz))
   const px = ax + t * dx, pz = az + t * dz
-  return {x: px, z: pz, d: Math.hypot(px - x, pz - z)}
+  return {x: px, z: pz, t, d: Math.hypot(px - x, pz - z)}
 }
 
 function roadAhead(stop, segments, distance, direction = stop.profile.heading * Math.PI / 180) {
@@ -157,7 +157,24 @@ function roadSign(group, point, segments, profile, gantry) {
   sign.rotation.y = Math.atan2(-point.dx, -point.dz)
   group.add(sign)
   const supports = gantry ? [left, right].filter(Boolean) : [profile.road==='Tai Tam Road' ? right || left : left || right]
-  const underside = gantry ? 6.7 : 2.7
+  let underside = gantry ? 6.7 : 2.7
+  if (gantry) {
+    const start = Math.min(left?.offset ?? 0, right?.offset ?? 0)
+    const end = Math.max(left?.offset ?? 0, right?.offset ?? 0)
+    const samples = Math.ceil((end - start) / .75)
+    for (let i = 0; i <= samples; i++) {
+      const offset = start + (end - start) * i / Math.max(1, samples)
+      const x = point.x - point.dz * offset, z = point.z + point.dx * offset
+      for (const segment of segments) {
+        if (!segment.r.deck) continue
+        const q = project(segment, x, z)
+        if (q.d > segment.r.w / 2 + .65) continue
+        const {index, r, len} = segment
+        const deck = r.y[index - 1] + (r.y[index] - r.y[index - 1]) * q.t / len - ground
+        if (deck < 10.9) underside = Math.max(underside, deck + 5.25)
+      }
+    }
+  }
   for (const support of supports) {
     const base = height(support.x, support.z) - ground - .15
     const poleHeight = underside - base

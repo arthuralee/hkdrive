@@ -1,0 +1,62 @@
+// One cross section per degree-two node, even where OSM splits names, lane
+// counts or directions. The two ends meet on the same mitre in world space.
+export function deckJoints(net){
+ const legs=new Map(),ends=new Map()
+ function add(n,e,sign){
+  let list=legs.get(n)
+  if(!list)legs.set(n,list=[])
+  list.push({e,dx:e.dx*sign,dz:e.dz*sign})
+ }
+ for(const e of net.links){
+  if(!e.r.deck||e.rev&&e.rev.id<e.id)continue
+  add(e.a,e,1);add(e.b,e,-1)
+ }
+ for(const [n,list] of legs){
+  if(list.length!==2)continue
+  const [a,b]=list
+  const dot=a.dx*b.dx+a.dz*b.dz
+  if(dot>-.25)continue
+  const dx=(a.dx-b.dx)/(1-dot),dz=(a.dz-b.dz)/(1-dot)
+  // Give the swept nose and rear overhang room at abrupt bends.
+  const turn=Math.acos(Math.min(1,-dot))
+  const w=Math.max(a.e.r.w,b.e.r.w)*.5+Math.min(1.25,Math.max(0,turn-.22)*1.42)
+  ends.set(n,{dx,dz,w,a:a.e.r,b:b.e.r})
+ }
+ return {legs,ends}
+}
+export function sections(r,net,joints){
+ const pts=r.p,lengths=[0]
+ const dirs=pts.slice(1).map(([x,z],i)=>{
+  let a=x-pts[i][0],b=z-pts[i][1],l=Math.hypot(a,b)
+  lengths.push(lengths[i]+l)
+  return [-b/l,a/l]
+ })
+ const last=pts.length-1
+ const node=i=>net.nodes.get(pts[i].join(','))
+ const start=joints.ends.get(node(0)),end=joints.ends.get(node(last))
+ const base=r.w*.5
+ const taper=(joint,d)=>joint?Math.max(0,1-d/Math.max(9,4*(joint.w-base)))*(joint.w-base):0
+ const widths=[],normals=pts.map((p,i)=>{
+  const a=dirs[i-1]||dirs[0],b=dirs[i]||a
+  const k=1/Math.max(1.45,1+a[0]*b[0]+a[1]*b[1])
+  const joint=i===0?start:i===last?end:null
+  widths[i]=base+Math.max(taper(start,lengths[i]),taper(end,lengths[last]-lengths[i]))
+  if(joint){
+   const sign=(-joint.dz*a[0]+joint.dx*a[1])<0?-1:1
+   widths[i]=joint.w
+   return [-joint.dz*sign,joint.dx*sign]
+  }
+  if(i===0||i===last){
+   const branches=joints.legs.get(node(i))
+   if(branches.length>1||node(i).atGrade)widths[i]+=Math.min(.9,3.8/base)
+  }
+  return [(a[0]+b[0])*k,(a[1]+b[1])*k]
+ })
+ return {normals,widths,lengths,start,end}
+}
+
+// Taper the lanes, keeping the parapet and its rail the same thickness
+// on both sides of a change in carriageway width.
+export function deckOffset(offset,half,width){
+ return Math.abs(offset)>=half?offset+Math.sign(offset)*(width-half):offset*width/half
+}
