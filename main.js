@@ -1,3 +1,4 @@
+import {medianSurface,suspension} from './medians.js'
 import {places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
@@ -21,6 +22,7 @@ async function main(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
+ let jolt=0,lastCrash=-1
  let ctx=null,volume,motor,filter,sound=false
  function resize(){
   let w=innerWidth,h=innerHeight
@@ -33,6 +35,7 @@ async function main(){
  const res=await fetch('kowloon.bin');if(!res.ok)throw Error('Map download failed. Reload to try again.')
  const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
  const net=network(data)
+ const median=medianSurface(net,data)
  const query=new URLSearchParams(location.search)
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const spawn=locate(net,placeFor('start')||places[0])
@@ -59,7 +62,7 @@ async function main(){
  const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175})
  const hero=makeVehicle('player',0xe02c19);scene.add(hero)
  await step('Starting traffic…')
- const trafficSim=traffic(scene,net,player),walk=pedestrians(world,data)
+ const trafficSim=traffic(scene,net,player,median),walk=pedestrians(world,data)
  function change(mode){
   sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
   $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
@@ -69,8 +72,8 @@ async function main(){
  function warp(n){
   if(!n)return
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
-  Object.assign(player,p,{v:0,steer:0,slip:0});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
-  trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,onMedian:false});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
+  jolt=0;trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
   ui?.update(n,0)
  }
  function audio(force=true){
@@ -89,6 +92,19 @@ async function main(){
   for(let f of [370,466]){
    let osc=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.035;osc.frequency.value=f;osc.type='sawtooth';osc.connect(g).connect(ctx.destination);osc.start();g.gain.setTargetAtTime(0,ctx.currentTime+.24,.02);osc.stop(ctx.currentTime+.37)
   }
+ }
+ function crash(speed){
+  if(speed<2||sim-lastCrash<.16)return
+  lastCrash=sim;jolt=Math.max(jolt,Math.min(.19,speed*.008))
+  if(!ctx||!sound)return
+  const count=Math.floor(ctx.sampleRate*.32),buf=ctx.createBuffer(1,count,ctx.sampleRate),out=buf.getChannelData(0)
+  let low=0
+  for(let i=0;i<count;i++){
+   const t=i/ctx.sampleRate,r=Math.random()*2-1
+   low=.91*low+.09*r
+   out[i]=(low*5*Math.exp(-t*14)+r*.74*Math.exp(-t*30)+.72*Math.sin(t*(610-t*750))*Math.exp(-t*17))*Math.min(1,speed/16)
+  }
+  const src=ctx.createBufferSource();src.buffer=buf;src.connect(volume);src.start()
  }
  function cam(){view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
  function reset(){warp(net.nearest(player.x,player.z,player.ang)||spawn);change('');tell('Back on the road')}
@@ -134,27 +150,37 @@ async function main(){
   p.steer=lerp(p.steer,steer,damp)
   let delta=p.steer*(.635/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/2.77,-1.33,1.33)
   p.slip=lerp(p.slip,hand?clamp(-omega*.45,-.64,.64):0,1-Math.exp(-dt*(hand?5:3.9)))
-  let a=p.ang+omega*dt*(hand?1.45:1),x=p.x+Math.sin(a+p.slip)*p.v*dt,z=p.z-Math.cos(a+p.slip)*p.v*dt
+  p.side*=Math.exp(-dt*3.6);p.spin*=Math.exp(-dt*3.8)
+  const prevX=p.x,prevZ=p.z
+  p.ang+=dt*(omega*(hand?1.45:1)+p.spin)
+  p.x+=dt*(Math.sin(p.ang+p.slip)*p.v+Math.cos(p.ang+p.slip)*p.side)
+  p.z+=dt*(-Math.cos(p.ang+p.slip)*p.v+Math.sin(p.ang+p.slip)*p.side)
+  trafficSim.update(dt,sim,near.e)
+  crash(trafficSim.collide(near.e))
+  let {ang:a,x,z}=p
   const segments=net.driveable(x,z,near.e)
   const q=net.nearest(x,z,null,null,segments,true)
   let road=q?.e.r,limit=(road?.w||0)/2-.73
-  if(q&&q.d>limit){
+  const crossing=q&&q.d>limit&&median(x,z,q,segments)
+  if(q&&q.d>limit&&!crossing&&p.onMedian&&q.d>limit+.75){
+   // Keep a blocked exit from snapping the car across a wide traffic island.
+   x=prevX;z=prevZ;p.v*=-.12;p.side=0
+  }else if(q&&q.d>limit&&!crossing){
    let off=q.d-limit,nx=(x-q.x)/q.d,nz=(z-q.z)/q.d
    let outward=Math.sign(p.v)*(Math.sin(a)*nx-Math.cos(a)*nz)
-   x-=nx*off;z-=nz*off
+   x-=nx*off;z-=nz*off;p.side*=Math.exp(-10*dt)
    if(outward>.2){
     let target=Math.cos(a-q.e.ang)>0?q.e.ang:q.e.ang+Math.PI
     if(speed>2)a+=wrap(target-a)*Math.min(1,dt*5)
     p.v*=Math.exp(-dt*(outward*9))
    }
   }
-  let other=trafficSim.hits(x,z,a,near.e)
-  if(other&&Math.hypot(x-other.x,z-other.z)<Math.hypot(p.x-other.x,p.z-other.z)){
-   x=p.x;z=p.z;p.v*=-.16
-  }
-  p.x=x;p.z=z;p.ang=a;travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
+  if(x!==prevX||z!==prevZ)p.onMedian=!!crossing
+  if(crossing?.height)p.v*=Math.exp(-dt*.26)
+  p.x=x;p.z=z;p.ang=a
+  suspension(median,p,dt,road?.one&&!road.tunnel&&q.d>limit-1.15)
+  travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
   near=net.nearest(x,z,a,null,segments)||near
-  trafficSim.update(dt,sim,near.e)
  }
  const target=new T.Vector3
  function render(dt){
@@ -162,7 +188,7 @@ async function main(){
   yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
   if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim)
-  hero.position.set(p.x,under?.217:.017,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.z=p.steer*Math.min(speed/340,.04)
+  hero.position.set(p.x,under?.217:.017+p.lift,p.z);hero.rotation.order='YXZ';hero.rotation.y=-p.ang;hero.rotation.x=p.pitch;hero.rotation.z=p.roll+p.steer*Math.min(speed/340,.04)
   hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351;if(i<2)w.rotation.y=-p.steer*.34})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   let a=(view===1?p.ang:yaw)+orbit
@@ -175,13 +201,20 @@ async function main(){
   }else{
    let back=(view===2?10.6:7.75)+(portrait?1.3:0)+speed*.025,h=(view===2?5.45:3.16)+look*5
    for(let d=2.8;d<=back;d+=.6){
-    let n=net.nearest(p.x-Math.sin(a)*d,p.z+Math.cos(a)*d,null)
-    if(n&&n.d>n.e.r.w/2+1.5){back=d-.45;break}
+    const cx=p.x-Math.sin(a)*d,cz=p.z+Math.cos(a)*d
+    let n=net.nearest(cx,cz,null,null,net.around(cx,cz),true)
+    if(n&&n.d>n.e.r.w/2+1.5&&!median(cx,cz,n)){back=d-.45;break}
    }
    camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
    target.set(p.x+Math.sin(a)*5.5,1.12+look*2,p.z-Math.cos(a)*5.5)
   }
   if(under){camera.position.y=Math.min(4.12,camera.position.y+.2);target.y+=.2}
+  camera.position.y+=p.lift*(view===1?1:.55);target.y+=p.lift*.5
+  if(jolt>.0001){
+   camera.position.y+=jolt*Math.sin((sim-lastCrash)*82)
+   camera.position.x+=jolt*.6*Math.cos((sim-lastCrash)*69)
+   jolt*=Math.exp(-dt*10)
+  }
   camera.lookAt(target)
   if(ctx&&sound){
    let gear=Math.floor(speed*3.6/28),f=47+speed*4+speed%7.78*4.9-gear*6+down('KeyW')*12

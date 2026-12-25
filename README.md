@@ -10,6 +10,14 @@ WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies t
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
 
+## Driving physics
+
+Steer across a surface median to change carriageways. The game infers passable dividers from nearby parallel roads, mapped land, and building footprints. The wheels follow the asphalt, grass or curb height. The tunnel bores stay separate. Navigation and AI traffic still follow the directed graph.
+
+Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. The game uses approximate weights and planar collisions, with no body deformation.
+
+Run `node median-check.mjs`, `node impacts-check.mjs` and `node traffic-check.mjs` for surface, impulse, and traffic integration checks.
+
 ## What is mapped
 
 Centerlines, carriageway directions, intersections, many lane counts, road names, building outlines, many floor counts, parks, shoreline, and traffic signal nodes are derived from the Geofabrik Hong Kong OSM extract dated 2026-12-24. Map lengths count the two directions of divided roads separately. The map uses a local metric projection. Clipping to a connected component excludes some roads. Private roads, most service roads and elevated ways, and tunnels other than the Cross-Harbour Tunnel are filtered out. Selected approaches and bridges are included. Roadways are flat. The two tunnel interiors are isolated from the surface. Other grade changes and overlapping ramps are simplified. Buildings are clipped where necessary to keep road surfaces clear.

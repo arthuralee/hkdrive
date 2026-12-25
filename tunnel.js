@@ -84,7 +84,7 @@ export function crossing(scene,data){
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
   for(let q of traffic.cars){
    q.model.visible=q.e.r.tunnel?group.visible:!core
-   q.model.position.y=q.e.r.tunnel?.217:.016
+   q.model.position.y=q.e.r.tunnel?.217:.016+(q.lift||0)
   }
   return under
  }

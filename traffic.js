@@ -1,7 +1,8 @@
+import {resolveImpact} from './impacts.js'
 import {phase} from './signals.js'
 import {makeVehicle} from './vehicles.js'
 import {clamp,wrap,lerp} from './net.js'
-export function traffic(scene,net,player){
+export function traffic(scene,net,player,median){
  const cars=[],colors=[0xe4e2de,0x183040,0x444446,0x93a1ac,0xeee9e1]
  let seed=729,time=0
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
@@ -12,7 +13,8 @@ export function traffic(scene,net,player){
   const model=makeVehicle(kind,kind==='car'?colors[Math.floor(rand()*colors.length)]:undefined)
   scene.add(model);model.position.set(p.x,.015,p.z);model.rotation.y=-p.ang
   let v=kind==='bus'?8:7.5+rand()*5.2
-  cars.push({...p,e,t,kind,lane,model,v,cruise:v,len:kind==='bus'?10.8:4.7,stuck:0})
+  cars.push({...p,e,t,kind,lane,model,v,vx:v*e.dx,vz:v*e.dz,cruise:v,len:kind==='bus'?10.8:4.7,width:kind==='bus'?2.5:1.88,
+   mass:kind==='bus'?12900:kind==='taxi'?1540:1410,spin:0,free:0,stuck:0})
  }
  function recycle(){
   for(let i=cars.length-1;i>=0;i--){
@@ -45,6 +47,7 @@ export function traffic(scene,net,player){
  function update(dt,clock,playerEdge){
   let last=time;time+=dt;if(Math.floor(time)!==Math.floor(last))recycle()
   for(let q of cars){
+   if(q.free>0){slide(q,dt);continue}
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of [...cars,player]){
     if(o===q||separate(q.e,o.e||playerEdge))continue
@@ -80,21 +83,84 @@ export function traffic(scene,net,player){
     q.lane=Math.min(q.e.r.lanes-1,q.lane)
    }
    let p=net.pose(q.e,q.t,net.lane(q.e,q.lane))
-   const k=1-Math.exp(-dt*7)
+   // Ease a displaced car back into traffic instead of teleporting it to its lane.
+   let k=1-Math.exp(-dt*7)
+   if(q.rejoin){
+    const distance=Math.hypot(p.x-q.x,p.z-q.z)
+    k=Math.min(k,(q.v+1.9)*dt/Math.max(.01,distance))
+    if(distance<.53&&Math.abs(wrap(p.ang-q.ang))<.15)q.rejoin=false
+   }
    q.x=lerp(q.x,p.x,k);q.z=lerp(q.z,p.z,k)
-   q.ang+=wrap(p.ang-q.ang)*k
-   q.model.position.set(q.x,.015,q.z);q.model.rotation.y=-q.ang
+   q.ang+=clamp(wrap(p.ang-q.ang)*(1-Math.exp(-dt*7)),-dt*1.85,dt*1.85)
+   q.vx=q.v*Math.sin(q.ang);q.vz=-q.v*Math.cos(q.ang)
   }
  }
- function hits(x,z,ang,playerEdge){
-  for(let q of cars){
-   if(separate(q.e,playerEdge)||Math.abs(q.x-x)>9||Math.abs(q.z-z)>9)continue
-   for(let d of [-1.35,0,1.35]){
-    let px=x+d*Math.sin(ang)-q.x,pz=z-d*Math.cos(ang)-q.z
-    let a=px*Math.sin(q.ang)-pz*Math.cos(q.ang),b=px*Math.cos(q.ang)+pz*Math.sin(q.ang)
-    if(Math.hypot(Math.max(0,Math.abs(a)-q.len/2+.84),b)<(q.kind==='bus'?2.05:1.8))return q
+ function slide(q,dt){
+  const x=q.x+dt*q.vx,z=q.z+dt*q.vz
+  q.ang+=dt*q.spin;q.spin*=Math.exp(-2.35*dt)
+  const edges=net.driveable(x,z,q.e)
+  const n=net.nearest(x,z,null,null,edges,true)
+  if(n){
+   const excess=n.d-n.e.r.w/2+q.width*.42
+   if(excess>0&&!median(x,z,n,edges)){
+    // A road edge takes the normal impulse. Preserve momentum along the curb.
+    const nx=(x-n.x)/n.d,nz=(z-n.z)/n.d
+    const normal=Math.max(0,q.vx*nx+q.vz*nz)
+    q.vx-=1.2*normal*nx;q.vz-=1.2*normal*nz
+    q.x=x-Math.min(.45,excess)*nx;q.z=z-Math.min(.45,excess)*nz
+   }else{q.x=x;q.z=z}
+  }
+  const speed=Math.hypot(q.vx,q.vz)
+  const drag=Math.max(0,1-dt*(.36+2.25/Math.max(.01,speed)))
+  q.vx*=drag;q.vz*=drag;q.v=speed*drag
+  q.free=Math.max(.001,q.free-dt)
+  if(q.free<=.001&&q.v<2.5){
+   const lane=net.nearest(q.x,q.z,q.ang,null,edges)
+   if(!lane)return
+   q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true
+   let best=Infinity
+   for(let i=0;i<(q.e.r.one?q.e.r.lanes:1);i++){
+    const aim=net.pose(q.e,q.t,net.lane(q.e,i)),d=Math.hypot(q.x-aim.x,q.z-aim.z)
+    if(d<best){q.lane=i;best=d}
    }
   }
  }
- return {update,init,hits,cars}
+ function contact(a,b){
+  const distance=(a.len+b.len)*.5+.65
+  if(Math.abs(a.x-b.x)>distance||Math.abs(a.z-b.z)>distance||separate(a.e,b.e))return 0
+  const ax=a.x,az=a.z
+  const closing=resolveImpact(a,b)
+  if(closing>0||ax!==a.x||az!==a.z){
+   for(const q of [a,b])if(q!==player){
+    q.free=Math.max(q.free,Math.min(2.4,.65+closing*.08))
+    q.stuck=0;q.kill=false;q.v=Math.hypot(q.vx,q.vz)
+   }
+  }
+  return closing
+ }
+ function collide(playerEdge){
+  const p=player
+  p.e=playerEdge
+  const s=Math.sin(p.ang+p.slip),c=Math.cos(p.ang+p.slip)
+  p.vx=p.v*s+p.side*c;p.vz=-p.v*c+p.side*s
+  let hit=0
+  for(const q of cars)hit=Math.max(hit,contact(p,q))
+  // A displaced vehicle can transfer momentum into a queue.
+  for(let i=0;i<cars.length;i++){
+   const a=cars[i]
+   if(a.free<=0)continue
+   for(let j=0;j<cars.length;j++){
+    const b=cars[j]
+    if(j===i||j<i&&b.free>0)continue
+    contact(a,b)
+   }
+  }
+  p.v=p.vx*s-p.vz*c;p.side=p.vx*c+p.vz*s
+  for(const q of cars){
+   q.lift=(q.free||q.rejoin)?median.heightAt(q.x,q.z)||0:0
+   q.model.position.set(q.x,.015+q.lift,q.z);q.model.rotation.y=-q.ang
+  }
+  return hit
+ }
+ return {update,init,collide,cars}
 }
