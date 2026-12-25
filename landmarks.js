@@ -176,6 +176,7 @@ function makeModel(scene, name, base) {
       windows.computeBoundingSphere();
       group.add(windows);
     }
+    group.traverse(o=>{if(o.isMesh)o.userData.solid=true});
     scene.add(group);
   }
 
@@ -566,7 +567,46 @@ function argyle(scene, southern, northern, podiums) {
   m.finish();
 }
 
+// 700 Nathan Road occupies the block between Fife Street and Mong Kok Road.
+// The podium and tower are missing from the clipped map footprint layer.
+function nathanPodium(scene){
+ const p=[[-71.5,-1144.5],[-80.6,-1194.0],[-42,-1201.2],[-32.4,-1152.3]]
+ const base=terrainHeight(-72,-1146)
+ const m=makeModel(scene,'700 Nathan Road · T.O.P',base)
+ const tower=footprint(p,.81)
+ m.mass(footprint(p,.925),0,5,0x252629)
+ m.mass(p,4.8,22.6,0x343137)
+ m.mass(tower,22.5,79.5,0x344b60)
+ for(const face of edges(tower)){
+  windows(m,face,22.65,79.2,3.76,2.02,0x1d2d37,[0x6c99bf,0x789db1,0x567fa6,0x88aeca,0x47729a],.96,.94)
+  for(let i=0;i<15;i++)m.panel(face,0,22.7+3.76*i,face.length,.22,.15,0x152836)
+ }
+ const palette=[0x8f3929,0xbb4a29,0xc47243,0xe2ae72,0xb8a289,0xe6d6b1,0x363637,0x292c31]
+ for(const face of edges(p)){
+  const length=face.length,n=Math.round(length/1.65),bay=length/n
+  for(let j=0;j<n;j++){
+   const u=(j+.5)*bay-length/2
+   if(j%3===1)m.panel(face,u,2.52,.42,5.1,.48,0x393739,-.39,true)
+   for(let row=0;row<10;row++){
+    const v=(Math.sin(j*71.3+row*133.5)*12345.6)%1
+    const k=Math.max(0,Math.min(5,Math.floor(row*.59+v*2.45)))
+    const shade=row<3+v*1.9||v>.86?6+(j+row)%2:k
+    m.panel(face,u,5.94+row*1.74,bay-.045,1.68,.09,palette[shade])
+   }
+  }
+  m.panel(face,0,5.02,length,.44,.74,0xcdc6b7)
+  if(face.nx<-.7){
+   m.panel(face,-length*.31,17.05,9,5.8,.37,0x282728)
+   m.sign(face,-length*.31,17.05,8.4,5.35,'#151a20','#e29158',['七 百','NATHAN ROAD'],.4)
+   m.sign(face,-length*.11,16.7,9.1,3.46,'#392b29','#f9ac6f',['T.O.P'],.25)
+   m.sign(face,length*.22,9.55,15,6.7,'#ebe4cd','#963321',['旺 角','MONG KOK'],.18)
+  }
+ }
+ m.finish()
+}
+
 export function landmarks(scene, data) {
+  nathanPodium(scene);
   const omit = new Set();
   function named(name) {
     return data.buildings.find(building => building.name === name);

@@ -344,7 +344,7 @@ function batches(group) {
           mesh.setColorAt(i, color.setHex(hex));
         }
         mesh.receiveShadow = material === solid;
-        chunk.add(mesh);
+        mesh.userData.solid=true;chunk.add(mesh);
       }
       for (const [material, {pos, uv}] of t.faces) {
         const geometry = new THREE.BufferGeometry();

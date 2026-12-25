@@ -31,7 +31,7 @@ function applyImpulse(body, x, z, rx, rz, inverseMass, inverseInertia) {
   body.spin = clamp(body.spin + cross(rx, rz, x, z) * inverseInertia, -3, 3);
 }
 
-export function resolveImpact(p, q) {
+export function resolveImpact(p, q, touching) {
   const pAxes = axes(p);
   const qAxes = axes(q);
   let overlap = Infinity;
@@ -49,6 +49,9 @@ export function resolveImpact(p, q) {
     }
   }
 
+  // Rectangles estimate response direction and penetration. A near miss
+  // between the actual body panels must never trigger an impulse.
+  if (touching && !touching(p, q)) return 0;
   const tx = -nz;
   const tz = nx;
   const [pMin, pMax] = feature(p, pAxes, nx, nz, tx, tz);

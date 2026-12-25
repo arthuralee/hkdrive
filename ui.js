@@ -70,7 +70,7 @@ function basemap(d){
   }
  }
 }
-export function createUI(data,net,player,warp,change){
+export function createUI(data,net,player,warp,change,stops){
  const base=basemap(data),mini=$('radar').getContext('2d'),big=$('big').getContext('2d'),map=$('atlas')
  let selected=null,preview=null,goal=null,route=null,near=null,zoom=.56,mx=0,mz=0,ref=0,km=-1,label='',lastCalc=0
  function plan(end){
@@ -131,10 +131,18 @@ export function createUI(data,net,player,warp,change){
   let d=Math.min(2,devicePixelRatio);big.canvas.width=w*d;big.canvas.height=h*d;big.setTransform(d,0,0,d,0,0)
   draw(big,w,h,mx,mz,0,zoom,true)
  }
+ function sourceLink(id,p){
+  const a=$(id)
+  a.href=p.url
+  a.textContent=(p.photo?'View source photo '+p.photo:'View source photo')+' ↗'
+ }
  function select(s,focus=false){
+  $('photoLink').hidden=!s?.profile
+  if(s?.profile)sourceLink('photoLink',s.profile)
   selected=s;preview=plan(s)
   $('target').textContent=s?s.e.r.en||s.e.r.zh||'Side street':'Free drive'
   $('info').textContent=s?(s.e.r.zh+' · '+(preview?distance(preview.len)+' via mapped streets':'No through route found')):'Tap a road to plan a route or move your car. Drag to pan.'
+  if(s?.profile)$('info').textContent=s.profile.spot
   $('jump').disabled=!s;$('nav').disabled=!preview;$('clear').hidden=!goal
   if(focus&&s){
    mx=s.x;mz=s.z;zoom=.94
@@ -158,13 +166,22 @@ export function createUI(data,net,player,warp,change){
   const v=$('search').value.trim().toLowerCase(),results=$('results');results.replaceChildren()
   function button(label,sub,s){
    let b=document.createElement('button'),sm=document.createElement('small')
-   b.textContent=label;sm.textContent=sub;b.append(sm);b.onclick=()=>{select(s,true);$('target').textContent=label};results.append(b)
+   b.textContent=label;sm.textContent=sub;b.append(sm);b.onclick=()=>{
+    results.querySelector('.chosen')?.classList.remove('chosen');b.classList.add('chosen')
+    select(s,true);$('target').textContent=label
+   };results.append(b)
   }
-  for(let [p,s] of favorites){
+  if(region===2){
+   for(const s of stops){
+    const p=s.profile
+    if(v&&!(p.road+' '+s.e.r.zh+' '+p.spot).toLowerCase().includes(v))continue
+    button(p.road+'  '+s.e.r.zh,p.spot,s)
+   }
+  }else for(let [p,s] of favorites){
    if(v?!p.join(' ').toLowerCase().includes(v):p[0]!=='Victoria Harbour'&&Number(p[4]<1930)!==region)continue
    button(p[0]+'  '+p[1],p[2]+(p[6]?' · '+p[6]:''),s)
   }
-  if(v)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
+  if(v&&region!==2)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
    if(!(name+' '+es[0].r.zh).toLowerCase().includes(v))continue
    const e=es.reduce((a,b)=>a.len>b.len?a:b)
    let s=net.nearest((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,null,null,es)
@@ -173,6 +190,7 @@ export function createUI(data,net,player,warp,change){
   }
   if(!results.childElementCount)results.textContent='No matching streets or districts'
   results.scrollTop=0
+  $('photoTab').classList.toggle('active',region===2)
   $('hkTab').classList.toggle('active',region===0&&!v);$('klTab').classList.toggle('active',region===1&&!v)
  }
  function regionView(i){
@@ -180,9 +198,32 @@ export function createUI(data,net,player,warp,change){
   mx=i?250:1380;mz=i?-230:5440
   zoom=Math.min(big.canvas.clientWidth/(i?3700:14900),big.canvas.clientHeight/(i?5000:9700));redraw()
  }
+ function showPhoto(s){
+  const p=s?.profile
+  $('reference').hidden=!p
+  if(!p)return
+  const i=stops.indexOf(s)
+  $('refSpot').textContent=p.spot
+  $('refIndex').textContent='ROAD '+String(i+1).padStart(2,'0')+' / '+stops.length
+  $('refNote').textContent='In the photo · '+p.note
+  sourceLink('refSource',p)
+  const jump=delta=>{
+   goal=route=null
+   warp(stops[(i+delta+stops.length)%stops.length])
+  }
+  $('prevPhoto').onclick=()=>jump(-1)
+  $('nextPhoto').onclick=()=>jump(1)
+  $('closePhoto').onclick=()=>{$('reference').hidden=true}
+ }
+ function photos(){
+  region=2;$('search').value='';search()
+  select(stops[0],true)
+  $('results').firstElementChild?.classList.add('chosen')
+ }
+ $('photoTab').onclick=photos
  $('hkTab').onclick=()=>regionView(0);$('klTab').onclick=()=>regionView(1)
  $('search').oninput=search
- function open(){change('atlas');region=Number(player.z<1930&&player.x<2000&&player.x>-1200);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
+ function open(guide=false){change('atlas');if(guide===true){photos();return}region=Number(player.z<1930&&player.x<2000&&player.x>-1200);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
  $('map').onclick=$('mini').onclick=open
  $('jump').onclick=()=>{if(selected){goal=route=null;warp(selected);change('')}}
  $('nav').onclick=()=>{if(preview){goal=selected;route=preview;change('')}}
@@ -202,6 +243,7 @@ export function createUI(data,net,player,warp,change){
  }
  big.canvas.onpointercancel=()=>drag=null;window.addEventListener('resize',redraw)
  function update(n,time){
+  if(Math.abs(player.v)>1.5&&!$('reference').hidden)$('reference').hidden=true
   near=n;let v=Math.round(Math.abs(player.v)*3.6)
   if(km!==v){km=v;$('speed').textContent=v;speedometer(v)}
   $('gear').textContent=player.v<-.2?'R':v?'D'+(player.gear||1):'N'
@@ -234,5 +276,5 @@ export function createUI(data,net,player,warp,change){
   }
   if(time-ref>.065||time===0){ref=time;draw(mini,512,512,player.x,player.z,player.ang,1.9-.012*Math.min(65,v),false)}
  }
- return {open,update,navigate(end){goal=end;route=plan(end);update(near,0)}}
+ return {open,update,showPhoto,navigate(end){goal=end;route=plan(end);update(near,0)}}
 }

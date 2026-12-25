@@ -1,0 +1,233 @@
+import * as T from 'three'
+import {height} from './elevation.js'
+
+const metal = new T.MeshLambertMaterial({color: 0x737d80})
+const darkMetal = new T.MeshLambertMaterial({color: 0x444d50})
+const trunk = new T.MeshLambertMaterial({color: 0x6c5845})
+const leaves = [0x4c7039, 0x678b49, 0x3b613b].map(color => new T.MeshLambertMaterial({color}))
+const palmLeaf = new T.MeshLambertMaterial({color: 0x658340, side: T.DoubleSide})
+const amber = new T.MeshBasicMaterial({color: 0xffe0a0})
+const unitBox = new T.BoxGeometry(1, 1, 1)
+const unitPole = new T.CylinderGeometry(.43, .5, 1, 8)
+const crown = new T.IcosahedronGeometry(1, 1)
+
+function part(group, material, geometry, dimensions, position, solid = false) {
+  const mesh = new T.Mesh(geometry, material)
+  mesh.scale.set(...dimensions)
+  mesh.position.set(...position)
+  if (solid) mesh.userData.solid = true
+  group.add(mesh)
+  return mesh
+}
+
+function boardMaterial(profile, background, type) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 768
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = background
+  ctx.fillRect(0, 0, 768, 256)
+  ctx.strokeStyle = '#faf8ed'
+  ctx.lineWidth = type === 'shop' ? 5 : 9
+  ctx.strokeRect(13, 13, 742, 230)
+  if (type !== 'wayfinding') {
+    ctx.fillStyle = type === 'shop' ? profile.accent : background
+    ctx.globalAlpha = type === 'shop' ? .65 : 1
+    ctx.fillRect(24, 24, 720, 208)
+    ctx.globalAlpha = 1
+  }
+  ctx.fillStyle = '#fffdf5'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '700 75px "PingFang HK", "Microsoft JhengHei", sans-serif'
+  ctx.fillText(profile.sign[0], 384, 89, 650)
+  ctx.font = '600 53px Arial, sans-serif'
+  ctx.fillText(profile.sign[1], 384, 164, 675)
+  if (type === 'gantry') {
+    ctx.beginPath()
+    ctx.moveTo(372, 200)
+    ctx.lineTo(396, 200)
+    ctx.lineTo(396, 215)
+    ctx.lineTo(416, 215)
+    ctx.lineTo(384, 237)
+    ctx.lineTo(352, 215)
+    ctx.lineTo(372, 215)
+    ctx.closePath()
+    ctx.fill()
+  }
+  const map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.SRGBColorSpace
+  return new T.MeshBasicMaterial({map})
+}
+
+function drawBoard(group, profile, type, width, tall, x, y) {
+  const background = type === 'shop' ? '#283839'
+    : type === 'gantry' && ['express', 'coastal', 'mountain', 'industrial'].includes(profile.style)
+      ? '#176449'
+      : '#15558a'
+  part(group, darkMetal, unitBox, [width, tall, .15], [x, y, 0], true)
+  const face = new T.Mesh(new T.PlaneGeometry(width, tall), boardMaterial(profile, background, type))
+  face.position.set(x, y, .081)
+  group.add(face)
+}
+
+function tree(group, x, y, z, palm) {
+  if (!palm) {
+    part(group, trunk, unitPole, [.55, 5.6, .55], [x, y + 2.8, z], true)
+    for (const [i, dx, dy, dz, size] of [[0, 0, 6.2, 0, 2.2], [1, 1.35, 5.25, -.7, 1.65], [2, -1.4, 5.35, .7, 1.8]]) {
+      part(group, leaves[i], crown, [size, size * .78, size], [x + dx, y + dy, z + dz])
+    }
+    return
+  }
+  part(group, trunk, unitPole, [.38, 7.2, .38], [x, y + 3.6, z], true)
+  const positions = []
+  for (let i = 0; i < 8; i++) {
+    const angle = i * Math.PI / 4
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const endX = x + c * 2.8, endZ = z + s * 2.8
+    const midX = x + c * 1.15, midZ = z + s * 1.15
+    const left = [midX - s * .52, y + 7.49, midZ + c * .52]
+    const right = [midX + s * .52, y + 7.49, midZ - c * .52]
+    positions.push(x, y + 7.1, z, ...left, ...right, ...right, ...left, endX, y + 6.3, endZ)
+  }
+  const fronds = new T.BufferGeometry()
+  fronds.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  fronds.computeVertexNormals()
+  group.add(new T.Mesh(fronds, palmLeaf))
+}
+
+function nearSegments(roads, x, z) {
+  const segments = []
+  for (const r of roads) {
+    if (r.tunnel) continue
+    for (let i = 1; i < r.p.length; i++) {
+      const [ax, az] = r.p[i - 1], [bx, bz] = r.p[i]
+      if (Math.max(ax, bx) < x - 110 || Math.min(ax, bx) > x + 110 ||
+          Math.max(az, bz) < z - 110 || Math.min(az, bz) > z + 110) continue
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len > 0) segments.push({ax, az, len, dx: (bx - ax) / len, dz: (bz - az) / len, r})
+    }
+  }
+  return segments
+}
+
+function project(segment, x, z) {
+  const {ax, az, len, dx, dz} = segment
+  const t = Math.max(0, Math.min(len, (x - ax) * dx + (z - az) * dz))
+  const px = ax + t * dx, pz = az + t * dz
+  return {x: px, z: pz, d: Math.hypot(px - x, pz - z)}
+}
+
+function roadAhead(stop, segments, distance, direction = stop.profile.heading * Math.PI / 180) {
+  const fx = Math.sin(direction), fz = -Math.cos(direction)
+  const x = stop.x + fx * distance, z = stop.z + fz * distance
+  let best = Infinity, result
+  for (const segment of segments) {
+    if (segment.r.en !== stop.profile.road) continue
+    const alignment = segment.dx * fx + segment.dz * fz
+    if (Math.abs(alignment) < .66) continue
+    const projected = project(segment, x, z)
+    const score = projected.d + 5 * (1 - Math.abs(alignment))
+    if (score >= best) continue
+    best = score
+    const orientation = Math.sign(alignment)
+    result = {...projected, dx: segment.dx * orientation, dz: segment.dz * orientation, width: segment.r.w}
+  }
+  return result
+}
+
+function shoulder(point, segments, side, clearance) {
+  const start = point.width / 2 + clearance
+  for (let offset = start; offset <= start + 19; offset += 1) {
+    const x = point.x - point.dz * side * offset
+    const z = point.z + point.dx * side * offset
+    if (segments.every(s => project(s, x, z).d > s.r.w / 2 + clearance)) return {x, z, offset: side * offset}
+  }
+}
+
+function roadSign(group, point, segments, profile, gantry) {
+  const shop = !gantry && ['market', 'tram', 'luxury'].includes(profile.style)
+  const clearance = shop ? 2.3 : 1.4
+  const left = shoulder(point, segments, -1, clearance)
+  const right = shoulder(point, segments, 1, clearance)
+  if (!left && !right) return
+  const sign = new T.Group()
+  const ground = height(point.x, point.z)
+  sign.position.set(point.x, ground, point.z)
+  sign.rotation.y = Math.atan2(-point.dx, -point.dz)
+  group.add(sign)
+  const supports = gantry ? [left, right].filter(Boolean) : [profile.road==='Tai Tam Road' ? right || left : left || right]
+  const underside = gantry ? 6.7 : 2.7
+  for (const support of supports) {
+    const base = height(support.x, support.z) - ground - .15
+    const poleHeight = underside - base
+    const diameter = gantry ? .44 : .18
+    part(sign, metal, unitPole, [diameter, poleHeight, diameter], [support.offset, base + poleHeight / 2, 0], true)
+  }
+  if (gantry) {
+    const start = Math.min(left?.offset ?? 0, right?.offset ?? 0)
+    const end = Math.max(left?.offset ?? 0, right?.offset ?? 0)
+    part(sign, metal, unitBox, [end - start + .38, .34, .35], [(start + end) / 2, underside, 0], true)
+    drawBoard(sign, profile, 'gantry', Math.min(8.1, Math.max(4.6, point.width * .72)), 2.0, 0, underside + .67)
+  } else {
+    drawBoard(sign, profile, shop ? 'shop' : 'wayfinding', shop ? 3.6 : 3.1, 1.22, supports[0].offset, underside + .47)
+  }
+}
+
+export function roadside(world, data, stops) {
+  const groups = []
+  for (const stop of stops) {
+    const {x, z, profile} = stop
+    const segments = nearSegments(data.roads, x, z)
+    const group = new T.Group()
+    group.visible = false
+    world.add(group)
+    groups.push({x, z, group})
+
+    const gantry = profile.has('gantry')
+    for (const distance of gantry ? [27, 8, 15] : [15, 8, 24]) {
+      const point = roadAhead(stop, segments, distance)
+      if (!point || point.d > 14) continue
+      roadSign(group, point, segments, profile, gantry)
+      if (group.children.length) break
+    }
+    if (!group.children.length) {
+      const point = roadAhead(stop, segments, 12, stop.e.ang)
+      if (point) roadSign(group, point, segments, profile, gantry)
+    }
+
+    const palms = profile.has('palms')
+    if (profile.road==='Tai Tam Road') {
+      for(const side of [-1,1])for(let t=0;t<12;t++){
+        const point=roadAhead(stop,segments,t*1.4-11)
+        if(!point)continue
+        const edge=shoulder(point,segments,side,3+Math.sin(t)*1.4)
+        if(edge)tree(group,edge.x,height(edge.x,edge.z),edge.z,false)
+      }
+    } else if (palms || profile.has('trees')) {
+      for (const [distance, side] of [[22, -1], [34, 1], [51, -1]]) {
+        const point = roadAhead(stop, segments, distance)
+        if (!point || point.d > 15) continue
+        const edge = shoulder(point, segments, side, 2.7)
+        if (edge) tree(group, edge.x, height(edge.x, edge.z), edge.z, palms)
+      }
+    }
+    if (profile.has('masts')) {
+      for (const distance of [20, 46]) {
+        const point = roadAhead(stop, segments, distance)
+        if (!point || point.d > 15) continue
+        const edge = shoulder(point, segments, 1, 1.6)
+        if (!edge) continue
+        const y = height(edge.x, edge.z)
+        part(group, metal, unitPole, [.32, 9.8, .32], [edge.x, y + 4.9, edge.z], true)
+        const arm = part(group, metal, unitBox, [1.55, .15, .2], [edge.x, y + 9.65, edge.z])
+        arm.rotation.y = Math.atan2(-point.dx, -point.dz)
+        part(group, amber, unitBox, [.3, .08, .29], [edge.x + point.dz * .65, y + 9.56, edge.z - point.dx * .65])
+      }
+    }
+  }
+  world.updateMatrixWorld(true)
+  return (x, z) => {
+    for (const item of groups) item.group.visible = (item.x - x) ** 2 + (item.z - z) ** 2 < 280 ** 2
+  }
+}

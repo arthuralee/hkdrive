@@ -1,1 +1,1 @@
-{"name":"kowloon-drive","version":"1.0.0","type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"three":"0.170.0","earcut":"3.3.0","esbuild":"0.28.2","fflate":"0.8.4"}}
+{"name":"kowloon-drive","version":"1.0.0","type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"three-mesh-bvh":"0.8.3","three":"0.170.0","earcut":"3.3.0","esbuild":"0.28.2","fflate":"0.8.4"}}

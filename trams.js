@@ -452,6 +452,7 @@ function staticTrack(scene, tracks, stops, net) {
       for(let i=0;i<vertices.count;i++)
         vertices.setY(i,vertices.getY(i)+terrain(vertices.getX(i),vertices.getZ(i)))
       const mesh = new T.Mesh(props, solid)
+      mesh.userData.solid=true
       mesh.receiveShadow = true
       group.add(mesh)
     }

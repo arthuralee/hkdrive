@@ -357,6 +357,7 @@ function wheel(parent, x, z, radius, width, isHero = false, bus = false) {
   const group = new THREE.Group();
   const side = Math.sign(x);
   group.position.set(x, radius, z);
+  group.userData.wheel = true;
   parent.add(group);
   const segments = isHero ? 48 : 24;
   cylinderX(group, rubber, radius - 0.021, width, 0, 0, 0, segments);
@@ -672,6 +673,7 @@ function mergeStatic(parent, traffic) {
     const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
     traversedGeometries.add(object.geometry);
     geometry.applyMatrix4(object.matrixWorld);
+    if (traffic && object.parent.userData.wheel) geometry.userData.wheel = true;
     for (const attribute of Object.keys(geometry.attributes)) {
       if (!['position', 'normal'].includes(attribute) && !(attribute === 'uv' && target.map)) geometry.deleteAttribute(attribute);
     }
@@ -688,6 +690,16 @@ function mergeStatic(parent, traffic) {
   parent.clear();
   for (const [mat, pieces] of grouped) {
     const combined = pieces.length === 1 ? pieces[0] : mergeGeometries(pieces);
+    if (traffic) {
+      let first = 0;
+      const ranges = [];
+      for (const piece of pieces) {
+        const end = first + piece.attributes.position.count;
+        if (piece.userData.wheel) ranges.push([first, end]);
+        first = end;
+      }
+      combined.userData.rolling = ranges;
+    }
     if (pieces.length > 1) for (const piece of pieces) piece.dispose();
     const object = mesh(parent, combined, mat);
     if (mat.transparent) object.castShadow = false;

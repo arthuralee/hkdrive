@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
+import { profileFor } from './photo-roads.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -14,6 +15,17 @@ const BUILDING_STYLES = [
   {tiles: [12, 13, 14], floor: 3.82, bay: 2.15, tones: [0xb2dce7, 0x98b3c6, 0xb6c7c7, 0xc0dae0, 0xb4c6b8], relief: 'glass'},
   {tiles: [15, 16, 17], floor: 3.58, bay: 3.68, tones: [0xe3ccb5, 0xccc2b8, 0xd6dccb, 0xe3d6bf], relief: 'sill'},
 ];
+const FRONTAGE_STYLES = {
+  market: {facade: 1, retail: .84},
+  office: {facade: 4, retail: .16},
+  luxury: {facade: 5, retail: .58},
+  residential: {facade: 1, retail: .19},
+  industrial: {facade: 3, retail: .05},
+  express: {facade: 3, retail: 0},
+  coastal: {facade: 2, retail: .13},
+  mountain: {facade: 2, retail: .03},
+  tram: {facade: 0, retail: .66},
+};
 const SIGNS = [
   ['茶餐廳', 'CHA CHAAN TENG', '#b92b23', '#ffe6a4'],
   ['祥記車仔麵', 'CHEUNG KEE NOODLES', '#e8ba52', '#362e28'],
@@ -330,10 +342,14 @@ function cityMaterial() {
   material.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
-      varying float vTileId;`).replace('#include <uv_vertex>', `#include <uv_vertex>
-      vTileId = tileId;`);
+      attribute vec4 facadeGlass;
+      varying float vTileId;
+      varying vec4 vFacadeGlass;`).replace('#include <uv_vertex>', `#include <uv_vertex>
+      vTileId = tileId;
+      vFacadeGlass = facadeGlass;`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vTileId;`).replace('#include <map_fragment>', `
+      varying float vTileId;
+      varying vec4 vFacadeGlass;`).replace('#include <map_fragment>', `
       float cell = floor(vTileId + 0.5);
       vec2 bay = floor(vMapUv + vec2(0.0001));
       float variation = fract(sin(dot(bay, vec2(36.871, 78.233)) + cell * 13.6) * 43758.5453);
@@ -354,7 +370,30 @@ function cityMaterial() {
         float reflection = smoothstep(0.07, 0.42, normalize(vViewPosition).y * -1.0);
         if(cell>=12.0&&cell<=14.0)facadeSample.rgb=mix(facadeSample.rgb,vec3(.66,.82,.96),.34*reflection);
       }
-      diffuseColor *= facadeSample;
+      if (vFacadeGlass.a > 0.5 && cell >= 1.0 && cell <= 17.0) {
+        vec2 artwork = fract(localUv + vec2(0.0, 0.00001)) * ${CELL}.0;
+        bool office = cell >= 12.0 && cell <= 14.0;
+        bool balcony = cell >= 7.0 && cell <= 9.0;
+        bool broad = cell >= 10.0;
+        vec2 windowStart = vec2(office ? 8.0 : balcony ? 26.0 : broad ? 21.0 : 44.0, office ? 7.0 : 41.0);
+        vec2 windowSize = vec2(office ? 240.0 : balcony ? 205.0 : broad ? 215.0 : 166.0, office ? 215.0 : balcony ? 178.0 : broad ? 171.0 : 132.0);
+        vec2 windowPixel = artwork - windowStart;
+        float bayWidth = windowSize.x / (office || balcony ? 2.0 : 3.0);
+        float pane = mod(windowPixel.x, bayWidth);
+        float brightness = dot(facadeSample.rgb, vec3(.2126, .7152, .0722));
+        bool glazing = windowPixel.x >= 0.0 && windowPixel.x < windowSize.x
+          && windowPixel.y >= 4.0 && windowPixel.y < windowSize.y - 4.0
+          && pane >= 3.0 && pane < bayWidth - 3.0;
+        if (glazing) {
+          float light = .50 + brightness * 2.5;
+          float interior = smoothstep(.035, .115, facadeSample.r - facadeSample.b);
+          diffuseColor.rgb = mix(vFacadeGlass.rgb * light, facadeSample.rgb, interior * .75);
+        } else {
+          diffuseColor.rgb *= .43 + brightness * .75;
+        }
+      } else {
+        diffuseColor *= facadeSample;
+      }
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (cell >= 32.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
       if (cell >= 18.0 && cell <= 22.0) totalEmissiveRadiance += 0.125 * facadeSample.rgb;`);
@@ -370,13 +409,24 @@ class Batch {
     this.normals = [];
     this.uv = [];
     this.colors = [];
+    this.facadeGlass = [];
     this.tiles = [];
     this.indices = [];
     this.color = new THREE.Color();
     this.colorCache = new Map();
   }
 
-  face(points, tile, color, uScale, vScale, roof = false) {
+  channels(color) {
+    let tint = this.colorCache.get(color);
+    if (!tint) {
+      this.color.setHex(color);
+      tint = [Math.round(this.color.r * 255), Math.round(this.color.g * 255), Math.round(this.color.b * 255)];
+      this.colorCache.set(color, tint);
+    }
+    return tint;
+  }
+
+  face(points, tile, color, uScale, vScale, roof = false, glass) {
     const [a, b, c] = points;
     const abX = b[0] - a[0], abY = b[1] - a[1], abZ = b[2] - a[2];
     const acX = c[0] - a[0], acY = c[1] - a[1], acZ = c[2] - a[2];
@@ -385,12 +435,8 @@ class Batch {
     const nz = abX * acY - abY * acX;
     const length = Math.hypot(nx, ny, nz);
     if (length < .0001) return;
-    let tint = this.colorCache.get(color);
-    if (!tint) {
-      this.color.setHex(color);
-      tint = [Math.round(this.color.r * 255), Math.round(this.color.g * 255), Math.round(this.color.b * 255)];
-      this.colorCache.set(color, tint);
-    }
+    const tint = this.channels(color);
+    const glazing = glass === undefined ? null : this.channels(glass);
     const base = this.tiles.length;
     for (let i = 0; i < points.length; i++) {
       const [x, y, z] = points[i];
@@ -399,6 +445,8 @@ class Batch {
       if (roof) this.uv.push(x / 4, z / 4);
       else this.uv.push(i === 1 || i === 2 ? uScale : 0, i >= 2 ? vScale : 0);
       this.colors.push(tint[0], tint[1], tint[2]);
+      if (glazing) this.facadeGlass.push(glazing[0], glazing[1], glazing[2], 255);
+      else this.facadeGlass.push(0, 0, 0, 0);
       this.tiles.push(tile);
     }
     this.indices.push(base, base + 1, base + 2);
@@ -411,6 +459,7 @@ class Batch {
     geometry.setAttribute('normal', new THREE.Int8BufferAttribute(this.normals, 3, true));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     geometry.setAttribute('color', new THREE.Uint8BufferAttribute(this.colors, 3, true));
+    geometry.setAttribute('facadeGlass', new THREE.Uint8BufferAttribute(this.facadeGlass, 4, true));
     geometry.setAttribute('tileId', new THREE.Uint8BufferAttribute(this.tiles, 1));
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();
@@ -418,6 +467,7 @@ class Batch {
     mesh.position.set(this.x, 0, this.z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
+    mesh.userData.solid = true;
     return mesh;
   }
 }
@@ -429,8 +479,8 @@ function edgeFrame(a, b) {
   return {length, point: (u, y, d = 0) => [a[0] + tx * u - tz * d, y, a[1] + tz * u + tx * d], nx: -tz, nz: tx};
 }
 
-function panel(batch, edge, u0, u1, y0, y1, d, tile, tint = 0xffffff, uScale = 1, vScale = 1) {
-  batch.face([edge.point(u0, y0, d), edge.point(u1, y0, d), edge.point(u1, y1, d), edge.point(u0, y1, d)], tile, tint, uScale, vScale);
+function panel(batch, edge, u0, u1, y0, y1, d, tile, tint = 0xffffff, uScale = 1, vScale = 1, glass) {
+  batch.face([edge.point(u0, y0, d), edge.point(u1, y0, d), edge.point(u1, y1, d), edge.point(u0, y1, d)], tile, tint, uScale, vScale, false, glass);
 }
 
 function beam(batch, edge, u0, u1, y0, y1, d0, d1, tile, tint, sides = 0, repeat = 1, back = false) {
@@ -450,13 +500,17 @@ function roadIndex(roads) {
   const size = 55;
   const cells = new Map();
   for (const road of roads) {
+    if (road.tunnel) continue;
     const points = road.p || [];
     const width = Math.max(2, Number(road.w) || 6);
+    const profile = profileFor(road.en);
+    const limitedAccess = /^(motorway|trunk_link|motorway_link)$/.test(road.kind)
+      || /\b(Bypass|Tunnel|Highway|Expressway|Corridor)\b/.test(road.en || '');
     for (let i = 1; i < points.length; i++) {
       const [ax, az] = points[i - 1], [bx, bz] = points[i];
       const dx = bx - ax, dz = bz - az, lengthSq = dx * dx + dz * dz;
       if (lengthSq < .04) continue;
-      const segment = {ax, az, dx, dz, lengthSq, width};
+      const segment = {ax, az, dx, dz, lengthSq, width, profile, limitedAccess};
       const padding = 27 + width / 2;
       for (let x = Math.floor((Math.min(ax, bx) - padding) / size); x <= Math.floor((Math.max(ax, bx) + padding) / size); x++) {
         for (let z = Math.floor((Math.min(az, bz) - padding) / size); z <= Math.floor((Math.max(az, bz) + padding) / size); z++) {
@@ -479,19 +533,24 @@ function roadIndex(roads) {
       const facing = (dx * edge.nx + dz * edge.nz) / Math.max(.01, distance);
       if (facing < .35 || distance < segment.width * .24) continue;
       const clearance = distance - segment.width * .5;
-      const score = clearance + 5 * (1 - facing);
+      const score = clearance + 5 * (1 - facing) - (segment.profile ? 2 : 0);
       if (score < bestScore) {
         bestScore = score;
-        best = {clearance, width: segment.width};
+        best = {clearance, profile: segment.profile, limitedAccess: segment.limitedAccess};
       }
     }
     return best;
   };
 }
 
-function shops(batch, edge, ground, random, clearance, commercial, details) {
-  const shopCount = Math.max(1, Math.min(12, Math.round(edge.length / (commercial ? 5.8 : 4.6))));
+function shops(batch, edge, ground, random, commercial, details) {
+  const {road, profile} = edge;
+  const {clearance} = road;
+  const luxury = profile?.style === 'luxury';
+  const quiet = profile?.style === 'office' || profile?.style === 'residential';
+  const shopCount = Math.max(1, Math.min(12, Math.round(edge.length / (luxury ? 8.5 : commercial ? 5.8 : 4.6))));
   const width = edge.length / shopCount;
+  const firstSign = Math.floor(random() * 13);
   for (let shop = 0; shop < shopCount; shop++) {
     const u0 = shop * width;
     const u1 = u0 + width;
@@ -499,21 +558,30 @@ function shops(batch, edge, ground, random, clearance, commercial, details) {
     const grade = terrainHeight(x, z);
     const shopEdge = {point: (u, y, d = 0) => edge.point(u, y + grade, d)};
     const gap = Math.min(.38, width * .08);
-    const sign = Math.floor(random() * SIGNS.length);
-    const facade = 18 + Math.floor(random() * 6);
+    const sign = (firstSign + shop * 5) % 13;
+    const unsigned = luxury || (quiet && shop % 3 !== 0);
+    const shutterChance = profile?.has('shutters') ? .65 : .1;
+    const facade = random() < shutterChance && !luxury ? 23 : 18 + Math.floor(random() * 5);
     const ornament = randomSource(Math.floor(random() * 4294967296));
     if (!details) {
-      panel(batch, shopEdge, u0, u1, .05, ground, .014, facade);
-      panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .69, ground * .94, .105, 32 + sign);
+      if (luxury) {
+        panel(batch, shopEdge, u0 + gap, u1 - gap, .05, ground * .8, .028, 13, profile.wallColor, 2, 1, profile.glassColor);
+        panel(batch, shopEdge, u0, u1, ground * .8, ground, .029, 0, profile.accentColor);
+      } else {
+        panel(batch, shopEdge, u0, u1, .05, ground, .014, facade);
+      }
+      if (!unsigned) panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .69, ground * .94, .105, 32 + sign);
       continue;
     }
-    if (clearance > 1.6 && ornament() < .42) {
+    const awningChance = !profile ? .42 : profile.has('awnings') ? .78 : .08;
+    if (clearance > 1.6 && !luxury && ornament() < awningChance) {
       const awning = ornament() < .5 ? 28 : 29;
       batch.face([shopEdge.point(u0 + gap, ground * .65, .03), shopEdge.point(u0 + gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .65, .03)], awning, 0xffffff, 1, 1);
       panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
     }
     if (ornament() > .52) beam(batch, shopEdge, u0 + .04, u0 + gap, .03, ground * .7, 0, .12, 0, 0xc0aa8d);
-    if (ornament() < .32 && clearance > 1.6 && width > 3.3) {
+    const bladeChance = !profile ? .32 : profile.has('blades') ? .58 : .03;
+    if (!unsigned && ornament() < bladeChance && clearance > 1.6 && width > 3.3) {
       const base = Math.max(4.15, ground * .89);
       const rise = 2.7 + ornament() * 1.5;
       const support = u0 + width * .72;
@@ -526,8 +594,77 @@ function shops(batch, edge, ground, random, clearance, commercial, details) {
   }
 }
 
-function relief(batch, edge, ground, floors, floorHeight, columns, style, tint, random) {
-  if (style === 'glass' || edge.length < 3.2) return;
+function frontageDetails(batch, edge, base, top, ground, random) {
+  const {profile, road} = edge;
+  if (!profile || edge.length < 3.2 || road.clearance < .55 || top - base < 4.2) return;
+  const width = edge.length;
+  const wall = profile.wallColor, accent = profile.accentColor;
+  const reach = Math.min(2.1, road.clearance * .62);
+  const fascia = base + ground;
+  if (profile.has('arcade') || profile.has('canopy')) {
+    const across = profile.has('arcade') ? width : Math.min(8.5, width * .76);
+    const start = (width - across) / 2;
+    beam(batch, edge, start, start + across, fascia - .27, fascia + .05, 0, reach, 0, accent);
+    if (profile.has('arcade') && reach >= .7) {
+      const pierCount = Math.min(7, Math.max(2, Math.ceil(across / 4.6)));
+      for (let i = 0; i < pierCount; i++) {
+        const u = start + .25 + i * (across - .5) / (pierCount - 1);
+        const [x, , z] = edge.point(u, 0, reach - .16);
+        beam(batch, edge, u - .16, u + .16, terrainHeight(x, z), fascia, reach - .34, reach, 0, wall);
+      }
+    }
+  }
+  if (profile.has('stone')) {
+    const veneer = edge.storefront ? fascia : base + .45;
+    panel(batch, edge, 0, width, veneer, Math.min(top, veneer + .55), .038, 26, wall, Math.max(1, width / 2), 1);
+  }
+  if (profile.has('bands')) {
+    const count = Math.min(5, Math.floor((top - fascia) / edge.floorHeight));
+    for (let floor = 1; floor <= count; floor++) {
+      const y = fascia + floor * edge.floorHeight - .21;
+      beam(batch, edge, 0, width, y, y + .18, 0, .18, 0, floor === 1 ? accent : wall);
+    }
+  }
+  if (profile.has('fins') || profile.has('louvers')) {
+    const opening = Math.min(10, width * .82);
+    const start = (width - opening) / 2;
+    const bottom = Math.min(fascia + .35, top - 1.4);
+    const finish = Math.min(top - .22, bottom + (profile.has('fins') ? 11 : 3.4));
+    const count = Math.min(9, Math.max(2, Math.floor(opening / .86)));
+    if (profile.has('louvers')) panel(batch, edge, start, start + opening, bottom, finish, .022, 30, accent, count / 4, 1);
+    if (profile.has('fins')) {
+      for (let i = 0; i < count; i++) {
+        const u = start + (i + .5) * opening / count;
+        beam(batch, edge, u - .058, u + .058, bottom, finish, .02, .36, 0, accent);
+      }
+    }
+  }
+  if (profile.has('billboard') && width >= 6 && random() < .42 && top - fascia > 3.2) {
+    const frame = Math.min(width * .67, 10);
+    const start = (width - frame) * .5;
+    const y = fascia + .5;
+    const rise = Math.min(top - y - .2, frame * .49);
+    beam(batch, edge, start, start + frame, y, y + rise, .05, .22, 0, accent);
+    panel(batch, edge, start + .10, start + frame - .10, y + .10, y + rise - .10, .225, 0, profile.glassColor);
+  }
+  if (profile.has('scaffold') && road.clearance >= 1.4 && width >= 5 && random() < .31) {
+    const scaffoldWidth = Math.min(width * .78, 10);
+    const start = (width - scaffoldWidth) / 2;
+    const height = Math.min(top - .2, fascia + 6.8);
+    const timber = 0x9e896e;
+    const count = Math.ceil(scaffoldWidth / 1.85);
+    for (let i = 0; i <= count; i++) {
+      const u = start + i * scaffoldWidth / count;
+      beam(batch, edge, u - .032, u + .032, base, height, .62, .69, 0, timber);
+    }
+    for (let y = base + 1.8; y < height; y += 1.8) {
+      beam(batch, edge, start - .13, start + scaffoldWidth + .13, y, y + .06, .61, .67, 0, timber);
+    }
+  }
+}
+
+function relief(batch, edge, ground, floors, floorHeight, columns, style, tint, random, airConditioners) {
+  if ((style === 'glass' && !airConditioners) || edge.length < 3.2) return;
   const width = edge.length / columns;
   for (let n = 0; n < Math.min(floors, 3); n++) {
     const y = ground + n * floorHeight;
@@ -541,8 +678,11 @@ function relief(batch, edge, ground, floors, floorHeight, columns, style, tint, 
           const post = x + (i - 1) * width * .4;
           panel(batch, edge, post - .016, post + .016, y + floorHeight * .14, y + floorHeight * .36, .535, 0, 0x535953);
         }
+        if (airConditioners && random() < .46) {
+          beam(batch, edge, x + width * .14, x + width * .36, y + floorHeight * .16, y + floorHeight * .28, .34, .51, 25, 0xe7e2d2);
+        }
       } else {
-        if (style === 'air' && random() < .46) {
+        if ((style === 'air' || airConditioners) && random() < .46) {
           const ac = x + width * .19;
           beam(batch, edge, ac - width * .14, ac + width * .14, y + floorHeight * .087, y + floorHeight * .252, .035, .25, 25, 0xe7e2d2);
         }
@@ -628,7 +768,6 @@ function prepareBuilding(building, findRoad) {
   const style = BUILDING_STYLES[office ? 4 : monumental ? 5 : commercial && Math.abs(area) > 270 ? 3 : Math.floor(random() * 3)];
   const tint = style.tones[Math.floor(random() * style.tones.length)];
   const ground = Math.min(height * .71, height < 8 ? 3.3 : office || commercial ? 5.3 : 4.0);
-  const floorCount = Math.max(1, Math.round((height - ground) / style.floor));
   let base = -Infinity;
   const edges = points.map((point, i) => {
     const edge = edgeFrame(point, points[(i + 1) % points.length]);
@@ -641,37 +780,65 @@ function prepareBuilding(building, findRoad) {
       minGrade = Math.min(minGrade, grade);
     }
     const road = edge.length >= 3 ? findRoad(edge) : undefined;
+    const profile = road?.profile;
+    const streetscape = profile && FRONTAGE_STYLES[profile.style];
+    let facade = style;
+    if (streetscape) {
+      if (profile.has('balconies') && !office) facade = BUILDING_STYLES[2];
+      else if (profile.has('stone')) facade = BUILDING_STYLES[5];
+      else if (!office || streetscape.facade === 4) facade = BUILDING_STYLES[streetscape.facade];
+    }
+    const floorCount = Math.max(1, Math.round((height - ground) / facade.floor));
     const frontage = road && road.clearance < 11.5 && road.clearance > -.7 && ground > 2.6 && !monumental;
+    const retailAllowed = frontage && !road.limitedAccess && profile?.style !== 'express';
+    const retailChance = streetscape
+      ? Math.min(.98, streetscape.retail + (commercial ? .30 : 0))
+      : commercial ? .94 : .76;
     return Object.assign(edge, {
       minGrade,
       road,
-      columns: Math.max(1, Math.round(edge.length / style.bay)),
-      tile: style.tiles[Math.floor(random() * style.tiles.length)],
-      storefront: frontage && (height > 6 || commercial) && random() < (commercial ? .94 : .76),
+      profile,
+      floorCount,
+      floorHeight: (height - ground) / floorCount,
+      facade,
+      columns: Math.max(1, Math.round(edge.length / facade.bay)),
+      tile: facade.tiles[Math.floor(random() * facade.tiles.length)],
+      storefront: retailAllowed && (height > 6 || commercial) && random() < retailChance,
       seed: Math.floor(random() * 4294967296),
     });
   });
-  return {points, center, base, height, area: Math.abs(area), seed, commercial, office, style, tint, ground, floorCount, edges};
+  return {points, center, base, height, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
 function drawBuilding(batch, building, details) {
-  const {points, center, base, height, area, seed, commercial, office, style, tint, ground, floorCount, edges} = building;
-  const floorHeight = (height - ground) / floorCount;
+  const {points, center, base, height, area, seed, commercial, office, style, tint, ground, edges} = building;
   for (const edge of edges) {
     if (edge.length < .09) continue;
-    const {road, columns, tile, storefront} = edge;
+    const {road, columns, tile, storefront, profile, facade, floorCount, floorHeight} = edge;
+    const wall = profile?.wallColor ?? tint;
+    const glazing = profile?.glassColor;
+    const officeFacade = facade.relief === 'glass';
     if (!details) {
-      panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, tint, columns, floorCount);
-      const wallTile = !storefront && office && road ? 13 : 26;
-      panel(batch, edge, 0, edge.length, base + .01, base + ground, 0, wallTile, tint, columns, 1);
-      panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, tint, columns, 1);
-      if (height >= 6 && edge.length > 2.2 && style.relief !== 'glass') {
-        panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, tint, columns, 1);
+      panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, wall, columns, floorCount, glazing);
+      const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
+      panel(batch, edge, 0, edge.length, base + .01, base + ground, 0, wallTile, wall, columns, 1, glazing);
+      panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, wall, columns, 1);
+      if (height >= 6 && edge.length > 2.2 && !officeFacade) {
+        panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
+      }
+      if (!storefront && profile?.has('shutters') && edge.length >= 4 && ground > 2.6 && road.clearance > .65) {
+        const doorWidth = Math.min(3.6, edge.length * .65);
+        const start = (edge.length - doorWidth) / 2;
+        panel(batch, edge, start, start + doorWidth, base + .09, base + ground * .93, .025, 23, wall);
       }
     }
-    if (storefront) shops(batch, edge, ground, randomSource(edge.seed), road.clearance, commercial, details);
-    if (details && road && road.clearance < 8.5 && height > 8 && area >= 35) {
-      relief(batch, edge, base + ground, floorCount, floorHeight, columns, style.relief, tint, randomSource(edge.seed));
+    if (storefront) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
+    if (details && road && road.clearance < (profile ? 17 : 8.5)) {
+      const random = randomSource(edge.seed);
+      if (height > 8 && area >= 35) {
+        relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));
+      }
+      if (profile) frontageDetails(batch, edge, base, base + height, ground, random);
     }
   }
   rooftop(batch, points, center, base + height, area, edges, randomSource(seed), style, details, height);

@@ -1,8 +1,12 @@
+import {overpasses} from './overpasses.js'
+import {roadside} from './roadside.js'
+import {contactWorld} from './contact.js'
+import {photoStops} from './photo-roads.js'
 import {height,setTerrain} from './elevation.js'
 import {seat,incline,gravity} from './grade.js'
 import {boreHeight} from './bore.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
-import {medianSurface,suspension} from './medians.js'
+import {medianSurface} from './medians.js'
 import {places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
@@ -15,7 +19,7 @@ import {buildCity} from './buildings.js'
 import {streetTiles} from './streets.js'
 import {makeVehicle} from './vehicles.js'
 import {traffic} from './traffic.js'
-import {surface,foliage,environment} from './world.js'
+import {surface,foliage,environment,streetTrees} from './world.js'
 import {network,clamp,lerp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
@@ -26,7 +30,7 @@ async function main(){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,reverseWait=0,wasMoving=false,lastHUD=-10
- let jolt=0,lastCrash=-1
+ let jolt=0,lastCrash=-1,refreshContact=true,photoAngle=null,photoPitch=0
  const assets=preload()
  let ctx=null,stage=null,sound=false,muted=false,level=.8,drive=driveState()
  try{
@@ -93,23 +97,20 @@ async function main(){
  }
  const query=new URLSearchParams(location.search)
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
- const spawn=locate(net,placeFor('start')||places[0])
+ const stops=photoStops(net)
+ const selectedPhoto=stops.find(s=>s.profile.road.toLowerCase()===query.get('road')?.toLowerCase())
+ const spawn=selectedPhoto||locate(net,placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
  await step('Mapping Hong Kong…')
- const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,data.trees.filter(([x,z])=>{
-  if(Math.abs(x-1500)<147&&Math.abs(z-3310)<52)return false
-  if(x>1020&&x<1420&&z>1000&&z<3020){
-   const tunnel=net.nearest(x,z,null,e=>e.r.en==='Cross-Harbour Tunnel')
-   if(tunnel?.d<12)return false
-  }
-  return true
- }).concat(ground.woods))
+ const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,streetTrees(data,net).concat(ground.woods))
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
  streets(spawn.x,spawn.z,0)
  await step('Laying tramlines…')
+ const detailedRoads=roadside(world,data,stops)
+ const viaducts=overpasses(world,data,stops)
  const tram=trams(world,data,net)
  const streetLife=junctions(world,data)
  await step('Building the skyline…')
@@ -117,7 +118,8 @@ async function main(){
  const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175})
  const hero=makeVehicle('player',0xe02c19);scene.add(hero)
  await step('Starting traffic…')
- const trafficSim=traffic(scene,net,player,median),walk=pedestrians(world,data)
+ const contact=contactWorld(scene,hero,median)
+ const trafficSim=traffic(scene,net,player,median,contact),walk=pedestrians(world,data)
  function change(mode){
   sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
   $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
@@ -127,8 +129,11 @@ async function main(){
  function warp(n){
   if(!n)return
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
-  Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,onMedian:false});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
+  Object.assign(player,p,{v:0,side:0,spin:0,mass:1690,len:4.63,width:1.94,steer:0,slip:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;reverseWait=0
+  photoPitch=(n.profile?.pitch||2)*Math.PI/180
+  refreshContact=true;photoAngle=n.profile?wrap(n.profile.heading*Math.PI/180-p.ang):null
   drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  ui?.showPhoto(n)
   ui?.update(n,0)
  }
  function crash(speed){
@@ -136,9 +141,9 @@ async function main(){
   lastCrash=sim;jolt=Math.max(jolt,Math.min(.19,speed*.008))
   if(sound)stage?.impact(speed)
  }
- function cam(){view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
+ function cam(){photoAngle=null;view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
  function reset(){warp(net.nearest(player.x,player.z,player.ang)||spawn);change('');tell('Back on the road')}
- ui=createUI(data,net,player,warp,change)
+ ui=createUI(data,net,player,warp,change,stops)
  warp(spawn);soundIcon(false)
  if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
@@ -165,13 +170,14 @@ async function main(){
    if(e.type==='pointerup'&&!muted&&ctx?.state!=='running')startAudio()
   }
  }
- $('view').onpointerdown=e=>{pointer=[e.clientX,e.clientY,orbit,look];$('view').setPointerCapture(e.pointerId)}
+ $('view').onpointerdown=e=>{photoAngle=null;pointer=[e.clientX,e.clientY,orbit,look];$('view').setPointerCapture(e.pointerId)}
  $('view').onpointermove=e=>{if(pointer){orbit=pointer[2]-(e.clientX-pointer[0])*.006;look=clamp(pointer[3]+(e.clientY-pointer[1])*.006,-.25,.61)}}
  $('view').onpointerup=$('view').onpointercancel=()=>pointer=null
  const down=k=>+keys.has(k)
  function physics(dt){
   const p=player,w=down('KeyW'),s=down('KeyS'),hand=down('Space')
   const steer=down('KeyD')-down('KeyA'),speed=Math.abs(p.v)
+  if(w||s)photoAngle=null
   if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
   if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-14.2*dt)
   else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-12.4*dt);reverseWait=.27}
@@ -186,65 +192,49 @@ async function main(){
   let delta=p.steer*(.635/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/2.77,-1.33,1.33)
   p.slip=lerp(p.slip,hand?clamp(-omega*.45,-.64,.64):0,1-Math.exp(-dt*(hand?5:3.9)))
   p.side*=Math.exp(-dt*3.6);p.spin*=Math.exp(-dt*3.8)
-  const prevX=p.x,prevZ=p.z
+  const prev={x:p.x,z:p.z,ang:p.ang}
   p.ang+=dt*(omega*(hand?1.45:1)+p.spin)
   p.x+=dt*(Math.sin(p.ang+p.slip)*p.v+Math.cos(p.ang+p.slip)*p.side)
   p.z+=dt*(-Math.cos(p.ang+p.slip)*p.v+Math.sin(p.ang+p.slip)*p.side)
   trafficSim.update(dt,sim,near.e)
   crash(trafficSim.collide(near.e))
-  let {ang:a,x,z}=p
-  const segments=net.driveable(x,z,near.e)
-  const q=net.nearest(x,z,null,null,segments,true)
-  let road=q?.e.r,limit=(road?.w||0)/2-.73
-  const crossing=q&&q.d>limit&&median(x,z,q,segments)
-  if(q&&q.d>limit&&!crossing&&p.onMedian&&q.d>limit+.75){
-   // Keep a blocked exit from snapping the car across a wide traffic island.
-   x=prevX;z=prevZ;p.v*=-.12;p.side=0
-  }else if(q&&q.d>limit&&!crossing){
-   let off=q.d-limit,nx=(x-q.x)/q.d,nz=(z-q.z)/q.d
-   let outward=Math.sign(p.v)*(Math.sin(a)*nx-Math.cos(a)*nz)
-   x-=nx*off;z-=nz*off;p.side*=Math.exp(-10*dt)
-   if(outward>.2){
-    let target=Math.cos(a-q.e.ang)>0?q.e.ang:q.e.ang+Math.PI
-    if(speed>2)a+=wrap(target-a)*Math.min(1,dt*5)
-    p.v*=Math.exp(-dt*(outward*9))
-   }
+  const segments=net.driveable(p.x,p.z,near.e)
+  const next=net.nearest(p.x,p.z,p.ang,null,segments)
+  crash(contact.move(p,prev,!!next?.e.r.tunnel,dt))
+  if(p.wet===4){
+   warp(near);tell('In the water · Back on the road');return
   }
-  if(x!==prevX||z!==prevZ)p.onMedian=!!crossing
-  if(crossing?.height)p.v*=Math.exp(-dt*.26)
-  p.x=x;p.z=z;p.ang=a
-  suspension(median,p,dt,road?.one&&!road.tunnel&&q.d>limit-1.15)
   if(transmission(drive,p,w,s,hand,dt)&&sound)stage?.shift()
   travel+=p.v*dt;p.trip+=Math.abs(p.v)*dt
-  near=net.nearest(x,z,a,null,segments)||near
+  near=net.nearest(p.x,p.z,p.ang,null,segments)||near
  }
- const target=new T.Vector3
+ const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
  function render(dt){
   let p=player,speed=Math.abs(p.v)
   yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
-  if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
+  if($('reference').hidden)photoAngle=null
+  if(photoAngle!==null)orbit=photoAngle
+  else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim)
   const floor=under?boreHeight:height
   p.altitude=seat(hero,p,under)
   p.grade=incline(p,floor,6)
   hero.rotation.z+=p.steer*Math.min(speed/340,.04)
   for(const car of trafficSim.cars)if(car.model.visible)seat(car.model,car,car.e.r.tunnel)
-  hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351;if(i<2)w.rotation.y=-p.steer*.34})
+  hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/.351
+   const residual=p.patches[i]-p.lift-p.pitch*(i<2?1.46:-1.43)-p.roll*(i%2?.863:-.863)
+   w.position.y=.351+clamp(residual,-.12,.125)
+   if(i<2)w.rotation.y=-p.steer*.34})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   let a=(view===1?p.ang:yaw)+orbit
   const portrait=camera.aspect<1
   const fov=(portrait?73:59)+speed*.24
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-  if(view===1){
-   camera.position.set(p.x+Math.sin(p.ang)*1.09,1.36,p.z-Math.cos(p.ang)*1.09)
-   target.set(camera.position.x+Math.sin(a)*12,1.03+look*9,camera.position.z-Math.cos(a)*12)
+  if(view===1||photoAngle!==null){
+   camera.position.set(p.x+Math.sin(p.ang)*1.09,photoAngle!==null?1.85:1.36,p.z-Math.cos(p.ang)*1.09)
+   target.set(camera.position.x+Math.sin(a)*12,photoAngle!==null?1.85+12*Math.tan(photoPitch):1.03+look*9,camera.position.z-Math.cos(a)*12)
   }else{
    let back=(view===2?10.6:7.75)+(portrait?1.3:0)+speed*.025,h=(view===2?5.45:3.16)+look*5
-   for(let d=2.8;d<=back;d+=.6){
-    const cx=p.x-Math.sin(a)*d,cz=p.z+Math.cos(a)*d
-    let n=net.nearest(cx,cz,null,null,net.around(cx,cz),true)
-    if(n&&n.d>n.e.r.w/2+1.5&&!median(cx,cz,n)){back=d-.45;break}
-   }
    camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
    target.set(p.x+Math.sin(a)*5.5,1.12+look*2,p.z-Math.cos(a)*5.5)
   }
@@ -253,7 +243,7 @@ async function main(){
   const sx=Math.sin(a),sz=-Math.cos(a),span=view===1?5:8
   const slope=(floor(p.x+sx*span,p.z+sz*span)-floor(p.x-sx*span,p.z-sz*span))/(2*span)
   const delta=pt=>slope*((pt.x-p.x)*sx+(pt.z-p.z)*sz)
-  const local=floor(camera.position.x,camera.position.z)+(under?.2:0)
+  const local=floor(camera.position.x,camera.position.z)+(under?.045:0)
   camera.position.y+=p.altitude+delta(camera.position)
   camera.position.y=Math.max(local+.9,camera.position.y)
   if(under)camera.position.y=Math.min(local+4.12,camera.position.y)
@@ -264,8 +254,18 @@ async function main(){
    camera.position.x+=jolt*.6*Math.cos((sim-lastCrash)*69)
    jolt*=Math.exp(-dt*10)
   }
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  contact.refresh(p.x,p.z,under,refreshContact);refreshContact=false
+  if(view!==1&&photoAngle===null){
+   eye.set(p.x,p.altitude+1.19+p.lift,p.z)
+   direction.subVectors(camera.position,eye)
+   const length=direction.length()
+   direction.normalize()
+   const back=contact.cameraDistance(eye,direction,length)
+   camera.position.copy(eye).addScaledVector(direction,back)
+   hero.visible=back>2.65
+  }else hero.visible=photoAngle===null
   camera.lookAt(target)
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);sky(camera,p,renderer);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
   if(sound)stage?.update(p,drive,trafficSim.cars,rail,a,under,view,p.v>0?down('KeyS'):down('KeyW'),down('Space'),dt,signals,sim)
   for(let group of [city])for(let m of group.children){
    let g=m.geometry;if(!g)continue
@@ -288,5 +288,6 @@ async function main(){
   requestAnimationFrame(frame)
  }
  await step('Starting engine…');render(0);$('cover').hidden=true;previous=performance.now();requestAnimationFrame(frame)
+ if(query.has('photos'))ui.open(true)
 }
 main().catch(e=>{console.error(e);$('load').textContent=e.message.includes('WebGL')?'This game requires WebGL 2. Enable hardware acceleration to drive.':e.message})

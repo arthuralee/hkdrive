@@ -117,7 +117,7 @@ export function surface(scene,data){
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
-   let mesh=new T.Mesh(geom,mats[kind]);mesh.receiveShadow=true;g.add(mesh)
+   let mesh=new T.Mesh(geom,mats[kind]);mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
    if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,curb))}
   }
   scene.add(g);built.set(chunk,g);return g
@@ -156,8 +156,10 @@ export function foliage(scene,trees){
  let list=[],dummy=new T.Object3D
  for(let points of grid.values()){
   let mesh=new T.InstancedMesh(geom,mat,points.length*3),n=0
+  mesh.userData.trunks=[]
   for(let [x,z] of points){
    let h=6.4+rand()*5.5,w=h*(.96+rand()*.27),angle=rand()*3
+   mesh.userData.trunks.push([x,height(x,z),z,w*.0206,h*.36])
    for(let j=0;j<3;j++){
     dummy.position.set(x,h*.5+height(x,z),z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)
    }
@@ -165,4 +167,18 @@ export function foliage(scene,trees){
   mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);list.push([mesh,...points[0]])
  }
  return (x,z)=>{for(let [m,px,pz] of list)m.visible=Math.abs(px-x)<200&&Math.abs(pz-z)<200}
+}
+
+export function streetTrees(data,net){
+ return data.trees.filter(([x,z])=>{
+  if(Math.abs(x-1500)<147&&Math.abs(z-3310)<52)return false
+  if(x>1020&&x<1420&&z>1000&&z<3020){
+   const tunnel=net.nearest(x,z,null,e=>e.r.en==='Cross-Harbour Tunnel')
+   if(tunnel?.d<12)return false
+  }
+  // Keep the dam deck open between the two wooded approaches.
+  if(z>7242&&z<7404&&Math.abs(x-5265.29-(z-7222.25)*.485)<12)return false
+  if(x>-83&&x<-37&&z>-1194&&z<-1133)return false
+  return true
+ })
 }

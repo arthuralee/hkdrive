@@ -38,6 +38,7 @@ export function bridge(world,roads){
  }
  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),parts.length)
  parts.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new T.Color(tint))})
+ mesh.userData.solid=true
  mesh.receiveShadow=true
  world.add(mesh)
  return mesh

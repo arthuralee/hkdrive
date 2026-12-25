@@ -11,7 +11,7 @@ export function seat(model,p,under){
  const dx=Math.cos(p.ang)*.86,dz=Math.sin(p.ang)*.86
  const camber=(ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/1.72
  const tilt=incline(p,ground,p.kind==='bus'?3.2:1.45)
- const y=ground(p.x,p.z)+(under?.2:0)
+ const y=ground(p.x,p.z)+(under?.045:0)
  model.position.set(p.x,y+.017+(p.lift||0),p.z)
  model.rotation.set(Math.atan(tilt)+(p.pitch||0),-p.ang,Math.atan(camber)+(p.roll||0),'YXZ')
  return y

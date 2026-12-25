@@ -1,0 +1,221 @@
+import * as T from 'three'
+import {MeshBVH,ExtendedTriangle} from 'three-mesh-bvh'
+import {height} from './elevation.js'
+import {boreHeight} from './bore.js'
+import {seat} from './grade.js'
+import {wrap} from './net.js'
+
+// Both acceleration trees are built from render geometry. Bounds only reject
+// distant candidates. A contact requires the two triangles to intersect.
+function tree(vertices){
+ if(!vertices.length)return null
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ g.computeBoundingBox()
+ return new MeshBVH(g,{maxLeafTris:5})
+}
+const a=new T.Vector3(),b=a.clone(),c=a.clone(),matrix=new T.Matrix4(),instance=matrix.clone()
+function collect(mesh,output,transform,x,z,r,y,vehicle=false){
+ const g=mesh.geometry,pos=g.attributes.position,ix=g.index
+ const n=ix?ix.count:pos.count
+ for(let i=0;i<n;i+=3){
+  a.fromBufferAttribute(pos,ix?ix.getX(i):i).applyMatrix4(transform)
+  b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1).applyMatrix4(transform)
+  c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2).applyMatrix4(transform)
+  if(Math.min(a.x,b.x,c.x)>x+r||Math.max(a.x,b.x,c.x)<x-r||
+     Math.min(a.z,b.z,c.z)>z+r||Math.max(a.z,b.z,c.z)<z-r||
+     Math.min(a.y,b.y,c.y)>y+r||Math.max(a.y,b.y,c.y)<y-r)continue
+  // Rolling contact is resolved by the tyre solver, not a rigid rim.
+  if(vehicle&&g.userData.rolling?.some(([start,end])=>i>=start&&i<end))continue
+  output.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
+ }
+}
+function chassis(model){
+ const vertices=[]
+ // The first child is the merged coachwork. Wheels and contact shadows
+ // are separate siblings on the player vehicle.
+ const shell=model.children[0]
+ shell.updateMatrixWorld(true)
+ shell.traverse(o=>{if(o.isMesh)collect(o,vertices,o.matrix,0,0,10,0,true)})
+ return tree(vertices)
+}
+const neutral=new T.Object3D()
+const trunk=new T.CylinderGeometry(1,1,1,8)
+const m=new T.Matrix4(),sphere=new T.Sphere()
+function localScene(scene,x,z,y,r,under){
+ const vertices=[]
+ scene.traverseVisible(o=>{
+  if(!o.isMesh||!(o.userData.solid||o.userData.trunks))return
+  if(under&&!o.userData.bore)return
+  const g=o.isInstancedMesh?o:o.geometry
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  o.updateWorldMatrix(true,false)
+  sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
+  if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)return
+  if(o.userData.trunks){
+   for(const [tx,ty,tz,radius,h] of o.userData.trunks){
+    if(Math.hypot(x-tx,z-tz)>r+1)continue
+    m.makeScale(radius,h,radius).setPosition(tx,ty+h/2,tz)
+    collect({geometry:trunk},vertices,m,x,z,r,y)
+   }
+  }else if(o.isInstancedMesh){
+   for(let i=0;i<o.count;i++){
+    o.getMatrixAt(i,instance)
+    matrix.multiplyMatrices(o.matrixWorld,instance)
+    if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+    sphere.copy(o.geometry.boundingSphere).applyMatrix4(matrix)
+    if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)continue
+    collect(o,vertices,matrix,x,z,r,y)
+   }
+  }else collect(o,vertices,o.matrixWorld,x,z,r,y)
+ })
+ return tree(vertices)
+}
+
+// Wheel positions and radius are shared with the coupe in vehicles.js.
+// Sample the tyre's circular envelope to start lifting before the axle
+// reaches the vertical face. Curb energy loss is paid only on the way up.
+export function tyreContact(surface,p,under,dt,probe){
+ const s=Math.sin(p.ang),c=Math.cos(p.ang)
+ const bus=p.kind==='bus',radius=bus?.465:p.kind?.336:.351
+ const half=bus?1.146:p.kind?.839:.863
+ const front=bus?3.3:p.kind?1.49:1.46,rear=bus?-3.3:p.kind?-1.46:-1.43
+ const patches=p.patches??=[0,0,0,0]
+ let rise=0,grass=0,wet=0
+ for(let i=0;i<4;i++){
+  const u=i<2?front:rear,v=i%2?half:-half
+  const x=p.x+s*u+c*v,z=p.z-c*u+s*v
+  let h=under?0:surface.heightAt(x,z)
+  if(h==null){wet++;h=0}
+  if(h===.145)grass++
+  const off=radius*.55,drop=radius-Math.sqrt(radius*radius-off*off)
+  if(!under&&probe){
+   h=Math.max(h,probe(x,z,radius),probe(x+s*off,z-c*off,radius)-drop,probe(x-s*off,z+c*off,radius)-drop)
+  }else if(!under){
+   h=Math.max(h,(surface.heightAt(x+s*off,z-c*off)??0)-drop,(surface.heightAt(x-s*off,z+c*off)??0)-drop)
+  }
+  rise+=Math.max(0,h-patches[i])
+  patches[i]=h
+ }
+ const [fl,fr,rl,rr]=patches
+ const lift=(fl+fr+rl+rr)/4,blend=1-Math.exp(-dt*32)
+ p.lift=(p.lift||0)+(lift-(p.lift||0))*blend
+ p.pitch=(p.pitch||0)+((fl+fr-rl-rr)/(2*(front-rear))-(p.pitch||0))*blend
+ p.roll=(p.roll||0)+((fr+rr-fl-rl)/(4*half)-(p.roll||0))*blend
+ if(!p.kind){
+  const speed=Math.abs(p.v)
+  const loss=Math.min(speed*.085,9.81*rise/(4*Math.max(1,speed)))
+  p.v=Math.sign(p.v)*(speed-loss)*Math.exp(-dt*grass*.045)
+  p.wet=wet
+ }
+ return patches
+}
+
+export function contactWorld(scene,hero,surface){
+ const bodies=new Map([['player',chassis(hero)]])
+ const normal=new T.Vector3(),ray=new T.Ray()
+ let world,lastX=Infinity,lastZ=Infinity,lastTube=false
+ function refresh(x,z,under,force=false){
+  if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&under===lastTube)return
+  lastX=x;lastZ=z;lastTube=under
+  world=localScene(scene,x,z,(under?boreHeight:height)(x,z),35,under)
+ }
+ // Transform only nearby triangles into the frame of the coachwork.
+ // Large pavement triangles below the sill are rejected before a mesh walk.
+ const inverse=new T.Matrix4(),bounds=new T.Box3(),local=new ExtendedTriangle()
+ let carTree
+ const narrow={
+  intersectsBounds:box=>box.intersectsTriangle(local),
+  intersectsTriangle:face=>face.intersectsTriangle(local)
+ }
+ const test={
+  intersectsBounds:box=>bounds.intersectsBox(box),
+  intersectsTriangle:wall=>{
+   local.a.copy(wall.a).applyMatrix4(inverse)
+   local.b.copy(wall.b).applyMatrix4(inverse)
+   local.c.copy(wall.c).applyMatrix4(inverse)
+   local.needsUpdate=true
+   if(!carTree.geometry.boundingBox.intersectsTriangle(local)||!carTree.shapecast(narrow))return false
+   wall.getNormal(normal)
+   return true
+  }
+ }
+ function coachwork(p){
+  const kind=p.kind||'player'
+  if(!bodies.has(kind))bodies.set(kind,chassis(p.model))
+  return bodies.get(kind)
+ }
+ const pair={intersectsTriangles:(a,b)=>a.intersectsTriangle(b)}
+ function touching(a,b){
+  const first=coachwork(a),second=coachwork(b)
+  seat(neutral,a,!!a.e?.r.tunnel)
+  neutral.updateMatrix()
+  inverse.copy(neutral.matrix).invert()
+  seat(neutral,b,!!b.e?.r.tunnel)
+  neutral.updateMatrix()
+  inverse.multiply(neutral.matrix)
+  return first.bvhcast(second,inverse,pair)
+ }
+ const pose={}
+ function blocked(p,x,z,angle,under){
+  if(!world)return false
+  const body=coachwork(p)
+  if(!body)return false
+  Object.assign(pose,{x,z,ang:angle,kind:p.kind,pitch:p.pitch,roll:p.roll,lift:p.lift})
+  seat(neutral,pose,under)
+  neutral.updateMatrix()
+  carTree=body
+  inverse.copy(neutral.matrix).invert()
+  bounds.copy(body.geometry.boundingBox).applyMatrix4(neutral.matrix)
+  return world.shapecast(test)
+ }
+ // A tyre can roll onto a surface within reach below its axle. A taller
+ // obstruction has to clear the bumper and chassis before it reaches a tyre.
+ function probe(x,z,radius){
+  if(!world)return 0
+  const base=height(x,z)
+  ray.origin.set(x,base+radius,z)
+  ray.direction.set(0,-1,0)
+  const hit=world.raycastFirst(ray,T.DoubleSide,0,radius)
+  return hit?radius-hit.distance:0
+ }
+ function move(p,from,under,dt){
+  const dx=p.x-from.x,dz=p.z-from.z,da=wrap(p.ang-from.ang)
+  const distance=Math.hypot(dx,dz)+Math.abs(da)*p.len/2
+  // Travel well under a tyre radius per test even for a crash displacement.
+  const steps=Math.max(1,Math.ceil(distance/.14))
+  let x=from.x,z=from.z,ang=from.ang,impact=0
+  for(let i=1;i<=steps;i++){
+   const u=i/steps,tx=from.x+dx*u,tz=from.z+dz*u,ta=from.ang+da*u
+   if(!blocked(p,tx,tz,ta,under)){x=tx;z=tz;ang=ta;continue}
+   // Keep the last non-intersecting pose, slide along the actual face and
+   // cancel only inward momentum. A steering input can still back out.
+   let nx=normal.x,nz=normal.z
+   if(Math.hypot(nx,nz)<.05||Math.abs(nx*dx+nz*dz)<1e-6){nx=dx;nz=dz}
+   const len=Math.hypot(nx,nz)||1
+   nx/=len;nz/=len
+   if(nx*dx+nz*dz<0){nx=-nx;nz=-nz}
+   const along=(p.x-x)*nx+(p.z-z)*nz
+   const sx=p.x-nx*along,sz=p.z-nz*along
+   if(!blocked(p,sx,sz,ang,under)){x=sx;z=sz}
+   const s=Math.sin(ang+(p.slip||0)),c=Math.cos(ang+(p.slip||0))
+   let vx=p.kind?p.vx:s*p.v+c*p.side,vz=p.kind?p.vz:-c*p.v+s*p.side
+   impact=Math.max(0,vx*nx+vz*nz)
+   vx-=nx*impact*1.08;vz-=nz*impact*1.08
+   if(p.kind){p.vx=vx;p.vz=vz;p.v=Math.hypot(vx,vz)}
+   else{p.v=vx*s-vz*c;p.side=vx*c+vz*s}
+   p.spin*=.35
+   break
+  }
+  p.x=x;p.z=z;p.ang=ang
+  tyreContact(surface,p,under,dt,probe)
+  return impact
+ }
+ function cameraDistance(origin,direction,limit){
+  if(!world)return limit
+  ray.set(origin,direction)
+  const hit=world.raycastFirst(ray,T.DoubleSide,0,limit)
+  return hit?Math.max(.55,hit.distance-.22):limit
+ }
+ return {refresh,move,blocked,touching,cameraDistance}
+}

@@ -76,6 +76,15 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
  #results button:first-child{padding-top:2px}
 }
 @media(max-height:540px) and (min-width:651px){#atlas aside{gap:6px;padding:12px}#regions button{padding:5px}#atlas input{padding:9px}#results{min-height:45px}#target{font-size:16px}}
+#regions button{font-size:13px;white-space:nowrap}
+#photoLink,#refSource{display:inline-block;color:var(--y);font-weight:700;text-decoration:none;font-size:13px;padding:7px 0}
+#reference{position:absolute;right:var(--pad);top:90px;width:275px;padding:13px 16px 9px;background:#101922ed;border:1px solid #ffffff2e;box-shadow:0 4px 20px #0003;border-radius:14px;backdrop-filter:blur(8px);pointer-events:auto}
+.refNav{display:flex;align-items:center;margin:-6px -6px 8px;gap:6px}.refNav button{background:#ffffff12;font-size:22px;line-height:1;width:32px;height:31px;border-radius:8px}.refNav button:last-child{margin-left:auto;background:none}
+#refIndex{font-size:11px;font-weight:bold;color:var(--y);letter-spacing:.1em;padding:0 4px}#refSpot{display:block;font-size:16px}#refNote{margin:6px 0 3px;color:#c9d5de;line-height:1.45;font-size:13px}
+#results button.chosen{color:var(--y)}#details{overflow-y:auto;touch-action:pan-y}#results{touch-action:pan-y}
+#regions button:last-child{flex:1.15}
+@media(max-width:650px){#reference{left:var(--pad);right:var(--pad);top:auto;bottom:calc(126px + min(36vw,140px));width:auto;padding:9px 12px 3px}#refNote{display:none}#refSpot{font-size:14px}.refNav{margin:-3px 0 4px}#photoLink{font-size:12px;padding:5px 0}#details p{font-size:12px;margin:2px 0}}
+@media(max-height:540px){#reference{top:66px;right:12px;width:216px;padding:8px 11px 3px;bottom:auto}#refNote{display:none}#refSpot{font-size:13px}.refNav{margin:0 0 3px}#regions button{font-size:12px}}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud"><div id="where"><div id="area"></div><div id="street"></div><div id="grade" title="Elevation above Hong Kong Principal Datum and road grade"></div></div>
@@ -86,6 +95,10 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 <div id="hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Handbrake</span><span><kbd>M</kbd> Map</span></div>
 <div id="left" class="touch"><button data-key="KeyA" aria-label="Steer left"></button><button data-key="KeyD" aria-label="Steer right"></button></div>
 <div id="right" class="touch"><button data-key="KeyS" aria-label="Brake or reverse"></button><button id="go" data-key="KeyW" aria-label="Accelerate"></button></div>
+<section id="reference" hidden aria-label="Photographed roads">
+<div class="refNav"><button id="prevPhoto" aria-label="Previous road">‹</button><span id="refIndex"></span><button id="nextPhoto" aria-label="Next road">›</button><button id="closePhoto" aria-label="Close photo guide">×</button></div>
+<strong id="refSpot"></strong><div id="refNote"></div>
+<a id="refSource" target="_blank" rel="noopener noreferrer">View source photo ↗</a></section>
 <div id="message" hidden></div><div id="guide" hidden></div></div>
 <div id="pauseScreen" class="overlay" hidden><div class="panel"><button class="ic close" aria-label="Close"></button><div class="tag">香港 · Hong Kong</div><h1>Hong Kong Drive</h1>
 <div class="row">Accelerate / brake & reverse<span><kbd>W</kbd><kbd>S</kbd></span></div><div class="row">Steer<span><kbd>A</kbd><kbd>D</kbd></span></div>
@@ -96,8 +109,8 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 <button id="resume" class="act primary" style="width:100%;margin-bottom:16px">Resume driving</button>
 <p>Kowloon & Hong Kong Island · Map data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> via Geofabrik. Terrain adapted from the <a href="https://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html" target="_blank">Lands Department, HKSAR Government</a> 5 m grid DTM. Scenery, traffic, and road markings are simulated. <a href="credits.txt" target="_blank">Credits</a> · <a href="kowloon.bin" download="kowloon.json.gz">Map data</a></p></div></div>
 <div id="atlas" class="overlay" hidden><aside><div class="tag">香港 · Hong Kong</div><h1>Street map</h1>
-<input autocomplete="off" id="search" placeholder="District or street · 搜尋地點" aria-label="Search streets"><div id="regions"><button id="hkTab">HK Island</button><button id="klTab">Kowloon</button></div><div id="results"></div>
-<div id="details"><div id="target">Free drive</div><p id="info">Tap a road to plan a route or move your car. Drag to pan.</p></div>
+<input autocomplete="off" id="search" placeholder="District or street · 搜尋地點" aria-label="Search streets"><div id="regions"><button id="hkTab">HK Island</button><button id="klTab">Kowloon</button><button id="photoTab">Photo roads</button></div><div id="results"></div>
+<div id="details"><div id="target">Free drive</div><a id="photoLink" hidden target="_blank" rel="noopener noreferrer">View source photo ↗</a><p id="info">Tap a road to plan a route or move your car. Drag to pan.</p></div>
 <div class="actions"><button class="act primary" id="nav" disabled>Set route</button><button class="act" id="jump" disabled>Start here</button><button class="act" id="clear" hidden>Clear route</button></div></aside>
 <div id="mapstage"><canvas id="big"></canvas><button class="ic close" aria-label="Close"></button><div id="zoom"><button id="minus" class="ic" aria-label="Zoom out">−</button><button id="plus" class="ic" aria-label="Zoom in">+</button><button id="center" class="ic" aria-label="Find car"></button></div></div></div>
 <div id="cover"><div class="tag">香港 · Hong Kong</div><h1>Hong Kong Drive</h1><div id="bar"><i></i></div><div id="load">Loading streets…</div></div>

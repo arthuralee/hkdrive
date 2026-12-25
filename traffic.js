@@ -2,9 +2,9 @@ import {resolveImpact} from './impacts.js'
 import {phase} from './signals.js'
 import {makeVehicle} from './vehicles.js'
 import {clamp,wrap,lerp} from './net.js'
-export function traffic(scene,net,player,median){
+export function traffic(scene,net,player,median,contactWorld){
  const cars=[],colors=[0xe4e2de,0x183040,0x444446,0x93a1ac,0xeee9e1]
- let seed=729,time=0
+ let seed=729,time=0,lastDt=0
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
  function spawn(e,t,kind,lane){
   const p=net.pose(e,t,net.lane(e,lane))
@@ -45,8 +45,10 @@ export function traffic(scene,net,player,median){
   return a.r.tunnel!==b.r.tunnel && (a.r.en!=='Cross-Harbour Tunnel'||b.r.en!=='Cross-Harbour Tunnel')
  }
  function update(dt,clock,playerEdge){
+  lastDt=dt
   let last=time;time+=dt;if(Math.floor(time)!==Math.floor(last))recycle()
   for(let q of cars){
+   q.previous={x:q.x,z:q.z,ang:q.ang}
    if(q.free>0){slide(q,dt);continue}
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of [...cars,player]){
@@ -99,17 +101,7 @@ export function traffic(scene,net,player,median){
   const x=q.x+dt*q.vx,z=q.z+dt*q.vz
   q.ang+=dt*q.spin;q.spin*=Math.exp(-2.35*dt)
   const edges=net.driveable(x,z,q.e)
-  const n=net.nearest(x,z,null,null,edges,true)
-  if(n){
-   const excess=n.d-n.e.r.w/2+q.width*.42
-   if(excess>0&&!median(x,z,n,edges)){
-    // A road edge takes the normal impulse. Preserve momentum along the curb.
-    const nx=(x-n.x)/n.d,nz=(z-n.z)/n.d
-    const normal=Math.max(0,q.vx*nx+q.vz*nz)
-    q.vx-=1.2*normal*nx;q.vz-=1.2*normal*nz
-    q.x=x-Math.min(.45,excess)*nx;q.z=z-Math.min(.45,excess)*nz
-   }else{q.x=x;q.z=z}
-  }
+  q.x=x;q.z=z
   const speed=Math.hypot(q.vx,q.vz)
   const drag=Math.max(0,1-dt*(.36+2.25/Math.max(.01,speed)))
   q.vx*=drag;q.vz*=drag;q.v=speed*drag
@@ -129,7 +121,7 @@ export function traffic(scene,net,player,median){
   const distance=(a.len+b.len)*.5+.65
   if(Math.abs(a.x-b.x)>distance||Math.abs(a.z-b.z)>distance||separate(a.e,b.e))return 0
   const ax=a.x,az=a.z
-  const closing=resolveImpact(a,b)
+  const closing=resolveImpact(a,b,contactWorld?.touching)
   if(closing>0||ax!==a.x||az!==a.z){
    for(const q of [a,b])if(q!==player){
     q.free=Math.max(q.free,Math.min(2.4,.65+closing*.08))
@@ -157,7 +149,9 @@ export function traffic(scene,net,player,median){
   }
   p.v=p.vx*s-p.vz*c;p.side=p.vx*c+p.vz*s
   for(const q of cars){
-   q.lift=(q.free||q.rejoin)?median.heightAt(q.x,q.z)||0:0
+   if((q.free||q.rejoin)&&contactWorld&&q.previous){
+    contactWorld.move(q,q.previous,q.e.r.tunnel,lastDt)
+   }else{q.lift=(q.free||q.rejoin)?median.heightAt(q.x,q.z)||0:0;q.pitch=q.roll=0}
    q.model.position.set(q.x,.015+q.lift,q.z);q.model.rotation.y=-q.ang
   }
   return hit

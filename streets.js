@@ -2,6 +2,7 @@ import {phase} from './signals.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
 import {drapePolygon} from './drape.js';
+import {profileFor} from './photo-roads.js';
 
 const CELL = 16;
 const TILE = 112;
@@ -102,10 +103,11 @@ function buildNetwork(input) {
     }
   }
 
-  function nearest(p, extra = 0) {
+  function nearest(p, extra = 0, accept = null) {
     const cell = index.get(`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
     let depth = Infinity;
     if (cell) for (const {a, road, len} of cell) {
+      if (accept && !accept(road, a)) continue;
       const dx = p.x - a.x, dz = p.z - a.z;
       const t = Math.min(len, Math.max(0, dx * a.dx + dz * a.dz));
       depth = Math.min(depth, Math.hypot(dx - t * a.dx, dz - t * a.dz) - road.half);
@@ -259,6 +261,7 @@ function makeGeometryBatches(group, clip) {
       mesh.position.set(tileX, 0, tileZ);
       mesh.receiveShadow = material !== glows;
       mesh.castShadow = material === fixture;
+      if (material === fixture) mesh.userData.solid = true;
       if (material === paint || material.userData.groundPaint) mesh.renderOrder = 1;
       group.add(mesh);
     }
@@ -639,16 +642,16 @@ function makeFurniture(net, art) {
     }
   }
 
-  function lamp(p, side, major) {
+  function lamp(p, side, major, coat = GALVANIZED) {
     const ground = terrainHeight(p.x, p.z);
     const h = ground + (major ? 9.15 : 7.2);
     const it = major ? 2.24 : 1.38;
     const q = move(p, 0, -side * it);
     const curve = move(p, 0, -side * 0.55);
-    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, h - 0.82), major ? 0.105 : 0.083, 0.054, GALVANIZED);
+    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, h - 0.82), major ? 0.105 : 0.083, 0.054, coat);
     art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, ground + SIDEWALK + 0.20), 0.142, 0.12, POLE);
-    art.rod(point(p.x, p.z, h - 0.82), point(curve.x, curve.z, h - 0.2), 0.055, 0.047, GALVANIZED);
-    art.rod(point(curve.x, curve.z, h - 0.2), point(q.x, q.z, h), 0.047, 0.038, GALVANIZED);
+    art.rod(point(p.x, p.z, h - 0.82), point(curve.x, curve.z, h - 0.2), 0.055, 0.047, coat);
+    art.rod(point(curve.x, curve.z, h - 0.2), point(q.x, q.z, h), 0.047, 0.038, coat);
     const casePosition = {...q, dx: p.dz * side, dz: -p.dx * side};
     art.box(casePosition, h - 0.08, 0.65, 0.28, 0.13, 0x505852);
     art.box(casePosition, h - 0.104, 0.49, 0.185, 0.025, 0xd4d2ac);
@@ -729,18 +732,144 @@ function installLamps(net, furniture) {
     if (road.length < 15 || !(road.main || road.local || road.auto)) continue;
     const major = road.main || road.auto;
     const seed = hash(road.dataId + 214);
+    const profile = profileFor(road.en);
+    const detailed = profile?.has('lamps');
+    const setback = detailed && ['parapet', 'railing', 'barrier'].some(profile.has) ? 1.18 : .59;
     const interval = (major ? 35 : 55) + seed * 10;
+    const coat = detailed ? mixedColor(GALVANIZED, profile.accentColor, .38) : GALVANIZED;
     for (const [start, end] of road.spans) {
       if (end - start < 12) continue;
       let count = 0;
-      for (let s = start + Math.min((end - start) * 0.5, 8 + seed * interval * 0.44); s < end - 5; s += interval) {
+      for (let s = start + Math.min((end - start) * 0.5, 8 + seed * interval * 0.44); s < end - 5;) {
         const side = (road.id + count++) % 2 ? -1 : 1;
         for (const direction of [side, -side]) {
-          const p = at(road, s, direction * (road.half + 0.59));
+          const p = at(road, s, direction * (road.half + setback));
+          if (detailed && inMedian(net, road, s, direction)) continue;
           if (!furniture.reserve(p, 0.34, 3.8)) continue;
-          furniture.lamp(p, direction, major);
+          furniture.lamp(p, direction, major, coat);
           break;
         }
+        const p = at(road, s);
+        const near = detailed && Math.hypot(p.x - profile.x, p.z - profile.z) < 170;
+        s += near ? interval * .63 : interval;
+      }
+    }
+  }
+}
+
+function mixedColor(base, accent, ratio) {
+  return new THREE.Color(base).lerp(new THREE.Color(accent), ratio).getHex();
+}
+
+function inMedian(net, road, s, side) {
+  if (!road.one) return false;
+  const p = at(road, s);
+  const parallel = (other, tangent) => other !== road && other.one &&
+    Math.abs(p.dx * tangent.dx + p.dz * tangent.dz) > .85 &&
+    (other.en === road.en || other.main && road.main);
+  for (const step of [4, 8, 13]) {
+    const probe = at(road, s, side * (road.half + step));
+    if (net.nearest(probe, 1, parallel) < 1) return true;
+  }
+  return false;
+}
+
+function roadsideRun(net, road, start, end, offset, width, draw) {
+  const a = at(road, start, offset), b = at(road, end, offset);
+  const d = normalize(b.x - a.x, b.z - a.z);
+  const p = {x: (a.x + b.x) * .5, z: (a.z + b.z) * .5, dx: d.x, dz: d.z};
+  const clearance = width * .5 + .10;
+  if ([a, p, b].some(q => net.nearest(q, clearance) < clearance)) return;
+  const span = Math.hypot(b.x - a.x, b.z - a.z);
+  if (span < 1.8) return;
+  const y0 = terrainHeight(a.x, a.z), y1 = terrainHeight(b.x, b.z);
+  const grade = q => y0 + (y1 - y0) * ((q.x - a.x) * d.x + (q.z - a.z) * d.z) / span;
+  draw(p, span, grade);
+}
+
+function profileStreetscape(net, art, furniture, clip) {
+  for (const road of net.roads) {
+    const profile = profileFor(road.en);
+    if (!profile || road.length < 8 || road.kind.endsWith('_link')) continue;
+    const parapet = profile.has('parapet');
+    const railing = profile.has('railing');
+    const hedge = profile.has('hedge');
+    const planters = profile.has('planters');
+    const retaining = profile.has('retaining');
+    const barrier = profile.has('barrier');
+    if (!(parapet || railing || hedge || planters || retaining || barrier)) continue;
+    const masonry = mixedColor(0x918b7f, profile.wallColor, .68);
+    const coping = mixedColor(0xcbc4b7, profile.wallColor, .43);
+    const metal = mixedColor(GALVANIZED, profile.accentColor, .44);
+    const foliage = mixedColor(0x455f36, profile.accentColor, .15);
+    const stone = profile.has('stone');
+
+    for (const [start, end] of road.spans) {
+      for (let s = start + 1.5; s + 3.7 < end - 1.4;) {
+        const center = at(road, s + 1.85);
+        const near = Math.hypot(center.x - profile.x, center.z - profile.z) < 170;
+        const varied = coordHash(center.x, center.z, 1939);
+        const length = near ? 3.7 : 4.8;
+        const next = Math.min(end - 1.4, s + length);
+        if (!near && varied < .38) {
+          s += 13;
+          continue;
+        }
+        for (const side of [-1, 1]) {
+          if (inMedian(net, road, (s + next) * .5, side)) continue;
+          const edge = side * (road.half + .62);
+          const foot = at(road, (s + next) * .5, edge);
+          if (clip && !clip(foot.x, foot.z) && !clip(center.x, center.z)) continue;
+          const hill = at(road, (s + next) * .5, edge + side * 2);
+          const rise = terrainHeight(hill.x, hill.z) - terrainHeight(foot.x, foot.z);
+          const wall = retaining && rise > .25;
+          const outerWall = parapet && (!retaining || near && rise < .10);
+          const rim = barrier || outerWall || railing;
+          const offset = edge + side * (wall && rim ? 1.1 : 0);
+          const far = !near && (side === -1 ? varied > .57 : varied < .82);
+          if (far && !wall) continue;
+
+          if (wall) roadsideRun(net, road, s, next, offset, .52, (p, span, grade) => {
+            const height = Math.min(2.65, rise * .88 + .62);
+            art.box(p, -.09, span, .50, height, masonry, grade);
+            art.box(p, height - .13, span + .015, .61, .13, coping, grade);
+            if (near && stone) {
+              const face = {...move(p, 0, -side * .254), dx: p.dx, dz: p.dz};
+              art.box(face, height * .5, span, .018, .035, coping, grade);
+            }
+          });
+          if (rim) roadsideRun(net, road, s, next, edge, barrier || outerWall ? .64 : .10, (p, span, grade) => {
+            if (barrier || outerWall) {
+              const height = barrier ? .79 : .69;
+              art.box(p, -.045, span, barrier ? .55 : .47, height, masonry, grade);
+              art.box(p, height - .08, span, barrier ? .36 : .56, .11, coping, grade);
+              return;
+            }
+            art.box(p, 1.08, span, .055, .055, metal, grade);
+            art.box(p, .49, span, .044, .045, metal, grade);
+            const spacing = near ? .37 : .61;
+            for (let t = -span / 2 + .07; t < span / 2; t += spacing) {
+              const post = {...move(p, t, 0), dx: p.dx, dz: p.dz};
+              const support = t < -.5 * span + .17;
+              const width = support ? .065 : .031;
+              const y = support ? .03 : .50;
+              art.box(post, y, width, width, 1.09 - y, metal, grade);
+            }
+          });
+          if (hedge && !wall) roadsideRun(net, road, s, next, edge + side * 1.26, .72, (p, span, grade) => {
+            art.box(p, -.03, span, .70, .59, foliage, grade);
+            art.box(p, .55, span - .05, .56, .25, foliage, grade);
+          });
+          if (planters && !wall && varied < (near ? .45 : .20)) {
+            const p = at(road, (s + next) * .5, edge + side * 1.93);
+            if (!furniture.reserve(p, .59, 2.2)) continue;
+            const ground = terrainHeight(p.x, p.z);
+            art.box(p, ground + .04, 1.28, .94, .44, masonry);
+            art.box(p, ground + .44, 1.36, 1.02, .10, coping);
+            art.box(p, ground + .52, 1.15, .78, .31, foliage);
+          }
+        }
+        s += near ? length : 13;
       }
     }
   }
@@ -771,6 +900,7 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
     }
   }
   installLamps(net, furniture);
+  profileStreetscape(net, art, furniture, clip);
   draw.flush();
   const arrays=group.children.filter(m=>m.material===draw.glows).map(m=>{
     const attr=m.geometry.attributes.color, codes=[];

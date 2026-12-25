@@ -1,0 +1,126 @@
+import {overpasses} from './overpasses.js'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import * as T from 'three'
+import {network} from './net.js'
+import {places,locate} from './places.js'
+import {photoStops,profiles} from './photo-roads.js'
+import {contactWorld} from './contact.js'
+import {medianSurface} from './medians.js'
+import {setTerrain} from './elevation.js'
+import {surface,foliage,streetTrees} from './world.js'
+import {roadside} from './roadside.js'
+import {landmarks} from './landmarks.js'
+import {junctions} from './junctions.js'
+import {trams} from './trams.js'
+import {streetTiles} from './streets.js'
+import {buildCity} from './buildings.js'
+import {crossing} from './tunnel.js'
+import {makeVehicle} from './vehicles.js'
+
+const data=JSON.parse(readFileSync('data.json'))
+const grid=gunzipSync(readFileSync('terrain.bin'))
+setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
+const net=network(data),stops=photoStops(net)
+assert.equal(stops.length,48)
+for(const field of ['road','url'])assert.equal(new Set(profiles.map(p=>p[field])).size,48)
+for(const stop of stops){
+ const p=stop.profile
+ assert(stop.d<55&&stop.e.r.en===p.road,p.road)
+ assert.equal(new URL(p.url).protocol,'https:')
+ assert(p.features.length>=3&&p.note&&p.spot&&p.sign.length===2,p.road)
+ for(const c of [p.wall,p.glass,p.accent])assert(/^#[\da-f]{6}$/i.test(c))
+}
+console.log('48 photo sources, road positions and scenery profiles checked')
+if(!process.argv.includes('--scene'))process.exit(0)
+// Geometry smoke test without a GPU. No image assertions use this mock canvas.
+const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get(t,k){return t[k]??(()=>{})}})
+globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})}
+const world=new T.Group(),scene=new T.Scene()
+scene.add(world)
+const ground=surface(world,data),green=foliage(world,streetTrees(data,net).concat(ground.woods)),streets=streetTiles(world,data)
+const walk=junctions(world,data),tram=trams(world,data,net),signs=roadside(world,data,stops)
+const viaducts=overpasses(world,data,stops)
+const omitted=landmarks(world,data)
+const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)),data.roads.filter(r=>!r.tunnel))
+const cross=crossing(scene,data),hero=makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
+let total=0,blocked=[],worst=0
+const samples=process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...places.map(p=>locate(net,p))]:stops
+for(const n of samples){
+ const {e,t}=n
+ const p={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
+ const {x,z}=p
+ ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
+ const under=cross(p,n,world,{cars:[]})
+ const start=performance.now()
+ collisions.refresh(x,z,under,true)
+ const elapsed=performance.now()-start
+ const init=collisions.blocked(p,x,z,p.ang,under)
+ if(init)blocked.push(n.profile?.road||e.r.en)
+ const t0=performance.now()
+ for(let j=0;j<30;j++){
+  const prev={...p}
+  p.x+=e.dx*.065;p.z+=e.dz*.065
+  collisions.move(p,prev,under,1/75)
+ }
+ const dt=(performance.now()-t0)/30
+ total+=dt;worst=Math.max(worst,dt)
+ console.log(n.profile?.road||e.r.en,init?'BLOCKED':'ok',Math.hypot(p.x-x,p.z-z).toFixed(2),elapsed.toFixed(1),dt.toFixed(3))
+}
+if(samples.length)console.log('Blocked starts',blocked,'avg/max ms',total/samples.length,worst)
+assert.equal(blocked.length,0)
+
+if(process.argv.includes('--drive')){
+ function load(x,z){
+  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
+ }
+ let failures=0
+ for(const [x,z,inward] of [[1091.82,1092.61,true],[1322.13,2915.56,true],[1082.03,1095.89,false],[1333.98,2922.32,false]]){
+  load(x,z)
+  const {e,t}=net.nearest(x,z,null,e=>e.r.tunnel)
+  let q,failed=false
+  for(let i=-32;i<=32;i+=.1){
+   const pose=net.pose(e,t+i,net.lane(e,0))
+   const under=inward?i>=0:i<=0
+   cross(pose,{e:{r:{tunnel:under,en:'Cross-Harbour Tunnel'}}},world,{cars:[]})
+   collisions.refresh(pose.x,pose.z,under,i===-32)
+   const p={v:8,len:4.63,side:0,spin:0,...q,...pose}
+   const impact=collisions.move(p,q||pose,under,1/80)
+   if(impact>0||Math.hypot(pose.x-p.x,pose.z-p.z)>.03){
+    console.log('Blocked at portal',x,z,i,pose,impact)
+    failed=true;failures++;break
+   }
+   q=p
+  }
+  if(!failed)console.log('Portal clear',x,z)
+ }
+ // Drive from an actual road across a low urban pavement and back.
+ const stop=stops[0]
+ load(stop.x,stop.z)
+ cross(stop,stop,world,{cars:[]})
+ let success=false
+ for(const e of net.around(stop.x,stop.z).filter(e=>e.r.en==='Nathan Road'&&e.len>8)){
+  if(success)break
+  for(let offset=2;offset<e.len;offset+=2){
+   const start=net.pose(e,offset,0)
+   collisions.refresh(start.x,start.z,false,true)
+   const p={...start,v:6,side:0,len:4.63,spin:0,ang:e.ang-Math.PI/2}
+   let peak=0,hit=false
+   const n=Math.ceil((e.r.w/2+2.55)/.075)
+   for(let i=0;i<2*n;i++){
+    const prev={...p},direction=i<n?1:-1
+    p.x+=direction*e.dz*.075;p.z-=direction*e.dx*.075
+    if(collisions.move(p,prev,false,1/80)||Math.hypot(p.x-prev.x,p.z-prev.z)<.074){hit=true;break}
+    peak=Math.max(peak,p.lift)
+   }
+   if(!hit&&peak>.127&&p.lift<.003){
+    success=true
+    console.log('Nathan Road sidewalk round trip',start,'lift',peak,'distance each way',n*.075)
+    break
+   }
+  }
+ }
+ assert(success)
+ assert.equal(failures,0)
+}

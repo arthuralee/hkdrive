@@ -36,7 +36,7 @@ export function crossing(scene,data){
  for(const r of data.roads.filter(r=>r.tunnel)){
   for(let i=1;i<r.p.length;i++){
    let [x,z]=r.p[i-1],[X,Z]=r.p[i],len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,a=Math.atan2(dx,-dz),half=r.w/2+.43
-   const floor=station=>boreHeight(x+dx*station,z+dz*station)
+   const floor=station=>boreHeight(x+dx*station,z+dz*station)-.155
    const elevations=new Map()
    function elevation(station){
     if(!elevations.has(station))elevations.set(station,floor(station))
@@ -88,6 +88,8 @@ export function crossing(scene,data){
  for(let {root,items} of buckets.values()){
   const batch=new T.InstancedMesh(box,mat,items.length)
   items.forEach(([m,c],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(c))})
+  batch.userData.solid=true
+  batch.userData.bore=true
   root.add(batch)
  }
  return (p,n,world,traffic)=>{

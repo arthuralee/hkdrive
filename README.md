@@ -26,11 +26,11 @@ The build copies the seven PCM samples from `sfx/`. The optional audio regressio
 
 ## Driving physics
 
-Steer across a surface median to change carriageways. The game infers passable dividers from nearby parallel roads, mapped land, and building footprints. The wheels follow the asphalt, grass or curb height. The tunnel bores stay separate. Navigation and AI traffic still follow the directed graph.
+You can drive across open sidewalks, grass and low dividers. The tyres sample map heights and cast rays against nearby meshes, with four suspension patches for lift, pitch and roll. The car body tests for contact against the triangles of solid scenery at increments of at most 14 cm. Low objects can clear the bumper. Walls, poles and railings block motion. Billboard trees use approximate trunk cylinders. The tunnel has a separate collision layer. Water recovery returns the vehicle to a lane. GPS and normal traffic follow the directed graph.
 
-Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. The game uses approximate weights and planar collisions, with no body deformation.
+Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. A body mesh intersection triggers vehicle impacts. The impulse response uses approximate weights and rectangular footprints in the horizontal plane. There is no body deformation.
 
-Run `node median-check.mjs`, `node impacts-check.mjs` and `node traffic-check.mjs` for surface, impulse, and traffic integration checks.
+Run `node contact-check.mjs`, `node median-check.mjs`, `node impacts-check.mjs` and `node traffic-check.mjs` for surface, impulse, and traffic integration checks.
 
 ## What is mapped
 
@@ -39,6 +39,12 @@ Centerlines, carriageway directions, intersections, many lane counts, road names
 The route planner uses a directed graph and simple way-to-way turn restrictions. It omits conditional rules, vehicle-specific rules, restrictions via multiple ways and legal driving checks. It is a game, unsuitable for real navigation. The map includes signal nodes, crossing polygons and paths, tram tracks, stops, MTR entrances and pedestrian bridges. Nearby station names are inferred when needed. Signal timing, lane paint, widths where absent, junction furniture, district labels, traffic behavior, trees, architecture and distant vistas are approximate. The trams and pedestrians are animated scenery and can overlap vehicles.
 
 ## Visual references
+
+Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road from a nearby lane. Use the arrows to switch roads and the photo link to compare the source. Driving switches back to your normal camera. Direct links work by road name, for example `/?road=Nathan%20Road`.
+
+The three regional photo lists cover 48 selected roads. Each uses a representative view of a section or adjoining landmark. The profiles control facade treatments, signs, vegetation, roadside fixtures and selected structures. Views and buildings are approximate, and photos span different years. The complete reference list is in `dist/credits.txt`.
+
+Run `node photo-check.mjs --scene --all` for road profiles, lane placement and starting clearance. Use `node photo-check.mjs --scene --drive` for the four tunnel approaches and the Nathan Road sidewalk crossing.
 
 Original models draw on views of the SOGO crossing and frontage, the Central station entrance, Argyle Centre, Queensway and the tunnel approaches. The game embeds no reference photographs.
 
