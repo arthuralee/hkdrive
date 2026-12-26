@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {wetness} from './weather.js'
 import {nightFactor} from './world.js'
+import {roadLayoutSamples,roadLayoutStep} from './road-layout.js'
 
 let grain
 function roadGrain(){
@@ -40,31 +41,134 @@ function roadGrain(){
 const positionDeclaration='varying vec3 roadPosition;\n'
 const setPosition='#include <begin_vertex>\nroadPosition=(modelMatrix*vec4(transformed,1.)).xyz;'
 
-function install(material,key,source,extra=''){
+function install(material,key,source,{vertex='',assignment='',fragment='',uniforms={}}={}){
  material.onBeforeCompile=shader=>{
   shader.uniforms.roadGrain={value:roadGrain()}
   shader.uniforms.roadWetness=wetness
   shader.uniforms.roadNight=nightFactor
-  shader.vertexShader=positionDeclaration+extra+shader.vertexShader.replace('#include <begin_vertex>',setPosition)
-  shader.fragmentShader=positionDeclaration+
+  Object.assign(shader.uniforms,uniforms)
+  shader.vertexShader=positionDeclaration+vertex+shader.vertexShader.replace('#include <begin_vertex>',setPosition+assignment)
+  shader.fragmentShader=positionDeclaration+fragment+
    'uniform sampler2D roadGrain; uniform float roadWetness; uniform float roadNight;\n'+
    shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n'+source)
  }
  material.customProgramCacheKey=()=>key
 }
 
-export function roadSurface(material){
- install(material,'detailed-asphalt',`
+const layoutFunctions=`
+ float roadHash(vec2 p){
+  vec3 q=fract(vec3(p.xyx)*.1031);
+  q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+ }
+ float roadLine(float distanceToLine,float width,float aa){
+  return 1.-smoothstep(width,width+aa,distanceToLine);
+ }
+ float roadRepeat(float value,float period){
+  return abs(fract(value/period+.5)-.5)*period;
+ }
+`
+
+export function roadSurface(material,{layout,x,z,deck=false}={}){
+ const options=deck?{
+  vertex:'attribute vec3 roadCoordinates; varying vec3 roadLocal;\n',
+  assignment:'\nroadLocal=roadCoordinates;',
+  fragment:'varying vec3 roadLocal;\n'+layoutFunctions
+ }:layout?{
+  fragment:'uniform sampler2D roadLayout; uniform vec2 roadOrigin;\n'+layoutFunctions,
+  uniforms:{roadLayout:{value:layout},roadOrigin:{value:new T.Vector2(x,z)}}
+ }:{fragment:layoutFunctions}
+ install(material,deck?'deck-surface':layout?'surveyed-road':'unmapped-road',`
   vec2 pos=roadPosition.xz;
-  vec4 detail=texture2D(roadGrain,pos*.72);
-  float age=texture2D(roadGrain,vec2(pos.x+pos.y*.41,pos.y-pos.x*.41)*.023).r;
-  float work=texture2D(roadGrain,pos*.091+vec2(.74,.54)).r;
-  float aggregate=(detail.g-.5)*.15+(detail.b-.43)*.17;
-  float wash=smoothstep(.23,.75,age);
-  float darker=smoothstep(.56,.72,work);
-  diffuseColor.rgb *= vec3(.96,1.00,1.015)*(.75+.40*wash-.15*darker+aggregate);
+  vec4 grain=texture2D(roadGrain,pos*.83);
+  float weathering=texture2D(roadGrain,pos*.094+vec2(.73,.51)).r;
+  float age=texture2D(roadGrain,vec2(pos.x+pos.y*.41,pos.y-pos.x*.41)*.021).r;
+  float fleck=(grain.g-.5)*.12+(grain.b-.43)*.12;
+  vec3 local=vec3(0.);
+  ${deck?'local=roadLocal;':layout?`
+   vec2 tile=(pos-roadOrigin)/${roadLayoutStep.toFixed(1)};
+   vec4 cell=texture2D(roadLayout,tile/${roadLayoutSamples.toFixed(1)});
+   vec2 offset=(fract(tile)-.5)*${roadLayoutStep.toFixed(1)};
+   vec2 dir=vec2(cos(cell.z),sin(cell.z));
+   local=vec3(cell.xy+vec2(dot(offset,dir),dot(offset,vec2(-dir.y,dir.x))),cell.w);
+  `:''}
+  float profile=floor(local.z*.25);
+  vec3 asphalt=vec3(.080,.082,.088);
+  if(profile==1.)asphalt=vec3(.057,.061,.066);
+  if(profile==2.)asphalt=vec3(.104,.102,.099);
+  if(profile==5.)asphalt=vec3(.075,.078,.084);
+  vec3 roadColor=asphalt*(.83+.31*age+.23*(weathering-.5)+fleck);
+  float concrete=step(2.5,profile)*(1.-step(3.5,profile));
+  if(profile==4.)concrete=(1.-smoothstep(1.9,2.1,abs(local.y)))*.86;
+  float pitch=fract(local.z)*16.;
+  float aligned=step(.1,pitch);
+  float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
+  float detailFade=1.-smoothstep(.16,.72,footprint);
+  if(aligned>.5){
+   float along=local.x;
+   float across=local.y;
+   float centerLane=step(1.5,mod(floor(local.z),4.));
+   float laneNumber=across/pitch+centerLane*.5;
+   float lane=fract(laneNumber)-.5;
+   float laneIndex=floor(laneNumber);
+   float lateral=abs(lane)*pitch;
+   float aa=clamp(footprint*.46,.006,.19);
+   float tyre=1.-smoothstep(.19,.39,abs(lateral-min(.77,pitch*.29)));
+   float wheelWear=tyre*(.46+.54*smoothstep(.26,.71,weathering));
+   float seamNoise=(grain.r-.46)*.040;
+   float longSeam=roadLine(abs((.5-abs(lane))*pitch+seamNoise),.018,aa);
+   float transverse=roadRepeat(along+laneIndex*.13,5.1);
+   float joint=roadLine(abs(transverse+seamNoise),.024,aa);
+   float panel=roadHash(vec2(floor((along+laneIndex*.13+2.55)/5.1),laneIndex));
+   vec3 cement=vec3(.223,.220,.201)*(.92+.18*panel+.15*age+fleck*.61);
+   cement*=1.-.49*max(joint,longSeam)*detailFade-.18*wheelWear;
+   roadColor=mix(roadColor*(1.-.16*wheelWear-.14*longSeam*detailFade),cement,concrete);
+
+   // Whole-lane paving varies over longer runs than utility reinstatement.
+   float resurfacing=floor(along/47.);
+   float pave=roadHash(vec2(resurfacing,laneIndex+41.));
+   float cut=roadRepeat(along,47.);
+   ${deck?'roadColor*=1.-.42*roadLine(roadRepeat(along,29.),.036,aa)*detailFade;':''}
+   roadColor=mix(roadColor,roadColor*(.68+.50*pave),
+    (1.-concrete)*step(.73,pave)*smoothstep(.0,.13,cut));
+   roadColor*=1.-.20*roadLine(cut,.014,aa)*step(.73,pave)*detailFade;
+
+   if(detailFade>.001){
+    float station=floor(along/23.);
+    float repair=roadHash(vec2(station+29.,laneIndex));
+    float busy=profile==5.? .44 : .75;
+    float patchX=mod(along,23.)-(4.+repair*14.);
+    float patchY=lane*pitch-(repair-.62)*.86;
+    float torn=(weathering-.45)*.52+(grain.r-.46)*.16;
+    float patchWidth=min(1.18,pitch*.38)*(.48+.55*repair);
+    float patchLength=1.0+5.4*repair;
+    float patchEdge=max(abs(patchX)-patchLength,abs(patchY+patchX*.029)-patchWidth)+torn;
+    float patchFace=(1.-smoothstep(-aa,aa,patchEdge))*step(busy,repair)*detailFade;
+    float bitumen=roadLine(abs(patchEdge),.048,aa)*step(busy,repair)*detailFade;
+    vec3 reinstated=mix(roadColor*.66,roadColor*1.42,step(.85,repair)*(1.-concrete));
+    roadColor=mix(roadColor,reinstated,patchFace*.82);
+    roadColor*=1.-bitumen*.32;
+
+    ${deck?'':`
+    float coverCell=floor(along/18.);
+    float coverSeed=roadHash(vec2(coverCell+72.,laneIndex));
+    if(coverSeed>.66){
+     vec2 cover=vec2(mod(along,18.)-(2.+coverSeed*14.),lane*pitch+(coverSeed-.80)*1.6);
+     float roundCover=step(.82,coverSeed);
+     float edge=mix(max(abs(cover.x)*.81,abs(cover.y)),length(cover),roundCover)-.325;
+     float lid=1.-smoothstep(-aa,aa,edge);
+     float rim=roadLine(abs(edge),.024,aa);
+     float pattern=roadLine(roadRepeat(cover.x+cover.y,.085),.009,aa)
+                  *roadLine(roadRepeat(cover.x-cover.y,.085),.015,aa);
+     vec3 iron=vec3(.043,.044,.042)*(.64+.65*grain.g+.50*pattern);
+     roadColor=mix(roadColor,iron,lid*detailFade);
+     roadColor*=1.-rim*.33*detailFade;
+    }`}
+   }
+  }
+  diffuseColor.rgb*=roadColor;
   if(roadWetness>.001){
-   float puddles=smoothstep(.38,.64,work+detail.r*.14);
+   float puddles=smoothstep(.38,.64,weathering+grain.r*.14);
    vec3 eye=normalize(cameraPosition-roadPosition);
    float grazing=pow(1.-abs(eye.y),3.8);
    vec3 ray=reflect(-eye,vec3(0.,1.,0.));
@@ -72,20 +176,24 @@ export function roadSurface(material){
    float glint=pow(sun,mix(21.,100.,puddles))*mix(.09,.27,puddles);
    vec3 sky=mix(vec3(.34,.40,.48),vec3(.030,.060,.122),roadNight);
    diffuseColor.rgb=mix(diffuseColor.rgb,
-    diffuseColor.rgb*(.52-.15*puddles)+sky*grazing*(.19+.24*puddles)+
+    diffuseColor.rgb*(.55-.16*puddles)+sky*grazing*(.19+.24*puddles)+
     glint*vec3(.85,.80,.71)*(1.-roadNight),roadWetness);
   }
- `)
+ `,options)
 }
 
 export function wornPaint(material){
  install(material,'worn-road-paint',`
   vec2 pos=roadPosition.xz;
-  vec4 chips=texture2D(roadGrain,pos*1.25);
-  float age=texture2D(roadGrain,pos*.14).r;
-  float missing=smoothstep(.57,.86,chips.b)*smoothstep(.47,.78,age);
-  diffuseColor.rgb*=max(.42,(.78+chips.g*.24)-missing*.62)*mix(.97,.77,roadWetness);
-  if(chips.b>.86 && age>.68)discard;
+  vec4 grit=texture2D(roadGrain,pos*1.45);
+  float coverage=texture2D(roadGrain,pos*.46+vec2(.31,.73)).r;
+  float fading=texture2D(roadGrain,pos*.115).r;
+  float paintWear=smoothstep(.35,.64,coverage)*smoothstep(.35,.66,fading);
+  float chipFade=1.-smoothstep(.08,.28,max(length(dFdx(pos)),length(dFdy(pos))));
+  float chip=smoothstep(.59,.84,grit.b)*smoothstep(.24,.55,coverage)*chipFade;
+  diffuseColor.rgb*=max(.50,.93+grit.g*.13-paintWear*.36-chip*.27)
+    *mix(.98,.77,roadWetness);
+  if(chip>.68 && fading>.43)discard;
  `)
 }
 

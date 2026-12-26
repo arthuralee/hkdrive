@@ -27,6 +27,16 @@ export function deckJoints(net){
   const w=Math.max(pavedHalf(a.e.r),pavedHalf(b.e.r))+Math.min(1.25,Math.max(0,turn-.22)*1.42)
   ends.set(n,{dx,dz,w,a:a.e.r,b:b.e.r})
  }
+ // San Shan Road changes from two to three lanes over a 2 m connector.
+ // Start its flare on the preceding span to clear the vehicle overhang
+ // in both outside lanes. Both neighbouring rails share this section.
+ for(const [n,joint] of ends){
+  if([joint.a.id,joint.b.id].includes(-1000064)&&[joint.a.id,joint.b.id].includes(-1000063)){
+   const link=legs.get(n).find(({e})=>e.r.id===-1000064).e
+   const next=ends.get(link.a===n?link.b:link.a)
+   if(next)joint.w=Math.max(joint.w,next.w)
+  }
+ }
  return {legs,ends}
 }
 export function sections(r,net,joints){

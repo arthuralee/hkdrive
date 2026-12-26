@@ -1,0 +1,496 @@
+import * as T from 'three'
+import {drapePolygon,drapeSegment} from './drape.js'
+import {wetness} from './weather.js'
+
+const PAVEMENT=.135
+const CELL=24
+const BRICK=/^(Ferry Street|Shau Kei Wan Road|Queen's Road East|King's Road|Spring Garden Lane|Tung Choi Street|Fa Yuen Street|Temple Street|Nathan Road|Portland Street|Pei Ho Street|Reclamation Street|Des Voeux Road Central|Johnston Road|To Kwa Wan Road|Shanghai Street)$/
+const VERGE=/^(?:(Stubbs|Peak|Magazine Gap|Deep Water Bay|Aberdeen Reservoir|Tai Tam|Big Wave Bay|Shek O|Mount Austin|Mount Parker) Road|Black['’]s Link)$/
+const AUTO=/^(motorway|trunk)(?:_link)?$/
+const clamp=(value,low,high)=>Math.max(low,Math.min(high,value))
+const mix=(a,b,t)=>a+(b-a)*t
+const cell=(x,z)=>Math.floor(x/CELL)+8192*Math.floor(z/CELL)
+const hash=(x,z)=>((Math.imul(Math.floor(x*47), 73856093)^Math.imul(Math.floor(z*47),19349663))>>>0)/4294967296
+
+function grid(){
+ const buckets=new Map()
+ function add(value,x,z,X,Z){
+  for(let i=Math.floor(x/CELL);i<=Math.floor(X/CELL);i++){
+   for(let j=Math.floor(z/CELL);j<=Math.floor(Z/CELL);j++){
+    const key=i+8192*j
+    let bucket=buckets.get(key)
+    if(!bucket)buckets.set(key,bucket=[])
+    bucket.push(value)
+   }
+  }
+ }
+ return {add,at:(x,z)=>buckets.get(cell(x,z))||[]}
+}
+
+export function footwayIndex(data){
+ const roads=grid(),crossings=grid()
+ for(const road of data.roads){
+  if(road.tunnel||road.deck)continue
+  const name=road.en||road.name||''
+  const style=BRICK.test(name)?'brick':VERGE.test(name)?'concrete':'standard'
+  let previous=road.p[0]
+  for(const end of road.p.slice(1)){
+   const [x,z]=previous,[X,Z]=end
+   const length=Math.hypot(X-x,Z-z)
+   previous=end
+   if(length<.04)continue
+   const half=road.w*.5,padding=half+2.5
+   roads.add({x,z,dx:(X-x)/length,dz:(Z-z)/length,length,half,style:name==='Lin Cheung Road'&&Math.hypot((x+X)/2+607,(z+Z)/2-542.4)<260?'plaza':style,highway:AUTO.test(road.kind),pairedDrains:name==='Aberdeen Reservoir Road'},
+     Math.min(x,X)-padding,Math.min(z,Z)-padding,Math.max(x,X)+padding,Math.max(z,Z)+padding)
+  }
+ }
+ for(const [,points] of data.paint||[]){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+  crossings.add(points,Math.min(...xs)-1.3,Math.min(...zs)-1.3,Math.max(...xs)+1.3,Math.max(...zs)+1.3)
+ }
+ function roadAt(x,z){
+  let distance=1.75,result
+  for(const road of roads.at(x,z)){
+   const rx=x-road.x,rz=z-road.z
+   const t=clamp(rx*road.dx+rz*road.dz,0,road.length)
+   const score=Math.abs(Math.hypot(rx-road.dx*t,rz-road.dz*t)-road.half)
+   if(score<distance){distance=score;result=road}
+  }
+  return result
+ }
+ function hasRoad(x,z){
+  return roads.at(x,z).some(road=>{
+   const rx=x-road.x,rz=z-road.z
+   const t=clamp(rx*road.dx+rz*road.dz,0,road.length)
+   return Math.hypot(rx-road.dx*t,rz-road.dz*t)<road.half-.28
+  })
+ }
+ return {roadAt,hasRoad,crossingsAt:crossings.at}
+}
+
+function canvasFor(draw){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=256
+ draw(canvas.getContext('2d'))
+ return canvas
+}
+
+function mapTexture(canvas){
+ const texture=new T.CanvasTexture(canvas)
+ texture.colorSpace=T.SRGBColorSpace
+ texture.wrapS=texture.wrapT=T.RepeatWrapping
+ texture.anisotropy=4
+ return texture
+}
+
+function aggregate(c,strength){
+ const img=c.getImageData(0,0,256,256)
+ for(let z=0;z<256;z++)for(let x=0;x<256;x++){
+  const i=(z*256+x)*4,n=(hash(x,z)*.7+hash(x+700,z-27)*.3-.5)*strength
+  for(let j=0;j<3;j++)img.data[i+j]+=n
+ }
+ c.putImageData(img,0,0)
+}
+
+export function sidewalkTexture(){
+ return mapTexture(canvasFor(c=>{
+  c.fillStyle='#a8a5a0'
+  c.fillRect(0,0,256,256)
+  for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+   const brightness=151+Math.round(26*hash(i,j))
+   c.fillStyle=`rgb(${brightness+3},${brightness+1},${brightness-3})`
+   c.fillRect(i*64+1,j*64+1,63,63)
+   c.fillStyle='rgba(234,232,225,.14)'
+   c.fillRect(i*64+1,j*64+1,1,63)
+  }
+  aggregate(c,27)
+ }))
+}
+
+export function footwayMaterial(){
+ const concrete = canvasFor(c=>{
+  c.fillStyle='#aaa8a1'
+  c.fillRect(0,0,256,256)
+  for(let i=0;i<60;i++){
+   const x=hash(i,11)*256,y=hash(i,70)*256,r=5+26*hash(i,33)
+   const gradient=c.createRadialGradient(x,y,0,x,y,r)
+   gradient.addColorStop(0,i%2?'#403a3435':'#d7d5cd4c')
+   gradient.addColorStop(1,'#88888800')
+   c.fillStyle=gradient
+   c.fillRect(x-r,y-r,r*2,r*2)
+  }
+  c.fillStyle='#827e73'
+  c.fillRect(0,0,1,256)
+  aggregate(c,42)
+ })
+ const brick = canvasFor(c=>{
+  c.fillStyle='#68615b'
+  c.fillRect(0,0,256,256)
+  for(let j=0;j<8;j++)for(let i=-1;i<5;i++){
+   const x=(i+(j%2)*.5)*64,y=j*32
+   const v=Math.round((hash(i,j)-.5)*31)
+   c.fillStyle=`rgb(${142+v},${94+v},${81+v})`
+   c.fillRect(x+1,y+1,62,30)
+   c.fillStyle='#d29d804a'
+   c.fillRect(x+2,y+1,60,1)
+  }
+  aggregate(c,25)
+ })
+ const plaza = canvasFor(c=>{
+  c.fillStyle='#726f69'
+  c.fillRect(0,0,256,256)
+  for(let j=0;j<8;j++)for(let i=-1;i<4;i++){
+   const x=(i+(j%2)*.5)*64
+   const v=128+Math.round(hash(i,j)*37)
+   c.fillStyle=`rgb(${v},${v+2},${v+3})`
+   c.fillRect(x+1,j*32+1,63,31)
+  }
+  aggregate(c,22)
+ })
+ const kerb = canvasFor(c=>{
+  c.fillStyle='#aaa79d'
+  c.fillRect(0,0,256,256)
+  for(let i=0;i<4;i++){
+   const v=154+Math.floor(hash(i,15)*19)
+   c.fillStyle=`rgb(${v+4},${v+2},${v-4})`
+   c.fillRect(i*64+1,0,63,256)
+  }
+  c.fillStyle='#625f53'
+  for(let i=0;i<4;i++)c.fillRect(i*64,0,2,256)
+  aggregate(c,45)
+ })
+ const drain = canvasFor(c=>{
+  c.fillStyle='#524d44'
+  c.fillRect(0,0,256,256)
+  c.fillStyle='#302e2a'
+  c.fillRect(9,18,238,220)
+  for(let y=25;y<230;y+=25){
+   c.fillStyle='#72695c'
+   c.fillRect(19,y,218,8)
+   c.fillStyle='#453e36'
+   c.fillRect(19,y+8,218,4)
+  }
+  c.fillStyle='#6b6055'
+  c.fillRect(117,12,15,232)
+  aggregate(c,20)
+ })
+ const tactile = canvasFor(c=>{
+  c.fillStyle='#aa8460'
+  c.fillRect(0,0,256,256)
+  for(let j=16;j<256;j+=32)for(let i=16;i<256;i+=32){
+   c.fillStyle='#785b40'
+   c.beginPath();c.arc(i+1,j+2,7,0,Math.PI*2);c.fill()
+   c.fillStyle='#c4a080'
+   c.beginPath();c.arc(i,j,6.5,0,Math.PI*2);c.fill()
+  }
+  aggregate(c,19)
+ })
+ // Tile borders repeat into the pad so the atlas can mipmap across joints.
+ const atlas=document.createElement('canvas'),step=288,pad=16
+ atlas.width=step*3;atlas.height=step*2
+ const context=atlas.getContext('2d')
+ for(const [i,canvas] of [kerb,concrete,brick,plaza,drain,tactile].entries()){
+  const x=(i%3)*step,y=Math.floor(i/3)*step
+  context.save()
+  context.beginPath();context.rect(x,y,step,step);context.clip()
+  for(let v=-1;v<=1;v++)for(let u=-1;u<=1;u++)context.drawImage(canvas,x+pad+256*u,y+pad+256*v)
+  context.restore()
+ }
+ const material=new T.MeshLambertMaterial({map:mapTexture(atlas),vertexColors:true,side:T.DoubleSide})
+ // The layer numbers follow canvas row order, starting at the top.
+ material.map.flipY=false
+ material.onBeforeCompile=shader=>{
+  shader.uniforms.edgeWetness=wetness
+  shader.vertexShader='attribute float footwayLayer; varying float footwayMap;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\nfootwayMap=footwayLayer;')
+  shader.fragmentShader='uniform float edgeWetness; varying float footwayMap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   vec2 shift=vec2(mod(floor(footwayMap+.5),3.),floor(floor(footwayMap+.5)/3.))*288.;
+   vec2 scale=vec2(256./864.,256./576.);
+   vec2 atlasUV=(shift+vec2(16.))/vec2(864.,576.)+fract(vMapUv)*scale;
+   diffuseColor*=textureGrad(map,atlasUV,dFdx(vMapUv)*scale,dFdy(vMapUv)*scale);
+   diffuseColor.rgb*=mix(1.,.73,edgeWetness);
+  `)
+ }
+ material.customProgramCacheKey=()=>'footway-atlas'
+ return material
+}
+
+// Radius cuts apply to matched asphalt and sidewalk corners. Identical arcs
+// in opposite ring order leave the original coverage and chunk seams intact.
+export function roundedFootwayCorners(chunk,openings,index){
+ const [x,z,sidewalk,asphalt,grass]=chunk
+ if(!sidewalk.length||!asphalt.length)return chunk
+ const key=p=>p.join(',')
+ const relative=(p,q)=>[q[0]-p[0],q[1]-p[1]]
+ const candidates=new Map(),matched=new Map()
+ for(const poly of sidewalk)for(const [part,ring] of poly.entries()){
+  const inward=Math.sign(ringArea(ring))*(part?-1:1)
+  for(const [i,p] of ring.entries()){
+   const a=ring[(i+ring.length-1)%ring.length],b=ring[(i+1)%ring.length]
+   const [ax,az]=relative(p,a),[bx,bz]=relative(p,b)
+   const first=Math.hypot(ax,az),second=Math.hypot(bx,bz)
+   const survey=p[0]===-2188.18&&p[1]===6743.05
+   if(!survey){
+    // Leave already smooth curves, tiny islands and vertices on tile seams.
+    if(first<3||second<3||ax*bx+az*bz<first*second*.16||(ax*bz-az*bx)*inward>=0)continue
+    if(p[0]-x<1.2||x+200-p[0]<1.2||p[1]-z<1.2||z+200-p[1]<1.2)continue
+    if(openings?.contains(...p,1.2)||index?.crossingsAt(...p).some(points=>points.some(q=>Math.hypot(...relative(p,q))<2.3)))continue
+    if(grass.some(poly=>nearGrass(poly,p)))continue
+   }
+   const distance=survey?2.65:Math.min(1.05,first*.15,second*.15)
+   const end=q=>p.map((value,j)=>mix(value,q[j],distance/Math.hypot(...relative(p,q))))
+   candidates.set(key(p),{a:key(a),b:key(b),first:end(a),second:end(b)})
+  }
+ }
+ if(!candidates.size)return chunk
+ function replace(polys,lookup,reversed){
+  return polys.map(poly=>poly.map(ring=>ring.flatMap((p,i)=>{
+   const candidate=lookup.get(key(p))
+   if(!candidate)return [p]
+   const a=key(ring[(i+ring.length-1)%ring.length]),b=key(ring[(i+1)%ring.length])
+   const forward=a===candidate.a&&b===candidate.b
+   const reverse=a===candidate.b&&b===candidate.a
+   if(reversed&&reverse)matched.set(key(p),candidate)
+   if(reversed?!reverse:!forward)return [p]
+   const {first,second}=candidate
+   const arc=Array.from({length:7},(_,j)=>{
+    const t=j/6,k=1-t
+    return p.map((value,j)=>k*k*first[j]+2*t*k*value+t*t*second[j])
+   })
+   return reverse?arc.reverse():arc
+  })))
+ }
+ const roads=replace(asphalt,candidates,true)
+ return matched.size?[x,z,replace(sidewalk,matched,false),roads,grass]:chunk
+}
+
+function nearGrass(poly,p){
+ let inside=false
+ for(const ring of poly){
+  let [ax,az]=ring.at(-1)
+  for(const [bx,bz] of ring){
+   const dx=bx-ax,dz=bz-az
+   const t=clamp(((p[0]-ax)*dx+(p[1]-az)*dz)/(dx*dx+dz*dz||1),0,1)
+   if(Math.hypot(p[0]-ax-dx*t,p[1]-az-dz*t)<1.2)return true
+   if((az>p[1])!==(bz>p[1])&&p[0]<ax+(p[1]-az)*dx/dz)inside=!inside
+   ax=bx;az=bz
+  }
+ }
+ return inside
+}
+
+function ringArea(ring){
+ let area=0,[x,z]=ring.at(-1)
+ for(const [X,Z] of ring){
+  area+=x*Z-X*z
+  x=X;z=Z
+ }
+ return area
+}
+
+function splitFace(poly,plane){
+ const inside=[],outside=[]
+ let p=poly.at(-1),d=plane(p)
+ for(const q of poly){
+  const e=plane(q)
+  if((d<0)!==(e<0)){
+   const t=d/(d-e)
+   const middle=p.map((v,i)=>mix(v,q[i],t))
+   inside.push(middle);outside.push(middle)
+  }
+  ;(e<0?outside:inside).push(q)
+  p=q;d=e
+ }
+ return [inside,outside]
+}
+
+export function footwayTile(index,x,z,openings,material){
+ const position=[],uv=[],color=[],triangles=[],layers=[]
+ const ramps=[]
+ function emit(id,piece){
+  const first=position.length/3
+  for(const [x,y,z,u,v,shade] of piece){
+   position.push(x,y,z);uv.push(u,v);color.push(shade,shade,shade);layers.push(id)
+  }
+  for(let j=2;j<piece.length;j++)triangles.push(first,first+j-1,first+j)
+ }
+ function face(id,points,wall=false){
+  function finish(piece){
+   if(openings)openings.clip(piece,p=>emit(id,p))
+   else emit(id,piece)
+  }
+  if(wall)finish(points)
+  else drapePolygon(points,finish)
+ }
+ function ring(ring,hole){
+  if(ring.length<3)return
+  const inward=Math.sign(ringArea(ring))*(hole?-1:1)
+  let distance=0
+  for(let i=0;i<ring.length;i++){
+   const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length]
+   const length=Math.hypot(bx-ax,bz-az)
+   if(length<.025)continue
+   const origin=distance
+   distance+=length
+   if(ax===bx&&(ax===x||ax===x+200)||az===bz&&(az===z||az===z+200))continue
+   const dx=(bx-ax)/length,dz=(bz-az)/length,nx=-dz*inward,nz=dx*inward
+   function join(a,b){
+    const edgeLength=Math.hypot(b[0]-a[0],b[1]-a[1])
+    if(edgeLength<.025)return 0
+    const ex=(b[0]-a[0])/edgeLength,ez=(b[1]-a[1])/edgeLength
+    return clamp((dz*ex-dx*ez)*inward/Math.max(.2,1+dx*ex+dz*ez),-.85,.85)
+   }
+   const startJoin=join(ring[(i+ring.length-1)%ring.length],ring[i])
+   const endJoin=join(ring[(i+1)%ring.length],ring[(i+2)%ring.length])
+   const road=index.roadAt((ax+bx)/2,(az+bz)/2)
+   const foot=(t,s,y,u,v,shade)=>[ax+dx*t+nx*s,y,az+dz*t+nz*s,u,v,shade]
+   function profile(t,s,y,u,v,shade){
+    const shift=t===0?startJoin*s:t===length?endJoin*s:0
+    return foot(t+shift,s,y,u,v,shade)
+   }
+   const rise=PAVEMENT
+   const bands=[]
+   if(road&&!road.highway){
+    const seen=new Set()
+    for(let t=0;t<=length+2;t+=4){
+     for(const points of index.crossingsAt(ax+dx*Math.min(t,length),az+dz*Math.min(t,length))){
+      if(seen.has(points))continue
+      seen.add(points)
+      const along=[],lateral=[]
+      for(const [px,pz] of points){
+       along.push((px-ax)*dx+(pz-az)*dz)
+       lateral.push((px-ax)*nx+(pz-az)*nz)
+      }
+      const near=Math.max(...lateral)
+      if(near< -1.12||near>.42)continue
+      const start=clamp(Math.min(...along)-.32,0,length)
+      const end=clamp(Math.max(...along)+.32,0,length)
+      if(end-start>.16)bands.push([start,end])
+     }
+    }
+   }
+   bands.sort((a,b)=>a[0]-b[0])
+   const merged=[]
+   for(const band of bands){
+    const previous=merged.at(-1)
+    if(previous&&band[0]-previous[1]<.8)previous[1]=Math.max(previous[1],band[1])
+    else merged.push(band)
+   }
+   const zones=merged.filter(([a,b])=>b-a>=1).map(([a,b])=>[a,Math.min(a+.42,(a+b)/2),Math.max(b-.42,(a+b)/2),b])
+   function top(t){
+    for(const [a,b,c,d] of zones){
+     if(t>=a&&t<=d)return mix(.027,rise,Math.abs(t-clamp(t,b,c))/.42)
+    }
+    return rise
+   }
+   const stops=[0,length,...zones.flat()].sort((a,b)=>a-b)
+   const stone=road?.style==='concrete'?.126:.205
+   for(let j=1;j<stops.length;j++){
+    const a=stops[j-1],b=stops[j]
+    if(b-a<.001)continue
+    const u=(origin+a)/3.6,v=(origin+b)/3.6
+    let prior
+    drapeSegment(foot(a,0,0,u,0,1),foot(b,0,0,v,0,1),p=>{
+     if(prior){
+      const t=(prior[0]-ax)*dx+(prior[2]-az)*dz,e=(p[0]-ax)*dx+(p[2]-az)*dz
+      const low=road?-.055:(prior[1]<25?-2-prior[1]:-.14)
+      const end=road?-.055:(p[1]<25?-2-p[1]:-.14)
+      const q=(v,offset,shade)=>[v[0],v[1]+offset,v[2],v[3],.42,shade]
+      face(0,[q(prior,low,.68),q(p,end,.68),q(p,top(e)-(road?.022:0),.85),q(prior,top(t)-(road?.022:0),.85)],true)
+     }
+     prior=p
+    })
+    if(!road)continue
+    const cap=top((a+b)/2)<rise-.01?foot:profile
+    face(0,[cap(a,0,top(a)-.022,u,0,.88),cap(b,0,top(b)-.022,v,0,.88),cap(b,.044,top(b)+.009,v,.18,1.10),cap(a,.044,top(a)+.009,u,.18,1.10)])
+    face(0,[cap(a,.044,top(a)+.009,u,.18,1.10),cap(b,.044,top(b)+.009,v,.18,1.10),cap(b,stone,top(b)+.009,v,.4,.98),cap(a,stone,top(a)+.009,u,.4,.98)])
+   }
+   if(!road)continue
+   const gutter=road.highway?.18:road.style==='concrete'?.34:.30
+   const shade=.66+hash(ax,az)*.12
+   face(1,[profile(0,-.015,.006,origin/4,0,shade*.77),profile(length,-.015,.006,distance/4,0,shade*.77),profile(length,-gutter,.008,distance/4,.14,shade),profile(0,-gutter,.008,origin/4,.14,shade)])
+   const style=road.style
+   let width=style==='plaza'?8.5:style==='brick'?2.25:style==='concrete'?1.25:0
+   if(width&&!road.highway){
+    // Keep the paving lane clear of opposing asphalt on narrow islands.
+    for(let t of [0,length*.5,length]){
+     for(let s=.5;s<=width;s+=.45){
+      const [x,,z]=profile(t,s,0,0,0,1)
+      if(index.hasRoad(x,z)){width=s-.4;break}
+     }
+    }
+    const id=style==='plaza'?3:style==='brick'?2:1
+    const size=style==='concrete'?3:1.33
+    for(let j=1;j<stops.length;j++){
+     const a=stops[j-1],b=stops[j]
+     if(width<=stone||b-a<.001||top((a+b)/2)<rise-.01)continue
+     face(id,[profile(a,stone,PAVEMENT+.003,(origin+a)/size,stone/size,1),profile(b,stone,PAVEMENT+.003,(origin+b)/size,stone/size,1),
+      profile(b,width,PAVEMENT+.003,(origin+b)/size,width/size,1),profile(a,width,PAVEMENT+.003,(origin+a)/size,width/size,1)])
+    }
+   }
+   for(const [a,b,c,d] of zones){
+    const depth=.82
+    const at=(s,t)=>foot(s,t,mix(top(s),PAVEMENT,t/depth),s,.09+t,1)
+    for(const [l,r] of [[a,b],[b,c],[c,d]]){
+     if(r-l<.001)continue
+     const patch=[at(l,0),at(r,0),at(r,depth),at(l,depth)]
+     face(1,patch)
+     if(l===b&&r===c){
+      const pad=(s,t)=>foot(s,t,mix(top(s),PAVEMENT,t/depth)+.003,s/.56,t/.56,.95)
+      face(5,[pad(l,stone),pad(r,stone),pad(r,.66),pad(l,.66)])
+     }
+    }
+    ramps.push({minX:Math.min(ax+dx*a,ax+dx*d)+Math.min(0,nx*depth),maxX:Math.max(ax+dx*a,ax+dx*d)+Math.max(0,nx*depth),
+     minZ:Math.min(az+dz*a,az+dz*d)+Math.min(0,nz*depth),maxZ:Math.max(az+dz*a,az+dz*d)+Math.max(0,nz*depth),
+     planes:[p=>(p[0]-ax)*dx+(p[2]-az)*dz-a,p=>d-(p[0]-ax)*dx-(p[2]-az)*dz,
+      p=>(p[0]-ax)*nx+(p[2]-az)*nz+1e-6,p=>depth-(p[0]-ax)*nx-(p[2]-az)*nz]})
+   }
+   const period=road.pairedDrains?16:style==='concrete'?27:21
+   const shift=hash(road.x,road.z)*period
+   for(let t=Math.ceil((origin+1-shift)/period)*period+shift-origin;t<length-1;t+=period){
+    if(zones.some(([a,,,d])=>t>a-.8&&t<d+.8))continue
+    const pair=road.pairedDrains||hash(ax+t*dx,az+t*dz)<.19
+    for(const center of pair?[t-.34,t+.34]:[t]){
+     face(4,[foot(center-.265,-.025,.017,0,0,1),foot(center+.265,-.025,.017,0,1,1),
+      foot(center+.265,-gutter+.024,.017,1,1,1),foot(center-.265,-gutter+.024,.017,1,0,1)])
+    }
+   }
+  }
+ }
+ function pavement(points,emit){
+  if(!ramps.length){emit(points);return}
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs)
+  let remaining=[points]
+  for(const ramp of ramps){
+   if(minX>ramp.maxX||maxX<ramp.minX||minZ>ramp.maxZ||maxZ<ramp.minZ)continue
+   const next=[]
+   for(let piece of remaining){
+    if(ramp.planes.some(plane=>piece.every(point=>plane(point)<0))){next.push(piece);continue}
+    for(const plane of ramp.planes){
+     const [inside,outside]=splitFace(piece,plane)
+     if(outside.length>=3)next.push(outside)
+     piece=inside
+     if(piece.length<3)break
+    }
+   }
+   remaining=next
+  }
+  remaining.forEach(emit)
+ }
+ function addTo(group){
+  if(!triangles.length)return
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  geometry.setAttribute('footwayLayer',new T.Float32BufferAttribute(layers,1))
+  geometry.setIndex(triangles)
+  geometry.computeVertexNormals()
+  const mesh=new T.Mesh(geometry,material)
+  mesh.name='Kerbs and footways'
+  mesh.receiveShadow=true
+  group.add(mesh)
+ }
+ return {ring,pavement,addTo}
+}

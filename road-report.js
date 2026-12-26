@@ -1,3 +1,4 @@
+import {tripod} from './road-cameras.js'
 // Build a portable report from the exact frames shown on the review page.
 // No WebGL, site cookies, remote scripts or image requests are needed to read it.
 function dataURL(blob){
@@ -23,9 +24,9 @@ export async function report(cards,progress,signal){
  summary{cursor:pointer}footer{margin-top:1em;display:flex;justify-content:space-between}
  @media(max-width:560px){body{font-size:13px}section{grid-template-columns:1fr}}
  @media print{body,p,small,a,b{background:white;color:black}header,footer{display:none}article{break-before:page;border:none;margin:0;padding:0}section{grid-template-columns:1fr 1fr;max-width:calc(122vh * var(--ratio))}}
- </style><header id="top"><h1>Hong Kong Drive · ${cards.length} roads</h1><p>Captured ${stamp.slice(0,16).replace('T',' ')} UTC · In-game views from nearby driving lanes. Framing and lighting are approximate.</p>
+ </style><header id="top"><h1>Hong Kong Drive · ${cards.length} roads</h1><p>Captured ${stamp.slice(0,16).replace('T',' ')} UTC · In-game views from dedicated cameras and nearby driving lanes. Framing and lighting are approximate.</p>
  <details open><summary>Road index</summary><nav>${cards.map(({row:r})=>'<a href="#road-'+r.id+'">'+r.id+' · '+html(r.road)+'</a>').join('')}</nav></details></header>`]
- for(const {row:r,result} of cards){
+ for(const [i,{row:r,result}] of cards.entries()){
   signal.throwIfAborted()
   const [photo,frame]=await Promise.all(['road-photos/'+r.id+'.webp',result.src].map(async url=>{
    const res=await fetch(url,{signal})
@@ -37,9 +38,9 @@ export async function report(cards,progress,signal){
   content.push(`<article id="road-${r.id}"><h2><b>${r.id}</b> · ${html(r.road)}</h2><p>${html(r.spot)}</p>
    <section style="--ratio:${r.width/r.height}"><figure>Reference photo<img loading="lazy" width="${r.width}" height="${r.height}" src="${photo}" alt="Reference photo"></figure>
    <figure>In game<img loading="lazy" width="${r.width}" height="${r.height}" src="${frame}" alt="In-game rendering"></figure></section>
-   <p>${html(r.note)}</p><small>Photo · <a href="${html(r.source)}">${html(r.credit)}</a>${r.licenses.map(l=>' · <a href="'+html(l.url)+'">'+html(l.name)+'</a>').join('')} · Resized for comparison</small>
-   <footer><a href="#top">Road index ↑</a>${r.id<cards.length?'<a href="#road-'+(r.id+1)+'">Next road →</a>':''}</footer></article>`)
-  progress(r.id)
+   <p>${html(r.note)}</p>${tripod(r.id)?'<p><b>Reframed</b> · '+html(tripod(r.id).framing)+'</p>':''}<small>Photo · <a href="${html(r.source)}">${html(r.credit)}</a>${r.licenses.map(l=>' · <a href="'+html(l.url)+'">'+html(l.name)+'</a>').join('')} · Resized for comparison</small>
+   <footer><a href="#top">Road index ↑</a>${i+1<cards.length?'<a href="#road-'+cards[i+1].row.id+'">Next road →</a>':''}</footer></article>`)
+  progress(i+1)
  }
  content.push('<p>© OpenStreetMap contributors · Map data under ODbL. Terrain adapted from Hong Kong Lands Department data. For private visual review.</p></html>')
  return new Blob(content,{type:'text/html;charset=utf-8'})

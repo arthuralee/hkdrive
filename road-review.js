@@ -1,3 +1,4 @@
+import {tripod} from './road-cameras.js'
 import {report} from './road-report.js'
 // A photographic field of view depends on the image diagonal, including
 // portrait orientation. Extremely long lenses need a wider view to see a
@@ -12,7 +13,7 @@ export function cameraFor(row,profile){
   pitch:profile.pitch??pitch[row.id]??(elevated[row.id]?-9:2),
   elevation:elevated[row.id]||1.85,
   fov:Math.max(31,Math.min(88,vertical)),
-  time:[17,23,26,68].includes(row.id)?'night':'day',rain:[17,18].includes(row.id)}
+  time:[17,23,26,68].includes(row.id)?'night':'day',rain:[17,18].includes(row.id),...tripod(row.id)}
 }
 
 const number=i=>String(i).padStart(2,'0')
@@ -35,7 +36,12 @@ export async function startReview(){
  css.rel='stylesheet';css.href='road-review.css'
  const styles=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject})
  document.head.append(css)
- const [rows]=await Promise.all([fetch('road-photos/index.json').then(r=>r.json()),styles])
+ const [catalog]=await Promise.all([fetch('road-photos/index.json').then(r=>r.json()),styles])
+ // Smaller export batches keep peak WebGL and decoded-image memory down.
+ const params=new URLSearchParams(location.search)
+ const part=Number(params.get('part')),ids=new Set((params.get('ids')||'').split(',').map(Number))
+ const selection=catalog.filter(r=>ids.has(r.id))
+ const rows=selection.length?selection:Number.isInteger(part)&&part>=1&&part<=Math.ceil(catalog.length/21)?catalog.slice((part-1)*21,part*21):catalog
  document.title='Road comparisons · Hong Kong Drive'
  document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,viewport-fit=cover'
  document.body.style.touchAction='auto'
@@ -52,12 +58,12 @@ export async function startReview(){
  <button data-layout="swipe" aria-pressed="false" aria-label="Slider">${wipe}<span>Slider</span></button>
  <button data-layout="stack" aria-pressed="false" aria-label="Stack views">${side}<span>Stack</span></button>
  </div>
- <button class="export" title="Prepare offline HTML report for all 83 roads" aria-label="Prepare offline HTML report">${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>')}<span>Report</span></button>
+ <button class="export" title="Prepare offline HTML report for ${rows.length} roads" aria-label="Prepare offline HTML report">${icon('<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>')}<span>Report</span></button>
  <nav aria-label="Browse roads"><button class="back" aria-label="Previous road">${left}</button><output></output><button class="next" aria-label="Next road">${right}</button></nav>
  </div><div class="progress"></div></header>
- <div class="job" hidden><span aria-live="polite"></span><a hidden download="Hong-Kong-Drive-83-roads.html">Save HTML</a><button>Cancel</button></div>
+ <div class="job" hidden><span aria-live="polite"></span><a hidden download="Hong-Kong-Drive-${rows[0].id}-${rows.at(-1).id}-roads.html">Save HTML</a><button>Cancel</button></div>
  <section></section>
- <footer>Views are rendered from nearby driving lanes. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
+ <footer>Views use either a dedicated camera or a nearby driving lane. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
  <dialog aria-label="Find a road"><form method="dialog">${search}<input type="search" placeholder="Search by road, place or number" aria-label="Search by road, place or number" autocomplete="off"><button aria-label="Close search" value="">×</button></form><div class="matches"></div></dialog>`
  const find=s=>root.querySelector(s)
  const list=find('section'),head=find('header'),dialog=find('dialog'),input=find('input'),matches=find('.matches')
@@ -110,6 +116,12 @@ export async function startReview(){
   get('h2 span').textContent=row.road
   get('.heading p').textContent=row.spot
   get('details p').textContent=row.note
+  const framing=tripod(row.id)?.framing
+  if(framing){
+   const note=document.createElement('p');note.textContent=framing
+   get('details').append(note)
+   get('.sim figcaption').textContent='In game · Reframed'
+  }
   get('.real img').alt='Reference photo of '+row.road
   get('.sim img').alt='Hong Kong Drive rendering of '+row.road
   get('.real img').onerror=()=>{get('.real img').alt='Photo unavailable. Open the source below.'}
@@ -127,7 +139,7 @@ export async function startReview(){
   find('output').textContent=number(i+1)+' / '+rows.length
   find('.progress').style.width=(i+1)/rows.length*100+'%'
   find('.back').disabled=i===0;find('.next').disabled=i===rows.length-1
-  if(location.hash!=='#'+(i+1))history.replaceState(null,'','#'+(i+1))
+  if(location.hash!=='#'+rows[i].id)history.replaceState(null,'','#'+rows[i].id)
  }
  function go(i){
   if(!cards[i])return
@@ -229,14 +241,15 @@ export async function startReview(){
  addEventListener('resize',()=>go(current))
  addEventListener('hashchange',()=>go(initial()))
  go(current)
- return {current:()=>current,connect(all,capture){
-  stops=all;render=capture
+ return {current:()=>rows[current].id-1,connect(all,capture){
+  stops=rows.map(row=>all[row.id-1]);render=capture
   cards.forEach((c,i)=>{
    if(c.row.road!==stops[i]?.profile.road)throw Error('Photo profile mismatch at '+c.row.road)
    c.zh.textContent=stops[i].e.r.zh||''
    c.status.textContent='Preparing view…'
   })
   go(current)
+  if(params.get('report')==='1')find('.export').click()
  },failed(){
   unavailable=true;closeReport();find('.export').disabled=true
   for(const c of cards)if(!c.done)c.status.innerHTML='Game unavailable. Check WebGL and <a href="">reload</a>.'

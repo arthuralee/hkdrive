@@ -545,10 +545,10 @@ function harbour(m) {
     f.block(0,y+.52,72,.40,.17,0x434747,.06)
   }
   f.sign(-13.7,8.33,14,1.32,['海港城  HARBOUR CITY'],'#b59a66','#f5ebcf',.38,.13)
-  for(const [v,c] of [[15,0xa73534],[31,0xb03935],[49,0x877f68]]) bus(m,-6.84,v,c)
-  const y=m.ground(5.9,17)
-  m.block(5.9,y+1.64,17,.096,3.28,.096,frame)
-  m.sign(5.9,y+3.27,17,.98,1.13,['九巴','KMB'],'#ad3231','#fff3dc',-.15,.15)
+  // Leave the footway open. Buses come from the traffic simulation.
+  const y=m.ground(5.9,-18)
+  m.block(5.9,y+1.64,-18,.096,3.28,.096,frame)
+  m.sign(5.9,y+3.27,-18,.98,1.13,['九巴','KMB'],'#ad3231','#fff3dc',-.15,.15)
 }
 
 function boundary(m, stop, data) {

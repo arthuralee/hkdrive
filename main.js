@@ -437,10 +437,11 @@ async function main(){
    // tiles first so the result is independent of scroll speed and order.
    return (await gallery).connect(stops,(stop,view,size)=>{
     const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2)))
-    const y=floorFor(stop.e)(pos.x,pos.z)+view.elevation
+    const x=pos.x+(view.east??0),z=pos.z+(view.south??0)
+    const y=(view.east!=null?height(x,z):floorFor(stop.e)(x,z))+view.elevation
     const angle=view.heading*Math.PI/180
-    view.eye=[pos.x,y,pos.z]
-    view.aim=[pos.x+15*Math.sin(angle),y+15*Math.tan(view.pitch*Math.PI/180),pos.z-15*Math.cos(angle)]
+    view.eye=[x,y,z]
+    view.aim=[x+15*Math.sin(angle),y+15*Math.tan(view.pitch*Math.PI/180),z-15*Math.cos(angle)]
     city.update(pos.x,pos.z,Infinity)
     streets(pos.x,pos.z,0,Infinity)
     return capture({...stop,view},size)

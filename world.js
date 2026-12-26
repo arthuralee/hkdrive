@@ -1,16 +1,18 @@
 import {rampOpenings} from './ramp-openings.js'
 import {roadSurface} from './road-surface.js'
+import {roadLayout} from './road-layout.js'
 import {sunset,wetness} from './weather.js'
 import {eastContext} from './east-context.js'
 export const nightFactor={value:0}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
 import {height} from './elevation.js'
+import {footwayIndex,footwayMaterial,footwayTile,roundedFootwayCorners,sidewalkTexture} from './footways.js'
 import {aberdeenAlignment} from './aberdeen.js'
 import {horizon} from './horizon.js'
 import * as T from 'three'
 import earcut from 'earcut'
-import {drapePolygon,drapeSegment} from './drape.js'
+import {drapePolygon} from './drape.js'
 let seed=401
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 function paint(w,h,fn){
@@ -86,16 +88,11 @@ export function environment(scene,world,data){
   }
  }
 }
-function texture(type){
+function grassTexture(){
  return paint(512,512,(c,w,h)=>{
-  c.fillStyle=['#56565a','#b7afa7','#6b8c51'][type];c.fillRect(0,0,w,h)
-  if(type===1)for(let j=-1;j<17;j++)for(let i=-1;i<9;i++){c.fillStyle='rgba(90,65,55,'+rand()*.19+')';let x=(i+j%2*.5)*64;c.fillRect(x,j*32,64,32);c.strokeStyle='#867e76';c.strokeRect(x,j*32,64,32)}
-  if(type===0)for(let i=0;i<320;i++){
-   const x=rand()*512,y=rand()*512,r=4+rand()*100,g=c.createRadialGradient(x,y,0,x,y,r)
-   g.addColorStop(0,rand()<.5?'#10101619':'#c7c2ac11');g.addColorStop(1,'#77777700');c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
-  }
-  let im=c.getImageData(0,0,w,h)
-  for(let i=0;i<im.data.length;i+=4){let n=(rand()+rand()-1)*(type===1?13:34);for(let j=0;j<3;j++)im.data[i+j]+=n}
+  c.fillStyle='#6b8c51';c.fillRect(0,0,w,h)
+  const im=c.getImageData(0,0,w,h)
+  for(let i=0;i<im.data.length;i+=4){const n=(rand()+rand()-1)*34;for(let j=0;j<3;j++)im.data[i+j]+=n}
   c.putImageData(im,0,0)
  })
 }
@@ -127,49 +124,38 @@ function portalOpenings(materials,portals){
 }
 
 export function surface(scene,data){
- let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
+ const mats=[null,sidewalkTexture(),grassTexture()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
  roadSurface(mats[0])
+ const layoutFor=roadLayout(data.roads)
  const ramps=rampOpenings(data)
  scene.userData.asphalt=mats[0]
  const east=eastContext(scene)
  hills(data,mats[1],mats[2].map)
+ const footways=footwayIndex(data),edgeMaterial=footwayMaterial()
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
-  const [x,z,s,a,gr]=chunk,g=new T.Group
+  const [x,z]=chunk,g=new T.Group
   const openings=ramps?.intersects(x,z,200)?ramps:null
+  const [,,s,a,gr]=roundedFootwayCorners(chunk,openings,footways)
   const nearby=portals.filter(({p,length,half})=>p.x>x-length-half&&p.x<x+200+length+half&&p.z>z-length-half&&p.z<z+200+length+half)
-  const materials=portalOpenings([...mats,curb],nearby)
+  const layout=a.length?layoutFor(x,z):null
+  const asphalt=layout?mats[0].clone():mats[0]
+  if(layout)roadSurface(asphalt,{layout,x,z})
+  const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
+  const footway=footwayTile(footways,x,z,openings,materials[3])
+  for(const poly of s)for(const [i,ring] of poly.entries())footway.ring(ring,i>0)
+  if(layout)g.userData.roadLayout={layout,asphalt}
   if(nearby.length)g.userData.portalMaterials=materials
   for(const [kind,list] of [a,s,gr].entries()){
    if(!list.length)continue
-   let pos=[],uv=[],idx=[],edges=[]
+   const pos=[],uv=[],idx=[]
    const y=[0,.135,.145][kind],scale=[7,5,6][kind]
-   function addCurb(ax,az,bx,bz){
-    let previous
-    drapeSegment([ax,0,az],[bx,0,bz],([px,h,pz])=>{
-     if(previous){
-      const [u,v,w]=previous
-      // Carry exposed waterfront edges down to the waterline.
-      const low=v<25?-2:v-.14,end=h<25?-2:h-.14
-      const wall=[[u,low,w],[px,end,pz],[px,h+y,pz],[u,v+y,w]]
-      const emit=piece=>{for(let j=2;j<piece.length;j++)edges.push(...piece[0],...piece[j-1],...piece[j])}
-      if(openings)openings.clip(wall,emit)
-      else emit(wall)
-     }
-     previous=[px,h,pz]
-    })
-   }
    for(const poly of list){
     const holes=[],coords=[]
     for(const ring of poly){
      if(coords.length)holes.push(coords.length/2)
-     let [ax,az]=ring.at(-1)
-     for(const [px,pz] of ring){
-      coords.push(px,pz)
-      if(kind===1&&(px!==ax||px%200)&&(pz!==az||pz%200))addCurb(ax,az,px,pz)
-      ax=px;az=pz
-     }
+     for(const [px,pz] of ring)coords.push(px,pz)
     }
     const triangles=earcut(coords,holes)
     for(let i=0;i<triangles.length;i+=3){
@@ -182,7 +168,9 @@ export function surface(scene,data){
       }
       for(let j=2;j<piece.length;j++)idx.push(start,start+j-1,start+j)
      }
-     drapePolygon(points,kind&&openings?piece=>openings.clip(piece,emit):emit)
+     function drape(poly){drapePolygon(poly,kind&&openings?piece=>openings.clip(piece,emit):emit)}
+     if(kind===1)footway.pavement(points,drape)
+     else drape(points)
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
@@ -190,8 +178,8 @@ export function surface(scene,data){
    // heights are below the smallest tyre radius. A chassis scraping one
    // on a crest must not turn a road triangle into a vertical wall.
    let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.receiveShadow=true;g.add(mesh)
-   if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,materials[3]))}
   }
+  footway.addTo(g)
   scene.add(g);built.set(chunk,g);return g
  }
  const queue=[]
@@ -210,7 +198,10 @@ export function surface(scene,data){
     g.visible=d<535
     if(d>850){
      scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
-     g.userData.portalMaterials?.forEach(m=>m.dispose());built.delete(chunk)
+     g.userData.portalMaterials?.forEach(m=>m.dispose())
+     g.userData.roadLayout?.layout.dispose()
+     g.userData.roadLayout?.asphalt.dispose()
+     built.delete(chunk)
     }
    }
    queue.sort((a,b)=>a.d-b.d)

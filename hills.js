@@ -27,7 +27,7 @@ export function hills(data,material,grass){
     const u=(x+(X-x)*a/n+5800)/10,v=(z+(Z-z)*a/n+3000)/10
     for(let j=Math.floor(v)-2;j<=v+3;j++)for(let i=Math.floor(u)-2;i<=u+3;i++){
      const d=Math.hypot(i-u,j-v)*10-r.w/2
-     cover[j*w+i]=Math.min(cover[j*w+i],Math.max(0,(d-5)*34))
+     cover[j*w+i]=Math.min(cover[j*w+i],Math.max(0,(d-1.5)*38))
     }
    }
    x=X;z=Z

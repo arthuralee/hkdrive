@@ -8,6 +8,9 @@ import {aberdeenFloor} from './aberdeen.js'
 import {deckJoints,sections,deckSpan} from './deck-joins.js'
 import {deckAbutments} from './deck-abutments.js'
 import {boreHeight} from './bore.js'
+import {edgeMarking, laneBoundaries, markedIntervals, pairedOffsets} from './road-markings.js'
+import {roadSurface,wornPaint} from './road-surface.js'
+import {laneStyleCode} from './road-layout.js'
 
 export function roadY(e,x,z,extend=0){
  if(e?.r.bore)return aberdeenFloor(e.r)(x,z)
@@ -69,13 +72,14 @@ export function carriageways(world,data,net,audit){
  const tiles=new Map(),C=new T.Color()
  function group(x,z){
   const k=Math.floor(x/185)+1000*Math.floor(z/185)
-  if(!tiles.has(k))tiles.set(k,[[],[],[],[],[]])
+  if(!tiles.has(k))tiles.set(k,[[],[],[],[],[],[]])
   return tiles.get(k)
  }
  const asphalt=0x575961,white=0xe0dfd6,yellow=0xe5b748,concrete=0xb8b6ae
  for(const r of data.roads){
   if(!r.deck)continue
   const pts=r.p,w=r.w/2
+  const edges=[edgeMarking(r,-1),edgeMarking(r,1)], boundaries=laneBoundaries(r),code=laneStyleCode(r,true)
   const section=sections(r,net,joints),{widths,start,end}=section
   let traveled=0
   for(let i=1;i<pts.length;i++){
@@ -86,13 +90,20 @@ export function carriageways(world,data,net,audit){
    const pt=deckSpan(r,i,section)
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
+   const dx=(X-x)/length,dz=(Z-z)/length
+   function push(k,p){
+    parts[k].push(p[0],p[1],p[2],C.r,C.g,C.b)
+    if(k===0){
+     const ox=p[0]-x,oz=p[2]-z
+     parts[5].push(traveled+ox*dx+oz*dz,oz*dx-ox*dz,code)
+    }
+   }
    function quad(k,a,b,c,d,color){
     C.setHex(color)
-    for(const p of [a,b,c,c,d,a])parts[k].push(...p,C.r,C.g,C.b)
+    for(const p of [a,b,c,c,d,a])push(k,p)
    }
    function band(k,u,v,h,g,color,t0=0,t1=1){
-    // Share a world-space asphalt material with the street. The paint is
-    // its own mesh, so wetness and aggregate never tint the lane lines.
+    // Road and paint batches have separate material finishes.
     if(k===0 && color!==asphalt)k=4
     if(!landing||k!==0&&k!==4){
      quad(k,pt(t0,u,h),pt(t0,v,g),pt(t1,v,g),pt(t1,u,h),color)
@@ -115,7 +126,7 @@ export function carriageways(world,data,net,audit){
        p[1]=rampLevel(A,B,t,px,pz,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
       }
       for(let l=2;l<piece.length;l++)for(const p of [piece[0],piece[l-1],piece[l]])
-       parts[k].push(p[0],p[1],p[2],C.r,C.g,C.b)
+       push(k,p)
      })
     }
    }
@@ -164,7 +175,18 @@ export function carriageways(world,data,net,audit){
    const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
    const high=green?2.35:.84
    const count=Math.ceil(length/.85)
+   function mark(offset, width, style, colour, from=0, to=1){
+    for(const [a,b] of markedIntervals(traveled+from*length,traveled+to*length,style)){
+     for(const delta of pairedOffsets(style)){
+      band(4,offset+delta-width/2,offset+delta+width/2,.014,.014,colour,(a-traveled)/length,(b-traveled)/length)
+     }
+    }
+   }
    for(const s of [-1,1]){
+    const marking=edges[s<0?0:1]
+    const edge=(f,g)=>{
+     if(marking)mark(s*(w-.42),.12,marking.style,marking.colour==='yellow'?yellow:white,f,g)
+    }
     let begin=-1
     const u=s*(w+.06),v=s*(w+.34)
     for(let j=0;j<=count;j++){
@@ -177,7 +199,7 @@ export function carriageways(world,data,net,audit){
       const opening=conflict(px,pz,.54,false,py)
       state=opening?'merge':exposed?'rail':'grade'
       if(landing && state==='grade' && !conflict(px,pz,.88,false,py))
-       band(0,s*(w-.19),s*(w-.08),.014,.014,r.one?white:yellow,j/count,(j+1)/count)
+       edge(j/count,(j+1)/count)
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
      }
      if(state==='rail'&&begin<0)begin=j
@@ -185,7 +207,7 @@ export function carriageways(world,data,net,audit){
      const f=begin/count,g=j/count
      begin=-1
      const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)
-     strip(0,s*(w-.19),s*(w-.08),.014,.014,r.one?white:yellow)
+     edge(f,g)
      // Shallow edge girders above a lower lane preserve headroom under
      // oblique crossings. The centre girder can remain deeper.
      let fascia=depth
@@ -210,13 +232,7 @@ export function carriageways(world,data,net,audit){
      }
     }
    }
-   for(let lane=1;lane<r.lanes;lane++){
-    const s=lane*r.w/r.lanes-w
-    if(!r.one&&lane===r.lanes/2)band(0,s-.075,s+.075,.014,.014,white)
-    else for(let a=-(traveled%6);a<length;a+=6){
-     if(a+2>0)band(0,s-.065,s+.065,.014,.014,white,Math.max(0,a/length),Math.min(1,(a+2)/length))
-    }
-   }
+   for(const {offset,style} of boundaries)mark(offset,.13,style,white)
    if(clear>3.6&&traveled%29<length&&!conflict(cx,cz,1.9,true)){
     const low=height(cx,cz)-.24
     for(let j=0;j<10;j++){
@@ -232,22 +248,19 @@ export function carriageways(world,data,net,audit){
  abutments.finish()
  const meshes=[]
  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
- for(const parts of tiles.values())for(let i=0;i<parts.length;i++){
+ const asphaltMaterial=world.userData.asphalt?.clone()||new T.MeshLambertMaterial({side:T.DoubleSide})
+ roadSurface(asphaltMaterial,{deck:true})
+ const paintMaterial=mat.clone()
+ wornPaint(paintMaterial)
+ for(const parts of tiles.values())for(let i=0;i<5;i++){
   const values=parts[i]
   if(!values.length)continue
   const geo=new T.BufferGeometry(),v=new T.InterleavedBuffer(new Float32Array(values),6)
   geo.setAttribute('position',new T.InterleavedBufferAttribute(v,3,0))
   geo.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
   geo.computeVertexNormals();geo.computeBoundingSphere()
-  if(i===0){
-   const uv=new Float32Array(v.count*2)
-   for(let j=0;j<v.count;j++){
-    uv[2*j]=values[j*6]/7
-    uv[2*j+1]=values[j*6+2]/7
-   }
-   geo.setAttribute('uv',new T.BufferAttribute(uv,2))
-  }
-  const m=new T.Mesh(geo,i===0&&world.userData.asphalt||mat)
+  if(i===0)geo.setAttribute('roadCoordinates',new T.Float32BufferAttribute(parts[5],3))
+  const m=new T.Mesh(geo,i===0?asphaltMaterial:i===4?paintMaterial:mat)
   m.receiveShadow=true;m.castShadow=i!==4
   m.name=['Surface','Soffit','Beam','Abutment','Deck paint'][i];m.userData.solid=i!==0&&i!==4;m.userData.deck=true;m.visible=false
   world.add(m);meshes.push(m)

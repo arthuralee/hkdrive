@@ -84,13 +84,21 @@ The source counts in `treeCounts` distinguish individual records from inferred t
 
 To regenerate, finish the road, tunnel and eastern land passes first. Keep `raw.json` and `hk.pbf` from extraction. Run `python tools/tree_inventory.py tools/trees` with NumPy, osmium, Shapely 2.1+ and Node available, then rebuild. The ordinary web build uses the compiled inventory directly.
 
+## Street materials and markings
+
+The shared street and flyover renderers use lane geometry, OSM tags in `road-marking-tags.json` and selected photo corrections. Rebuild the tag subset using `tools/road_markings.py`. Untagged portions use road class and direction rules. Resurfacing patches, wear and covers are procedural. Tunnel interiors retain their own materials. The sidewalk mesh shares corner curves with the road edge and lowers at crossing bars. Run `node road-layout-check.mjs`, `node road-markings-check.mjs`, `node footways-check.mjs`, `node deck-approach-check.mjs` and `node contact-check.mjs` after editing the geometry.
+
 ## Visual references
 
 The [offline photo archive](references/roads/README.md) pairs each of the 83 road profiles with a local photo. Use it for visual reviews and run `node references/roads/check.mjs` to verify the files. The originals stay in Git. The private review page loads smaller local previews on demand.
 
-Open `/?review=roads` for side-by-side comparisons or link to a specific view such as `/?review=roads#29` for Queensway. Use **Find a road** (/) or the left and right arrows. Switch to **Slider** to wipe across the pair or **Stack** for larger images on a phone. **Drive here** opens the road in the game. The game renders from the nearest selected lane with the same aspect ratio as the photo. Camera height, angle and lens are approximate.
+Open `/?review=roads` for side-by-side comparisons or link to a specific view such as `/?review=roads#29` for Queensway. Use **Find a road** (/) or the left and right arrows. Switch to **Slider** to wipe across the pair or **Stack** for larger images on a phone. **Drive here** opens the road in the game. All frames use the photo aspect ratio. Views marked **Reframed** use independent cameras in `road-cameras.js`. Offsets are in metres east and south of the selected lane, and camera height is relative to terrain. Other cameras use lane positions. **Drive here** always uses a driving lane. Camera positions and lenses are approximate.
 
 Select **Report**, keep the tab active while it renders the collection, then select **Save HTML**. The downloaded file includes both images for each location, a road index, notes and source credits. It opens offline without WebGL. Run `node references/roads/review-check.mjs` after building. Pass the downloaded HTML path as the last argument to verify the exported pairs.
+
+To review two exports together, run `node references/roads/compare-builds.mjs previous.html current.html combined.html`. The output includes both sets of captures and stores each reference once. Use the version selector in a recent browser to show the previous game, the latest game or both alongside the source photo.
+
+For smaller exports, open `?review=roads&report=1&part=1` and repeat for parts 2–4. Select **Save HTML** after each batch. To recapture only particular views use `?review=roads&report=1&ids=3,29,56`. Combine all batches with `node references/roads/merge-reports.mjs current.html part1.html part2.html part3.html part4.html`. Later arguments replace earlier views of the same road. Then run the review check on the merged output.
 
 Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road from a nearby lane. Use the arrows to switch roads and the photo link to compare the source. Driving switches back to your normal camera. Direct links work by road name, for example `/?road=Nathan%20Road`.
 

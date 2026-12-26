@@ -6,6 +6,7 @@ import {height as terrainHeight} from './elevation.js';
 import {drapePolygon} from './drape.js';
 import {profileFor} from './photo-roads.js';
 import {roadFurniture,wornPaint} from './road-surface.js';
+import {edgeMarking,laneBoundaries,laneLayout,markedIntervals,pairedOffsets,priorityNodes,roadTags} from './road-markings.js';
 
 const CELL = 16;
 const TILE = 112;
@@ -20,7 +21,6 @@ const ARTERIAL = /^(trunk|primary|secondary|tertiary)(?:_link)?$/;
 const LOCAL = /^(residential|unclassified|living_street)$/;
 const DRIVABLE = /^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|road)(?:_link)?$/;
 const AUTOWAY = /^(motorway|trunk)(?:_link)?$/;
-const LONG_DASH = 10;
 
 // The lower frontage roads and flyover lanes overlap here. Leave a gap in
 // street furniture where the raised driving envelope meets the curb.
@@ -81,6 +81,7 @@ function* buildNetwork(input,openings) {
       pts,
       length: pts.at(-1).s,
       gaps: [],
+      laneGaps: [],
       dataId:data.id,id: roads.length,
       half: data.w * 0.5,
       main: ARTERIAL.test(data.kind),
@@ -158,24 +159,35 @@ function* buildNetwork(input,openings) {
       const crossing = arms.filter(item => item.road !== road);
       const wider = Math.max(3, ...crossing.map(item => item.road.half));
       const gap = Math.min(17, wider + (relevant.length >= 3 ? 5.3 : 2.0));
-      road.gaps.push([vertex.s - gap, vertex.s + gap]);
+      const span = [vertex.s - gap, vertex.s + gap];
+      road.gaps.push(span);
+      const mayTurn = p.x === -1220.09 && p.z === 4067.37 && road.en === 'Magazine Gap Road';
+      const peakThrough = vertex.s > 3 && road.length - vertex.s > 3 &&
+        road.dataId === 156335569 && Math.hypot(p.x+466.55,p.z-4524.98) < .3;
+      if (!mayTurn && !peakThrough) road.laneGaps.push(span);
     }
     junctions.push({x: p.x, z: p.z, arms, relevant});
   }
   for (const road of roads) {
     yield;
-    road.gaps.sort((a, b) => a[0] - b[0]);
-    const spans = [];
-    let end = 0;
-    for (const [a, b] of road.gaps) {
-      if (a > end) spans.push([end, a]);
-      end = Math.max(end, b);
-    }
-    if (end < road.length) spans.push([end, road.length]);
-    road.spans = spans;
+    const openSpans = gaps => {
+      const spans = [];
+      let end = 0;
+      for (const [a, b] of gaps.sort((p, q) => p[0] - q[0])) {
+        if (a > end) spans.push([end, a]);
+        end = Math.max(end, b);
+      }
+      if (end < road.length) spans.push([end, road.length]);
+      return spans;
+    };
+    road.spans = openSpans(road.gaps);
+    road.laneSpans = openSpans(road.laneGaps);
   }
 
-  return {roads, junctions, nearest};
+  function nearbySegments(x, z) {
+    return index.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) || [];
+  }
+  return {roads, junctions, nearest, nearbySegments};
 }
 
 function at(road, s, offset = 0) {
@@ -205,11 +217,6 @@ function makeGeometryBatches(group, clip) {
   wornPaint(paint);
   const fixture = new THREE.MeshLambertMaterial({vertexColors: true});
   roadFurniture(fixture);
-  const repairs = new THREE.MeshBasicMaterial({
-    vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped:false,
-  });
-  repairs.userData.groundPaint = true;
   const glows = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, toneMapped: false});
   const getColor = (hex) => {
     if (!colors.has(hex)) colors.set(hex, new THREE.Color(hex));
@@ -297,17 +304,17 @@ function makeGeometryBatches(group, clip) {
       mesh.receiveShadow = material !== glows;
       mesh.castShadow = material === fixture;
       if (material === fixture) mesh.userData.solid = true;
-      if (material === paint || material.userData.groundPaint) mesh.renderOrder = material === repairs ? 0 : 1;
+      if (material === paint || material.userData.groundPaint) mesh.renderOrder = 1;
       group.add(mesh);
     }
     batches.clear();
   }
 
-  return {face, paint, fixture, glows, repairs, flush, mark(item){prop=item}};
+  return {face, paint, fixture, glows, flush, mark(item){prop=item}};
 }
 
 function makeIllustrator(draw,openings) {
-  const {face, paint, fixture, glows, repairs} = draw;
+  const {face, paint, fixture, glows} = draw;
   function flat(points, color, y = 0.024, material = paint) {
     let verts = points.map(p => point(p.x, p.z, y));
     const [a, b, c] = verts;
@@ -389,83 +396,121 @@ function makeIllustrator(draw,openings) {
     face(glows, points, color);
   }
 
-  function repair(corners, color) {
-    flat(corners, color, .009, repairs);
-  }
+  return {flat, stripe, roadStripe, box, rod, lens, mark:draw.mark};
+}
 
-  return {flat, stripe, roadStripe, repair, box, rod, lens, mark:draw.mark};
+function spansOutside(start, end, blocked) {
+  const spans = [];
+  for (const gap of blocked) {
+    if (gap.start >= end) break;
+    if (gap.start > start) spans.push([start, gap.start]);
+    start = Math.max(start, gap.end);
+  }
+  if (start < end) spans.push([start, end]);
+  return spans;
+}
+
+function* locateBusBays(net, stops) {
+  for (const road of net.roads) road.bays = [];
+  for (const stop of stops) {
+    yield;
+    let best;
+    for (const {a, road, len} of net.nearbySegments(stop.x, stop.z)) {
+      if (road.deck || road.auto && !road.main || road.w < 5.6) continue;
+      const dx = stop.x - a.x, dz = stop.z - a.z;
+      const t = THREE.MathUtils.clamp(dx * a.dx + dz * a.dz, 0, len);
+      const cross = dz * a.dx - dx * a.dz, side = cross < 0 ? -1 : 1;
+      const score = Math.hypot(dx - a.dx * t + a.dz * side * (road.half + .6),
+        dz - a.dz * t - a.dx * side * (road.half + .6)) + (road.main ? 0 : 1.4);
+      if (Math.abs(cross) < 1 || score > 7.5 || score >= (best?.score ?? Infinity)) continue;
+      best = {road, side, s: a.s + t, score};
+    }
+    if (!best) continue;
+    const {road, side, s} = best;
+    if ((road.one && side > 0 && road.dataId !== 152073812) || !stop.name) continue;
+    const tags = roadTags(road);
+    const bank = side < 0 ? 'left' : 'right';
+    if (tags['bus_bay:' + bank] === 'no' || tags.bus_bay === 'no') continue;
+    const span = road.spans.find(([a, b]) => s >= a + 3 && s <= b - 3);
+    if (!span || span[1] - span[0] < 13) continue;
+    const dir = road.one ? 1 : -side;
+    const start = Math.max(span[0], s - (dir > 0 ? 12 : 6));
+    const end = Math.min(span[1], s + (dir > 0 ? 6 : 12));
+    if (end - start < 10) continue;
+    road.bays.push({start, end, side, dir});
+  }
+  for (const road of net.roads) {
+    if (!road.bays.length) continue;
+    const bays = [];
+    for (const bay of road.bays.sort((a, b) => a.start - b.start)) {
+      const prev = bays.findLast(item => item.side === bay.side);
+      if (prev && bay.start < prev.end + 3) prev.end = Math.max(prev.end, bay.end);
+      else bays.push(bay);
+    }
+    const width = Math.min(2.85, road.w / laneLayout(road).lanes - .16);
+    road.bays = bays.map(bay => ({...bay, width, offset: bay.side * (road.half - width)}));
+  }
+}
+
+function* drawBusBays(net, art, legend) {
+  for (const road of net.roads) for (const bay of road.bays) {
+    const {start, end, dir, side, width, offset} = bay;
+    const edge = side * (road.half - .38);
+    for (const [a, b] of markedIntervals(start, end, 'edge', -start)) {
+      yield* art.roadStripe(road, a, b, offset, .14, WHITE);
+    }
+    for (const s of [start, end]) art.stripe(at(road,s,offset), at(road,s,edge), .15, WHITE, .027);
+    const curb = edgeMarking(road, side);
+    if (curb?.colour === 'yellow') for (const delta of pairedOffsets(curb.style)) {
+      yield* art.roadStripe(road, start, end, side * (road.half - .48) + delta, .117, YELLOW, true);
+    }
+    const count = Math.max(1, Math.floor((end - start) / 14));
+    for (let i = 0; i < count; i++) {
+      const s = THREE.MathUtils.lerp(start, end, (i + .5) / count);
+      const p = at(road, s, offset + side * width * .5);
+      legend({...p, dx: p.dx * dir, dz: p.dz * dir}, 'bus', Math.min(1.8, width - .3));
+    }
+  }
 }
 
 function* drawRoads(net, art) {
   for (const road of net.roads) {
     yield;
     const {half, kind, spans, length} = road;
-    if (kind === 'service' && half < 3.8 || length < 5) continue;
-    const lanes = Math.min(Math.max(road.lanes || (road.one ? 1 : 2), 1), Math.max(1, Math.round(road.w / 2.35)));
-    const drawCentre = !road.one && lanes >= 2 && half >= 2.35;
-    const edges = !road.auto && half >= 2.45 && (road.main || road.local && hash(road.id + 532) > 0.18);
-    const faded = hash(road.id + 315) > 0.78;
-    const white = faded ? 0xc8c6b9 : WHITE;
-    const yellow = faded ? 0xd19f27 : YELLOW;
-    const contraction = road.main ? 0.57 : 0.45;
+    if ((kind === 'service' && half < 3.8) || length < 5) continue;
+    const white = hash(road.dataId + 315) > 0.82 ? 0xd4d1c7 : WHITE;
+    const boundaries = laneBoundaries(road, road.en === 'Shing Tai Road' || road.en === 'Hoi Wang Road');
+    const edges = [-1, 1].map(side => [side, edgeMarking(road, side)]);
     for (const [start, end] of spans) {
-      if (end - start < 2) continue;
-      if (edges) for (const side of [-1, 1]) {
-        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow,true);
-        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow,true);
-      }
-      if (road.auto && half >= 3) for (const side of [-1, 1]) {
-        yield* art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white,true);
-      }
-      if (lanes < 2) continue;
-      const driveHalf = half - (edges ? 0.65 : 0.28);
-      const positions = [];
-      if (drawCentre) {
-        positions.push(0);
-        const withDirection = Math.ceil(lanes / 2);
-        const againstDirection = lanes - withDirection;
-        for (let lane = 1; lane < withDirection; lane++) positions.push(-lane * driveHalf / withDirection);
-        for (let lane = 1; lane < againstDirection; lane++) positions.push(lane * driveHalf / againstDirection);
-      } else {
-        for (let lane = 1; lane < lanes; lane++) positions.push(-driveHalf + lane * (driveHalf * 2 / lanes));
-      }
-      const period = road.main || road.auto ? LONG_DASH : 6.0;
-      const dash = road.main || road.auto ? 4.1 : 2.5;
-      for (const offset of positions) {
-        for (let n = Math.floor(start / period) * period; n < end; n += period) {
-          yield;
-          const from = Math.max(n, start), to = Math.min(end, n + dash);
-          if (to - from > 0.5) yield* art.roadStripe(road, from, to, offset, offset === 0 ? 0.14 : 0.115, white);
+      if (end - start < 1.25) continue;
+      for (const [side, marking] of edges) {
+        if (!marking) continue;
+        const colour = marking.colour === 'yellow' ? YELLOW : white;
+        const bays = road.bays.filter(bay => bay.side === side);
+        const offset = side * (half - (marking.colour === 'yellow' ? .48 : .42));
+        let from = start;
+        for (const bay of [...bays, {start: end, end}]) {
+          const to = Math.min(bay.start, end);
+          for (const [a, b] of markedIntervals(from, to, marking.style)) {
+            for (const delta of pairedOffsets(marking.style)) {
+              yield* art.roadStripe(road, a, b, offset + delta, .117, colour, true);
+            }
+          }
+          from = Math.max(from, bay.end);
+          if (from >= end) break;
         }
       }
     }
-  }
-}
-
-function* surfaceRepairs(net, art) {
-  for (const road of net.roads) {
-    yield;
-    if (road.half < 2.8 || road.length < 24) continue;
-    for (let s = 7 + hash(road.dataId) * 18; s < road.length - 8; s += 27) {
-      yield;
-      const p = at(road, s);
-      const pattern = coordHash(p.x, p.z, 1127);
-      const length = 1.15 + pattern * 2.8;
-      if (pattern < .20 || p.end < s + length + 1) continue;
-      const side = pattern < .55 ? -1 : 1;
-      const lane = side * (road.half * (.34 + pattern * .28));
-      const width = Math.min(1.38, road.half * .25 + pattern * .26);
-      // Utility reinstatement and the irregular bitumen seal around its perimeter.
-      const a = move(p, .09, lane - width);
-      const b = move(p, length, lane - width + .12);
-      const c = move(p, length + .11, lane + width);
-      const d = move(p, 0, lane + width - .16);
-      art.repair([a, b, c, d], pattern < .46 ? 0xe5e7e7 : 0xeceeee);
-      for (const [q, r] of [[a,b], [b,c], [c,d], [d,a]]) {
-        const direction = normalize(r.x - q.x, r.z - q.z);
-        const n = {dx: direction.x, dz: direction.z};
-        art.repair([move(q, 0, -.018, n), move(r, 0, -.018, n),
-          move(r, 0, .026, n), move(q, 0, .026, n)], 0xd0d4d4);
+    for (const {offset, style} of boundaries) {
+      const bays = road.bays.filter(bay => Math.abs(bay.offset - offset) < .55);
+      for (const [start, end] of road.laneSpans) {
+        for (const [a, b] of spansOutside(start, end, bays)) {
+          for (const [from, to] of markedIntervals(a, b, style)) {
+            for (const delta of pairedOffsets(style)) {
+              yield* art.roadStripe(road, from, to, offset + delta, .132, white);
+            }
+          }
+        }
       }
     }
   }
@@ -485,26 +530,7 @@ function arrow(art, p, branch = 0) {
     move(p, 0.12 + 0.34, branch * 0.61)], color, 0.028);
 }
 
-function yellowBox(art, junction, a, b) {
-  const sin = Math.abs(a.dx * b.dz - a.dz * b.dx);
-  const long = Math.max(2.1, b.road.half - 0.55) / sin;
-  const wide = Math.max(2.1, a.road.half - 0.55) / sin;
-  const local = (u, v) => ({
-    x: junction.x + a.dx * long * u + b.dx * wide * v,
-    z: junction.z + a.dz * long * u + b.dz * wide * v,
-  });
-  for (const direction of [-1, 1]) {
-    art.stripe(local(-1, direction), local(1, direction), 0.155, YELLOW, 0.03);
-    art.stripe(local(direction, -1), local(direction, 1), 0.155, YELLOW, 0.03);
-    const step = 1.05 / Math.max(long, wide);
-    for (let shift = -2 + step; shift < 2 - 0.05; shift += step) {
-      const from = Math.max(-1, -1 - shift), to = Math.min(1, 1 - shift);
-      art.stripe(local(from, direction * (from + shift)), local(to, direction * (to + shift)), 0.11, YELLOW, 0.03);
-    }
-  }
-}
-
-function crossingArm(net, art, arm, junction, cross) {
+function crossingArm(net, art, arm, junction, cross, signal) {
   const {road, dir, p, dx, dz} = arm;
   const clear = junction.relevant.reduce((value, other) => {
     if (other === arm) return value;
@@ -515,31 +541,43 @@ function crossingArm(net, art, arm, junction, cross) {
   const pointAt = (away, side) => at(road, p.s + away * dir, side * dir);
   if (arm.reach < setback + 3 || road.half < 2.15) return null;
 
-  if (cross && !net.markings.some(([,points])=>Math.hypot(points[0][0]-junction.x,points[0][1]-junction.z)<21)) {
-    const start = Math.max(0.75, road.half - 0.55);
-    const n = Math.max(3, Math.floor(start * 2 / 0.78));
-    const pitch = 2 * start / n;
-    for (let i = 0; i < n; i++) {
-      const side = -start + pitch * (i + 0.5);
-      art.stripe(pointAt(setback - 1.35, side), pointAt(setback + 1.35, side), pitch * 0.62, YELLOW, 0.032);
+  if (cross) {
+    const edge = road.half - .55;
+    const count = Math.max(3, Math.floor(edge * 2 / .84));
+    const pitch = 2 * edge / count;
+    for (let i = 0; i < count; i++) {
+      const side = -edge + pitch * (i + .5);
+      art.stripe(pointAt(setback - 1.32, side), pointAt(setback + 1.32, side), pitch * .58, YELLOW, .032);
     }
   }
-  if (arm.entry) {
-    const stop = setback + (cross ? 2.16 : 0.05);
-    const inboundSide = road.one ? -road.half + 0.38 : 0.10;
-    art.stripe(pointAt(stop, inboundSide), pointAt(stop, road.half - 0.34), 0.33, WHITE, 0.035);
-    if (arm.reach > stop + 5 && road.w > 5.3) {
-      const multi = road.one && road.lanes > 1 && road.w > 5.9;
-      const count = multi ? Math.min(4, road.lanes) : 1;
-      const isLeft = junction.arms.some(other => other !== arm && other.exit && dx * other.dz - dz * other.dx > 0.65);
-      const isRight = junction.arms.some(other => other !== arm && other.exit && dx * other.dz - dz * other.dx < -0.65);
-      for (let i = 0; i < count; i++) {
-        const side = road.one ? (road.w - 0.65) * (0.5 - (i + 0.5) / count) : road.half * 0.54;
-        const v = pointAt(stop + 5.6, side);
-        v.dx *= -dir;
-        v.dz *= -dir;
-        const turn = multi && i === 0 && isLeft ? -1 : multi && i === count - 1 && isRight ? 1 : 0;
-        arrow(art, v, turn);
+  if (arm.entry && signal) {
+    let stop = setback + (cross ? 2.16 : .55);
+    if (!cross) for (const [,points] of net.markings) {
+      const [x,z] = points[0];
+      if (Math.hypot(x-junction.x,z-junction.z) > 19) continue;
+      for (const [px,pz] of points) {
+        const u = (px-junction.x)*dx + (pz-junction.z)*dz;
+        const v = (pz-junction.z)*dx - (px-junction.x)*dz;
+        if (u > .5 && u < 16 && v > -.1 && v < road.half + .25) stop = Math.max(stop,u+1.15);
+      }
+    }
+    if (stop + .4 > arm.reach) return null;
+    const {lanes, forward} = laneLayout(road);
+    const pitch = road.w / lanes;
+    const count = dir === -1 ? forward : lanes - forward;
+    const inbound = road.half - pitch * count;
+    art.stripe(pointAt(stop, inbound + .15), pointAt(stop, road.half - .34), .30, WHITE, .035);
+    const tags = roadTags(road);
+    const turns = (road.one ? tags['turn:lanes'] : tags[dir === -1 ? 'turn:lanes:forward' : 'turn:lanes:backward'])?.split('|');
+    if (turns?.length === count && arm.reach > stop + 9 && pitch >= 2.45) {
+      for (const [i, turn] of turns.entries()) {
+        if (!/through|left|right/.test(turn)) continue;
+        const side = road.half - pitch * (i + .5);
+        const s = p.s + (stop + 6.5) * dir;
+        if (road.bays.some(bay => s > bay.start - 2 && s < bay.end + 2 && Math.abs(side * dir - bay.offset) < bay.width)) continue;
+        const v = pointAt(stop + 6.5, side);
+        arrow(art, {...v, dx: -dir * v.dx, dz: -dir * v.dz},
+          turn.includes('through') ? 0 : turn.includes('left') ? -1 : 1);
       }
     }
   }
@@ -549,30 +587,143 @@ function crossingArm(net, art, arm, junction, cross) {
   return {signalPos: {...signalPos, dx, dz}, setback, pointAt};
 }
 
+function curveBox(art, arms) {
+  const before = arms.find(a => a.road.dataId === 156335551);
+  const after = arms.find(a => a.road.dataId === 156335554);
+  if (!before || !after) return;
+  const local = (s, f) => {
+    const arm = s < 0 ? before : after;
+    const width = 2.94 + .8 * Math.max(0, 1 - Math.abs(s) / 5);
+    return at(arm.road, arm.p.s + s, .38 + f * width);
+  };
+  for (let s = -7.5; s < 14; s += .5) {
+    for (const f of [0, 1]) art.stripe(local(s, f), local(s + .5, f), .15, YELLOW, .032);
+  }
+  for (const s of [-7.5, 14]) art.stripe(local(s, 0), local(s, 1), .15, YELLOW, .032);
+  for (const direction of [-1, 1]) {
+    for (let s = -11; s < 15; s += 2.5) {
+      let last;
+      for (let i = 0; i <= 8; i++) {
+        const f = i / 8, dist = s + direction * (f - .5) * 4.8;
+        const p = local(Math.max(-7.5, Math.min(14, dist)), f);
+        if (last && dist >= -7.8 && dist <= 14.3) art.stripe(last, p, .115, YELLOW, .032);
+        last = p;
+      }
+    }
+  }
+}
+
+function* drawPriority(net, art, legend, controls) {
+  const placed = new Map();
+  function apply(road, s, dir, kind) {
+    const existing = placed.get(road) || [];
+    if (existing.some(p => p.dir === dir && Math.abs(p.s - s) < 7)) return;
+    existing.push({s, dir});
+    placed.set(road, existing);
+    const {lanes, forward} = laneLayout(road);
+    const laneWidth = road.w / lanes;
+    const count = road.one ? lanes : dir > 0 ? forward : Math.max(1, lanes - forward);
+    const edge = road.half - .35, inner = road.half - laneWidth * count + .14;
+    const leftHand = (distance, lateral) => at(road, distance, -dir * lateral);
+    if (kind === 'stop') {
+      art.stripe(leftHand(s,inner),leftHand(s,edge),.31,WHITE,.035);
+      const p = leftHand(s-dir*3.5, road.half - laneWidth*.5);
+      const room = dir > 0 ? s : road.length - s;
+      if (room > 6) legend({...p,dx:p.dx*dir,dz:p.dz*dir},'stop',Math.min(2.3,laneWidth-.25));
+      return;
+    }
+    for (const d of [0, .43]) for (let a = inner; a < edge - .2; a += .68) {
+      art.stripe(leftHand(s-dir*d,a),leftHand(s-dir*d,Math.min(a+.43,edge)),.23,WHITE,.033);
+    }
+  }
+  for (const [x, z, kind, direction] of controls) {
+    yield;
+    let best;
+    for (const {a, road, len} of net.nearbySegments(x, z)) {
+      if (road.deck || road.half < 1.6) continue;
+      const dx = x - a.x, dz = z - a.z;
+      const t = THREE.MathUtils.clamp(dx*a.dx + dz*a.dz, 0, len);
+      const error = Math.hypot(dx - t*a.dx, dz - t*a.dz);
+      const s = a.s + t;
+      let toJunction;
+      for (const [lo,hi] of road.gaps) {
+        const delta = (lo+hi)*.5 - s;
+        if (Math.abs(delta) < Math.abs(toJunction ?? 22)) toJunction = delta;
+      }
+      if ((toJunction === undefined && !direction && !road.one) || error > 1.6) continue;
+      const dir = road.one ? 1 : direction || Math.sign(toJunction) || (s > road.length*.5 ? 1 : -1);
+      const score = error + (road.main ? .12 : 0) + (Math.abs(toJunction ?? 22) < .3 ? .35 : 0);
+      if (score < (best?.score ?? Infinity)) best = {road,s,dir,score};
+    }
+    if (!best) continue;
+    const {road, s, dir} = best;
+    const position = s - dir * .75;
+    if (position > .4 && position < road.length - .4) apply(road,position,dir,kind);
+  }
+  const surveyed = [
+    [172280344, 0, -1, 5.2, 'stop'],
+    [1111057080, 0, -1, 5.8, 'give_way'],
+    [156335548, 0, -1, 5.0, 'give_way'],
+    [622565240, 1, 1, 5.4, 'give_way'],
+  ];
+  for (const [id, endpoint, dir, shift, kind] of surveyed) {
+    const road = net.roads.find(r => r.dataId === id);
+    if (road) apply(road, endpoint ? road.length-shift : shift, dir, kind);
+  }
+  for (const [id, x, z, dir] of [[243665304,7301,3757,1], [95473824,2591,7909,1]]) {
+    const road = net.roads.find(r => r.dataId === id);
+    if (!road) continue;
+    let s, error = Infinity;
+    for (let i = 1; i < road.pts.length; i++) {
+      const a = road.pts[i-1], b = road.pts[i];
+      const t = THREE.MathUtils.clamp((x-a.x)*a.dx + (z-a.z)*a.dz, 0, b.s-a.s);
+      const d = Math.hypot(x-a.x-t*a.dx,z-a.z-t*a.dz);
+      if (d < error) { s = a.s+t; error = d; }
+    }
+    const p = at(road, s, -dir * road.half*.54);
+    legend({...p,dx:p.dx*dir,dz:p.dz*dir},'slow');
+  }
+}
+
 function paintText(draw) {
   if (typeof document === 'undefined') return () => {};
-  const canvas = document.createElement('canvas');
-  canvas.width = 192;
-  canvas.height = 384;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#e5e1d8';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = 'bold 88px "Noto Sans CJK HK", "Microsoft JhengHei", sans-serif';
-  ctx.fillText('慢駛', 96, 100, 176);
-  ctx.font = '900 102px "Arial Narrow", Arial, sans-serif';
-  ctx.fillText('SLOW', 96, 281, 172);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  const material = new THREE.MeshStandardMaterial({
-    map, roughness: 0.88, alphaTest: 0.38, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-  });
-  material.userData.groundPaint = true;
-  wornPaint(material);
-  return p => {
-    const verts = [move(p, -2.15, -1.15), move(p, -2.15, 1.15), move(p, 2.15, 1.15), move(p, 2.15, -1.15)];
-    draw.face(material, verts.map(v => point(v.x, v.z, 0.03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  const styles = {
+    slow: ['慢駛', 'SLOW'],
+    stop: ['停', 'STOP'],
+    bus: ['巴士站', 'BUS STOP'],
+  };
+  const materials = new Map();
+  return (p, key, width = 2.1) => {
+    let material = materials.get(key);
+    const length = key === 'bus' ? 6.4 : 4.25;
+    if (!material) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 192;
+      canvas.height = 384;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#e5e1d8';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 88px "Noto Sans CJK HK", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(styles[key][0], 96, 95, 181);
+      ctx.font = '900 105px "Arial Narrow", Arial, sans-serif';
+      if (key === 'bus') {
+        ctx.fillText('BUS', 96, 205, 176);
+        ctx.fillText('STOP', 96, 319, 176);
+      } else ctx.fillText(styles[key][1], 96, 281, 182);
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      material = new THREE.MeshStandardMaterial({
+        map, roughness: .88, alphaTest: .38, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
+      });
+      material.userData.groundPaint = true;
+      wornPaint(material);
+      materials.set(key, material);
+    }
+    const verts = [move(p, -length/2, -width/2), move(p, -length/2, width/2),
+      move(p, length/2, width/2), move(p, length/2, -width/2)];
+    draw.face(material, verts.map(v => point(v.x, v.z, .03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]);
   };
 }
 
@@ -760,7 +911,7 @@ function makeFurniture(net, art) {
   return {reserve, signal:wrap(signal,'signal'), railing, lamp:wrap(lamp,'lamp'), utility:wrap(utility,'cabinet')};
 }
 
-function* decorateJunctions(net, art, furniture, slow, streetPlate) {
+function* decorateJunctions(net, art, furniture, streetPlate, signalNodes) {
   const sorted = net.junctions.sort((a, b) => b.relevant.length - a.relevant.length);
   const lastSign = new Map();
   const lastSignal = new Map();
@@ -781,31 +932,24 @@ function* decorateJunctions(net, art, furniture, slow, streetPlate) {
     const {relevant} = junction;
     if (relevant.length < 3 || relevant.every(a => a.road.auto)) continue;
     const ordered = relevant.slice().sort((a, b) => Number(b.road.main) - Number(a.road.main) || b.road.w - a.road.w);
-    const axis = ordered[0];
-    const multi = ordered.filter(a => a.road.main).length;
     const chance = coordHash(junction.x, junction.z);
+    const nearSignal = signalNodes.some(([x, z]) => Math.hypot(x-junction.x,z-junction.z) < 7.5);
+    const mapped = net.markings.some(([,pts]) => Math.hypot(pts[0][0]-junction.x,pts[0][1]-junction.z)<20);
     const mayBend = Math.hypot(junction.x+1220.09,junction.z-4067.37)<1;
-    if (mayBend) yellowBox(art,junction,{dx:.03,dz:1,road:axis.road},{dx:1,dz:-.03,road:axis.road});
-    const cross = !mayBend && (multi >= 2 || relevant.length >= 4 && chance < 0.38) && spaced(lastCrossing, junction, 23);
-    const signals = cross && spaced(lastSignal, junction, 29);
-    const across = ordered.find(a => Math.abs(axis.dx * a.dz - axis.dz * a.dx) > 0.75);
-    if (cross && across && relevant.length >= 4 && chance < 0.54 && Math.hypot(junction.x-1506,junction.z-3309)>45 && !net.markings.some(([,p])=>Math.hypot(p[0][0]-junction.x,p[0][1]-junction.z)<8)) yellowBox(art, junction, axis, across);
+    if (mayBend) curveBox(art,junction.arms);
+    const cross = nearSignal && !mapped && relevant.some(a => a.road.main) &&
+      spaced(lastCrossing, junction, 23);
+    const signals = nearSignal && spaced(lastSignal, junction, 18);
     for (const arm of ordered) {
       yield;
       if (arm.road.auto) continue;
       const approach = cross || arm.road.main || relevant.length >= 4
-        ? crossingArm(net, art, arm, junction, cross)
+        ? crossingArm(net, art, arm, junction, cross, signals)
         : null;
       if (signals && approach) {
         const {signalPos} = approach;
 
         if (chance < 0.75) furniture.railing(arm, approach);
-      }
-      if (cross && approach && chance > 0.73 && arm.entry && !arm.road.one && arm.reach > approach.setback + 15) {
-        const p = approach.pointAt(approach.setback + 14, arm.road.half * 0.53);
-        const ahead = approach.pointAt(approach.setback + 12, arm.road.half * 0.53);
-        const d = normalize(ahead.x - p.x, ahead.z - p.z);
-        slow({...p, dx: d.x, dz: d.z});
       }
       if ((!arm.road.en && !arm.road.zh) || arm.reach < 6) continue;
       const dist = Math.min(arm.reach - 0.5, (approach?.setback || 5.45) + 1.8);
@@ -974,7 +1118,7 @@ function* profileStreetscape(net, art, furniture, clip) {
   }
 }
 
-function* streetConstruction(roads, signals, clip, markings, openings) {
+function* streetConstruction(roads, signals, clip, markings, openings, stops=[], controls=[]) {
   const group = new THREE.Group();
   group.name = 'Kowloon road markings and street furniture';
   const net = yield* buildNetwork(roads,openings);
@@ -986,9 +1130,12 @@ function* streetConstruction(roads, signals, clip, markings, openings) {
     yield;
     art.flat(pts.map(([x,z])=>({x,z})),white?WHITE:0xffc537,.04);
   }
+  const legend = paintText(draw);
+  yield* locateBusBays(net, stops);
   yield* drawRoads(net, art);
-  yield* surfaceRepairs(net, art);
-  yield* decorateJunctions(net, art, furniture, paintText(draw), streetSigns(draw, art));
+  yield* drawBusBays(net, art, legend);
+  yield* drawPriority(net, art, legend, controls);
+  yield* decorateJunctions(net, art, furniture, streetSigns(draw, art), signals);
   const signalNodes=new Set(signals.map(p=>p.join(',')));
   for(const r of net.roads)for(let i=0;i<r.pts.length;i++){
     yield;
@@ -1058,12 +1205,14 @@ export function streetTiles(scene,data){
   for(let [x,z] of p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
   for(let i=Math.floor((l-pad)/size);i<=Math.floor((r+pad)/size);i++)for(let j=Math.floor((t-pad)/size);j<=Math.floor((b+pad)/size);j++){
    const id=i+j*1000
-   if(!cells.has(id))cells.set(id,{x:i*size,z:j*size,roads:[],signals:[],paint:[]})
+   if(!cells.has(id))cells.set(id,{x:i*size,z:j*size,roads:[],signals:[],paint:[],stops:[],controls:[]})
    cells.get(id)[key].push(value)
   }
  }
  for(const r of data.roads)if(!r.tunnel)include(r.p,'roads',r,32)
- for(const s of data.signals)include([s],'signals',s,10)
+ for(const s of data.signals)include([s],'signals',s,22)
+ for(const s of data.busStops || [])include([[s.x,s.z]],'stops',s,40)
+ for(const p of priorityNodes)include([p],'controls',p,28)
  for(const p of data.paint)include(p[1],'paint',p,28)
  let lx=1e6,lz=1e6,queue=[]
  const pending=new Map()
@@ -1094,7 +1243,7 @@ export function streetTiles(scene,data){
    const {tile,id,d}=queue[0]
    if(d>=100&&(workMs===undefined?completed:performance.now()>=deadline))break
    const clip=(x,z)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
-   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings)
+   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings,tile.stops,tile.controls)
    // Spawn and warp need collidable fixtures immediately on the current street.
    const group=finishStreetTile(scene,job,d<100?Infinity:deadline)
    if(!group){pending.set(id,job);break}
