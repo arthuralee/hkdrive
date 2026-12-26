@@ -1,5 +1,5 @@
 import {keepSouthBuilding} from './match-south.js'
-import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
+import {omitKowloon} from './match-kowloon.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
 import {floorFor,roadY,atLevel} from './decks.js'
@@ -13,7 +13,7 @@ import {photoStops} from './photo-roads.js'
 import {contactWorld,tyreContact} from './contact.js'
 import {medianSurface} from './medians.js'
 import {setTerrain} from './elevation.js'
-import {environment,surface,foliage,streetTrees} from './world.js'
+import {environment,surface,foliage} from './world.js'
 import {roadside} from './roadside.js'
 import {landmarks} from './landmarks.js'
 import {junctions} from './junctions.js'
@@ -36,7 +36,7 @@ globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})}
 const world=new T.Group(),scene=new T.Scene()
 scene.add(world)
 environment(scene,world,data)
-const ground=surface(world,data),green=foliage(world,streetTrees(data,net).filter(keepKowloonTree).concat(ground.woods)),streets=streetTiles(world,data)
+const ground=surface(world,data),green=foliage(world,data.canopy),streets=streetTiles(world,data)
 const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tram=trams(world,data,net),signs=roadside(world,data,stops)
 const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)

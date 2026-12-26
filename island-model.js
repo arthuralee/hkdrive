@@ -135,32 +135,6 @@ export class IslandModel {
   railing(x, d1, d2, color) {
     this.handrail([x, this.ground(x, d1) + .26, d1], [x, this.ground(x, d2) + .26, d2], color)
   }
-  tree(x, d, h, w, color) {
-    const y = this.ground(x, d)
-    this.beam([x, y, d], [x + .14, y + h * .76, d + .16], .34, .31, 0x664e43)
-    for (const [dx, dy, dd, scale] of [[0, .77, 0, 1], [.44, .65, .32, .62], [-.42, .69, -.25, .67], [.05, .91, -.04, .67]]) {
-      this.add(sphere, x + dx * w, y + dy * h, d + dd * w, w * scale, h * .26 * scale, w * .88 * scale, color, dx, wall)
-    }
-  }
-  palm(x, d, h, phase = 0) {
-    const y = this.ground(x, d)
-    this.beam([x, y, d], [x + .26, y + h, d], .32, .34, 0x978572)
-    for (let mark = .5; mark < h; mark += .35) this.box(x + .26 * mark / h, y + mark, d, .342, .06, .36, 0x7a6e52)
-    for (let i = 0; i < 9; i++) {
-      const a = i * Math.PI * 2 / 9 + phase
-      const dx = Math.cos(a), dz = Math.sin(a)
-      const start = [x + .26, y + h, d]
-      const crown = [x + dx * 1.1, y + h + .68, d + dz * 1.1]
-      const end = [x + dx * 2.95, y + h - .67 - .22 * (i % 2), d + dz * 2.95]
-      this.beam(start, crown, .25, .15, 0x6e8436)
-      this.beam(crown, end, .3, .1, 0x557338)
-      for (let j = 0; j < 5; j++) {
-        const t = (j + .3) / 5
-        const mid = crown.map((v, k) => T.MathUtils.lerp(v, end[k], t))
-        for (const k of [-1, 1]) this.beam(mid, [mid[0] + dx * .33 - k * dz * .45 * (1 - t / 2), mid[1] - .25, mid[2] + dz * .33 + k * dx * .45 * (1 - t / 2)], .19, .08, i % 2 ? 0x466530 : 0x708845)
-      }
-    }
-  }
   planter(x, d, w, l, yaw = 0) {
     const y = this.ground(x, d)
     this.box(x, y + .20, d, w + .15, .4, l + .15, 0xaaa79b, yaw, true)

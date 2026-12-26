@@ -5,7 +5,6 @@ const meshes = {
   box: new T.BoxGeometry(),
   rock: new T.IcosahedronGeometry(1, 1),
   crown: new T.IcosahedronGeometry(1, 1),
-  trunk: new T.CylinderGeometry(.31, .5, 1, 7),
 }
 const material = new T.MeshLambertMaterial()
 const axis = new T.Vector3(0, 1, 0)
@@ -95,53 +94,6 @@ export function southSite(stop, net) {
 
 export function seeded(seed) {
   return () => ((seed = seed * 48271 % 2147483647) / 2147483647)
-}
-
-const greens = [0x41552b,0x354728,0x526637,0x607441,0x273e25,0x6a763d]
-export function tree(s, x, z, tall, wide, random, roots = false, base = s.ground(x,z)) {
-  s.join([x,base-.2,z],[x+.072*tall,base+tall*.74,z], tall*.088,tall*.088,0x6d6350,'trunk')
-  for (let i=0;i<7;i++) {
-    const angle = i*2.399, reach = wide*(.27+random()*.65)
-    const u=x+Math.cos(angle)*reach, v=z+Math.sin(angle)*reach
-    const up = base+tall*(.65+random()*.30)
-    s.join([x,base+tall*(.34+random()*.16),z],[u,up,v], tall*.036,tall*.036,0x736753,'trunk')
-    s.form('crown', u,up+.5,v, wide*.43,tall*(.15+random()*.10),wide*.47,greens[i%greens.length],angle)
-    if (i<5) s.form('crown',u*.6+x*.4,up+tall*.13,v*.6+z*.4,wide*.33,tall*.15,wide*.34,greens[(i+2)%greens.length],angle)
-  }
-  if (roots) {
-    for(let j=0;j<11;j++){
-      const a=j*2.399,b=wide*(.67+random()*.32)
-      let p=[x,base+.65,z]
-      for(let i=1;i<=4;i++){
-        const u=x+Math.cos(a+i*.115)*(i*b/4),v=z+Math.sin(a+i*.115)*(i*b/4)
-        if(s.clearance(u,v)<.2)break
-        const q=[u,s.ground(u,v)+(.43-i*.09),v]
-        s.join(p,q,.43/i,.32/i,0x7e755b,'trunk'); p=q
-      }
-    }
-  }
-}
-
-export function palm(s,x,z,tall,random) {
-  const y=s.ground(x,z), stem=[x+.55,y+tall,z+.4]
-  s.join([x,y-.2,z],stem,.34,.34,0x8b7755,'trunk')
-  for(let i=0;i<12;i++){
-    const a=i*2.399,dx=Math.cos(a),dz=Math.sin(a)
-    let p=stem
-    const reach=tall*(.32+random()*.15)
-    for(let j=1;j<=5;j++){
-      const f=j/5,u=stem[0]+dx*reach*f,v=stem[2]+dz*reach*f
-      const y=stem[1]+(.7*Math.sin(f*Math.PI)-f*f*1.1)
-      const q=[u,y,v]
-      s.join(p,q,.08,.08,greens[i%greens.length])
-      for(const side of [-1,1]) {
-        const span=.72*Math.sin(f*Math.PI)+.09
-        const tip=[u+side*dz*span+dx*.37,y-.33,v-side*dx*span+dz*.37]
-        s.join(q,tip,.15,.04,greens[(i+j)%greens.length])
-      }
-      p=q
-    }
-  }
 }
 
 export function stones(s, line, rise, thickness, color, spacing = 2) {

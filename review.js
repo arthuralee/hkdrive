@@ -1,8 +1,16 @@
 import {journeys,itinerary} from './journeys.js'
 
+// The Nathan Road reference in the photo tour is in Mong Kok.
+// Use a second checkpoint here for the mature banyans in Tsim Sha Tsui.
+export function parkBanyans(net){
+ const point=net.nearest(193,820,null,e=>e.r.en==='Nathan Road'&&e.dz>0)
+ return {...point,profile:{road:'Nathan Road',spot:'Kowloon Park banyans',key:'kowloon-park',
+  url:'https://commons.wikimedia.org/wiki/File:HK_TST_Nathan_Road_green_Sidewalk_Chinese_Banyan_trees_Aug-2015_DSC_(18).JPG'}}
+}
+
 // Use the game's own chase camera, streamed meshes and WebGL renderer.
 // Copy the drawing buffer before yielding, so no preserveDrawingBuffer is needed.
-export async function review(net,capture){
+export async function review(net,capture,stops,initial){
  const trips=journeys.map((_,i)=>itinerary(net,i))
  const root=document.createElement('main')
  root.id='review'
@@ -19,9 +27,12 @@ export async function review(net,capture){
  #review small{display:block;color:#adbdcb;margin-top:3px;font-size:12px}
  #review span{color:#ffca42;font-variant-numeric:tabular-nums}
  </style><header><h1>Harbour drives</h1><span></span><select aria-label="Camera checkpoints">
- <option>All 20 routes</option><option>Western · both directions</option><option>Cross-Harbour · both directions</option><option>Eastern · both directions</option><option>City approaches</option><option>Beyond the harbour</option></select><a href="./">Free drive</a></header><section></section>`
+ <option>All 20 routes</option><option>Western · both directions</option><option>Cross-Harbour · both directions</option><option>Eastern · both directions</option><option>City approaches</option><option>Beyond the harbour</option><option>Street trees · highlights</option></select><a href="./">Free drive</a></header><section></section>`
  document.body.append(root)
  const select=root.querySelector('select'),grid=root.querySelector('section'),progress=root.querySelector('span')
+ const pages=Math.ceil(stops.length/18)
+ for(let i=0;i<pages;i++)select.add(new Option('Street trees · '+(18*i+1)+'–'+Math.min(18*i+18,stops.length)))
+ if(initial==='trees')select.selectedIndex=6
  let token=0
  async function show(){
   const generation=++token,mode=select.selectedIndex
@@ -41,7 +52,22 @@ export async function review(net,capture){
    grid.append(a)
    shots.push({p,canvas})
   }
-  if(mode>=1&&mode<=3){
+  root.querySelector('h1').textContent=mode>=6?'Street trees':'Harbour drives'
+  if(mode>=6){
+   const sample=[0,-1,3,20,26,16,27,51,10,28,31,18,1,45,39,44,79,8,17,36]
+   const rows=mode===6?sample.map(i=>i<0?parkBanyans(net):stops.find(s=>s.profile.index===i)).filter(Boolean):stops.slice((mode-7)*18,(mode-6)*18)
+   for(const {profile,e,t,x,z} of rows){
+    const item=document.createElement('article'),a=document.createElement('a'),canvas=document.createElement('canvas')
+    canvas.width=480;canvas.height=270
+    a.href='?street='+encodeURIComponent(profile.key||profile.road)
+    a.append(canvas,profile.road+'   ↗')
+    const ref=document.createElement('a'),caption=document.createElement('small')
+    ref.href=profile.url;ref.target='_blank';ref.rel='noopener'
+    caption.textContent='Reference photo · '+profile.spot+'   ↗'
+    ref.append(caption);item.append(a,ref);grid.append(item)
+    shots.push({p:{e,t,x,z},canvas})
+   }
+  }else if(mode>=1&&mode<=3){
    for(const i of [[0,7],[8,9],[14,15]][mode-1]){
     const {entry,exit}=trips[i]
     for(const [delta,label] of [[-85,'Approach'],[-18,'Entrance'],[8,'Portal'],[140,'Descent']])add(i,entry+delta,label)

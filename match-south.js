@@ -1,14 +1,7 @@
-import {southSite,seeded,tree,palm,stones,fence,lamps} from './south-geometry.js'
+import {southSite,seeded,stones,fence,lamps} from './south-geometry.js'
+import {repulsePalms} from './photo-trees.js'
 
 const stone=0x807968, concrete=0xb8b1a3, metal=0x626f67, glass=0x506d73
-
-function woodland(s, ranges, seed) {
-  const random=seeded(seed)
-  for(const [x0,x1,z0,z1,count,h,w] of ranges)for(let i=0;i<count;i++){
-    const x=x0+(x1-x0)*random(),z=z0+(z1-z0)*random()
-    if(s.clearance(x,z)>1.5)tree(s,x,z,h*(.68+random()*.57),w*(.65+random()*.68),random)
-  }
-}
 
 function walkway(s, path, {width=3.4, enclosed=false, rail=0x83978d}={}) {
   for(let i=1;i<path.length;i++){
@@ -122,9 +115,10 @@ function taiTam(s) {
     for(let z=0;z<=130;z+=13){
       if(s.clearance(side*3.29,z)>.30)s.box(side*3.29,s.ground(side*3.29,z)+.49,z,.66,1.4,.68,0x8b887b)
     }
+    // Preserve shrub positions by advancing past the former tree draws.
     for(let i=0;i<15;i++){
       const x=side*(5+random()*8),z=-2+random()*29
-      if(s.clearance(x,z)>1.6)tree(s,x,z,6+random()*5,2.8+random()*2.1,random)
+      if(s.clearance(x,z)>1.6)for(let j=0;j<30;j++)random()
     }
     for(let z=24;z<145;z+=3.6) {
       const x=side*(6+2.8*random())
@@ -136,7 +130,6 @@ function taiTam(s) {
 
 function pokFuLam(s,data) {
   towers(s,data,b=>/(Fu Fai|Fu On|Fu Lai|Fu King|Fu Ho|Fu Yat|Fu Yi) Y[eu]/.test(b.name||b.n||''),{wall:0xece7dd,band:0xe1dbd0,window:0x454d55,bays:2.3,balconies:true},true)
-  woodland(s,[[-85,54,25,108,95,8.2,3.9],[-112,-24,81,153,45,9.2,4.4],[24,95,43,133,33,8.0,3.9]],3401)
 }
 
 function shekO(s) {
@@ -153,7 +146,6 @@ function shekO(s) {
   }
   stones(s,[[15,14],[8,30],[2,45],[-5,58],[-23,94]],.80,.51,stone)
   lamps(s,3.2,28,0,7.2);lamps(s,-7,57,0,7.6);lamps(s,-23,88,0,7.7)
-  woodland(s,[[12,50,30,85,15,2.7,2.2]],3509)
 }
 
 function victoria(s) {
@@ -176,7 +168,6 @@ function victoria(s) {
   }
   s.box(10,6.55,63,14,23,24,0xadc1bc)
   fence(s,[[-5.9,4],[-7,16],[-9,26],[-10.6,40],[-14,48],[-16,58]],1.07,0x607f70)
-  woodland(s,[[-23,-13,12,46,9,6.0,3.4],[20,36,8,38,8,6.1,3.6]],3601)
 }
 
 function repulse(s) {
@@ -192,8 +183,9 @@ function repulse(s) {
     s.box(a-.64,top-2.06,z,.49,.12,2.86,0x535951)
     s.join([a-1.10,top+.10,z-1.6],[a+1.10,top-.03,z+1.6],.11,.11,0xadb2a5)
   }
-  for(const [x,z,h] of [[-11,7,5.8],[-14,20,5.3],[-14,39,5.5],[-16,56,6.6],[7,18,6.5],[9,27,7.5],[11,38,7.9],[15,49,7.4],[18,60,8.0]]) {
-    if(s.clearance(x,z)>1.1)palm(s,x,z,h,random)
+  // The old palm mesh used one draw per frond before the shrubs were placed.
+  for(const [x,z] of repulsePalms) {
+    if(s.clearance(x,z)>1.1)for(let j=0;j<12;j++)random()
   }
   for(let z=8;z<70;z+=2.1){
     const x=-10.6-random()*4
@@ -224,14 +216,9 @@ function stubbs(s) {
   s.box(x,y+1.25,z-.06,.57,.48,.12,0x2d7953)
   s.box(x,y+1.25,z-.127,.44,.34,.025,0xd3dfc4)
   s.box(x,y+.37,z,.34,.64,.31,0x347957)
-  woodland(s,[[-27,-10,8,80,27,7.7,3.8],[-39,-5,69,119,25,8,4.3]],3802)
 }
 
 function wongChuk(s) {
-  const random=seeded(3901)
-  for(const [x,z,h] of [[-9,14,8.8],[-10,28,9.7],[-11,42,8.9],[-14,62,10.1],[28,33,7.2],[28,57,8.4]]){
-    if(s.clearance(x,z)>1.15)palm(s,x,z,h,random)
-  }
   for(let i=0;i<29;i++){
     const z=20+i*1.55,x=27.7
     const y=s.ground(x,z)
@@ -249,7 +236,6 @@ function peak(s) {
   const a=[-23,134],b=[4,118],base=-5
   s.box(-14,base+8,137,29,16,15,0xe7dcc1,.31)
   facade(s,[a,[-9,122],b],base,5,{wall:0xe5dcc6,band:0xd8c6ad,window:0x626e70,bays:2.0,balconies:true})
-  woodland(s,[[-55,-19,19,57,9,6.3,4.1],[23,56,0,22,7,6,3.9]],4001)
   lamps(s,-15,13,0,6.6)
   lamps(s,1,56,0,6.8)
 }
@@ -330,14 +316,11 @@ function apLei(s) {
   stones(s,[[-11,3],[-13,16],[-14,29],[-19,40],[-23,52],[-24,60]],1.18,.66,0xaeaaa3)
   stones(s,[[4,2],[4,11],[2,19],[-1,27],[-4,35],[-7,42],[-11,49],[-15,58]],.92,.48,0xa29f94)
   fence(s,[[-12,4],[-13,12],[-15,28],[-19,39],[-23,51]],1.01,0x6f7f74,true,.5)
-  woodland(s,[[-57,-28,20,47,14,6.9,3.2],[-48,-27,78,114,19,8.4,4.2]],4312)
 }
 
 function deepWater(s) {
   stones(s,[[-17,14],[-13,16],[-11,17],[-6,18],[0,18],[3,19]],1.12,.65,0x858273)
   stones(s,[[-31,9],[-30,21],[-27,30],[-22,37],[-16,38],[-10,34],[-6,31],[-2,29],[2,26]],2.1,.75,stone)
-  tree(s,-9.5,12.4,10.7,6.1,seeded(4402),true)
-  woodland(s,[[-38,-9,18,42,29,8.0,4.3],[-17,2,25,37,8,8.2,4.2],[9,28,33,54,20,8.4,3.5]],4406)
 }
 
 function wongNai(s,data) {
@@ -345,14 +328,12 @@ function wongNai(s,data) {
   const edge=[[7.6,-3],[8,12],[10,22],[14.8,37],[21.4,51],[30,64],[42,76],[52,84],[65,91]]
   stones(s,edge,.96,.55,0x8c8879)
   fence(s,edge,1.03,0x485b4e,true,.92)
-  woodland(s,[[12,18,4,29,9,7,3.3],[19,27,30,54,10,8.1,3.7],[32,56,56,78,16,8,3.6]],4504)
 }
 
 function magazine(s) {
   stones(s,[[6.1,-5],[6.5,4],[6.7,12],[4.9,18],[5,22],[-.2,21],[-7.8,23],[-14,22],[-20,20]],1.06,.63,0x797b6e)
   stones(s,[[-12,-9],[-9,0],[-8,4],[-7,8],[-7,11],[-8,12],[-11,12],[-13,11],[-14,8],[-14,4],[-12,1]],2.65,.71,0x686a5d)
   stones(s,[[-7,25],[-3,31],[2,37],[10,43],[19,49],[31,55],[45,61]],2.38,.68,0x79776a)
-  woodland(s,[[-40,-23,-5,37,28,8.3,4.3],[-27,-5,28,51,22,7.1,3.8],[-15,25,45,96,40,7.9,4.1]],4602)
   lamps(s,8.1,10,0,5.6)
 }
 
@@ -360,7 +341,6 @@ function robinson(s) {
   const edge=[[-10,6],[-6,14],[-4,22],[-4,31],[-4,40],[-1,45],[0,52],[-4,67]]
   stones(s,edge,(x,z)=>1.5+z*.045,.81,0x7e7b6c)
   fence(s,[[18,8],[16,16],[15,22],[16,31],[16,39],[16,50],[12,68]],1.1,0x6b7972)
-  woodland(s,[[-24,-12,6,28,8,8.9,4.1],[25,38,10,36,12,9.5,3.8],[-40,-24,34,56,10,9.6,4.2]],4715)
 }
 
 function shekPai(s) {

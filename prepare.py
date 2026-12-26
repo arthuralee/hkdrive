@@ -112,25 +112,9 @@ def tiles(x,z,w,h,gs):
   tiles(a,b,c,e,[tile.intersection(g) for g in gs])
 tiles(-5600,-2800,74,68,[sidewalk,asphalt,green])
 print(len(chunks),'tiles',flush=True)
+# Leave the legacy XY list empty for the intermediate road tools.
+# Run tools/tree_inventory.py after the final tunnel and deck geometry.
 trees=[]
-bs=shp.STRtree([Polygon(b['p']) for b in buildings])
-reserved=asphalt.buffer(.81)
-shp.prepare(reserved)
-for f in many(green):
- x,y,X,Y=f.bounds
- for i in range(min(300,int(f.area/92))):
-  p=Point(random.uniform(x,X),random.uniform(y,Y))
-  if f.contains(p) and not len(bs.query(p.buffer(1),predicate='intersects')):trees.append([round(p.x,1),round(p.y,1)])
-for r in roads:
- if r['tunnel']:continue
- l=LineString(r['p'])
- for side in [-1,1]:
-  for n in range(random.randrange(4,26),int(l.length),random.randrange(15,31)):
-   p=l.interpolate(n);q=l.interpolate(n+.3)
-   ang=math.atan2(q.y-p.y,q.x-p.x)+side*math.pi*.5
-   rad=r['w']/2+2.6
-   v=Point(p.x+math.cos(ang)*rad,p.y+math.sin(ang)*rad)
-   if not reserved.contains(v) and not len(bs.query(v.buffer(2),predicate='intersects')):trees.append([round(v.x,1),round(v.y,1)])
 print(len(trees),len(buildings))
 import osmium
 bans=[]

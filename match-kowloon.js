@@ -191,17 +191,6 @@ export function omitKowloon(data) {
   ))
 }
 
-const screenedTrees = [
-  [-323.3,422.3],[-318.4,408.1],[-313.4,393.9],[-601,545.3],
-  [-953.7,-1805.5],[-952.5,-1806.9],[-941.1,-1795],
-  [148.8,507.6],[179.7,502.1],[1796.7,-888.5],
-  [1538.9,-16.9],[1531.7,-27.7],[1531.7,-26.7],
-]
-
-export function keepKowloonTree(tree) {
-  return !screenedTrees.some(([x,z])=>at(tree,x,z,1.2))
-}
-
 function windows(f, length, levels, options = {}) {
   const {step = 3.2, start = 5.4, bay = 2.6, glass = tint, wall = stone, band = pale, balconies = false, ac = false} = options
   const bays = Math.max(1, Math.round(length / bay)), spacing = length / bays

@@ -4,9 +4,7 @@ import {height} from './elevation.js'
 // The street map labels all land outside roads and parks as pavement.
 // Keep paving around road edges and buildings, then blend into vegetation.
 export function hills(data,material,grass){
- const w=1521,h=1401,cover=new Uint8Array(w*h),woods=[]
- let seed=372
- function random(){seed=seed*16807%2147483647;return seed/2147483647}
+ const w=1521,h=1401,cover=new Uint8Array(w*h)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const y=height(i*10-5800,j*10-3000)
   cover[j*w+i]=Math.max(0,Math.min(255,(y-12)*8))
@@ -33,12 +31,6 @@ export function hills(data,material,grass){
    }
    x=X;z=Z
   }
- }
- for(let j=1;j<h-1;j++)for(let i=1;i<w-1;i++){
-  if(cover[j*w+i]<210||random()>.35)continue
-  const x=i*10-5800,z=j*10-3000
-  if(z<1700&&(x< -1600||x>2400))continue
-  woods.push([x+random()*7-3.5,z+random()*7-3.5])
  }
  // On the Peak the 10 m mask spreads paving across entire road cuts.
  // Build the bank margins at 1 m and leave clear strips beside roads.
@@ -69,7 +61,6 @@ export function hills(data,material,grass){
   if(edge[k]!==190)continue
   const x=i-2200,z=j+3800
   if(height(x,z)<115)continue
-  if(random()<.012)woods.push([x,z,2.5+random()*3.4])
   for(let dj=-8;dj<=8;dj++)for(let di=-8;di<=8;di++){
    if(i+di<0||i+di>=width)continue
    const u=k+dj*width+di
@@ -97,5 +88,4 @@ export function hills(data,material,grass){
    diffuseColor.rgb=mix(diffuseColor.rgb,turf*(.53+.19*patches),amount);
   `)
  }
- return woods
 }

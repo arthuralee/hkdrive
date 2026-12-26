@@ -12,12 +12,12 @@ import {network} from './net.js'
 import {locate,places} from './places.js'
 import {crossing} from './tunnel.js'
 import {makeVehicle} from './vehicles.js'
-import {foliage,streetTrees,surface} from './world.js'
+import {foliage,surface} from './world.js'
 import {streetTiles} from './streets.js'
 import {streetDetails} from './street-details.js'
 import {buildCity} from './buildings.js'
 import {keepSouthBuilding} from './match-south.js'
-import {keepKowloonTree,omitKowloon} from './match-kowloon.js'
+import {omitKowloon} from './match-kowloon.js'
 import {islandFootbridges} from './match-island.js'
 import {landmarks} from './landmarks.js'
 import {junctions} from './junctions.js'
@@ -37,7 +37,7 @@ globalThis.document={createElement(){return {getContext(){return ctx}}}}
 const scene=new Scene(),world=new Group(),hero=makeVehicle('player',0xe02c19)
 scene.add(world,hero)
 const stops=photoStops(net),show=crossing(scene,data)
-const ground=surface(world,data),green=foliage(world,streetTrees(data,net).filter(keepKowloonTree).concat(ground.woods))
+const ground=surface(world,data),green=foliage(world,data.canopy)
 const streets=streetTiles(world,data),details=streetDetails(world,data,stops,net)
 const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)})
 const tram=trams(world,data,net),signs=roadside(world,data,stops)

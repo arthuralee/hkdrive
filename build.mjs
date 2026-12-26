@@ -18,6 +18,19 @@ const req=createRequire(import.meta.url)
 let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data under ODbL 1.0.\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nThe adapted database is available in this directory as kowloon.bin (gzip compressed JSON).\n'
 notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
 notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
+notices+=`
+Tree records © Government of the Hong Kong Special Administrative Region and respective rights owners. Adapted for the game. The following source terms apply.
+Highways Department, Tree (HyD) and Leisure and Cultural Services Department, Trees (Major Parks), via the Common Spatial Data Infrastructure (CSDI) Portal
+https://data.gov.hk/en-data/dataset/hk-hyd-csdi-tree-hyd
+https://data.gov.hk/en-data/dataset/hk-lcsd-csdi-tree-information-major-parks
+https://portal.csdi.gov.hk/csdi-webpage/doc/TNC
+Civil Engineering and Development Department, GEO Data Portal, basemap tree layer, underlying Lands Department mapping
+https://ginfo.cedd.gov.hk/server/rest/services/BasemapBlack/MapServer/420
+https://ginfo.cedd.gov.hk/GEOOpenData/eng/TnC.aspx
+Additional tree points, planted rows and woodland boundaries © OpenStreetMap contributors. Tree shapes, missing sizes, stems in rows and wooded areas, and photo-based placements are estimates.
+Nathan Road at Kowloon Park
+https://commons.wikimedia.org/wiki/File:HK_TST_Nathan_Road_green_Sidewalk_Chinese_Banyan_trees_Aug-2015_DSC_(18).JPG
+`
 notices+='\nPhoto references for '+profiles.length+' mapped viewpoints\n'
 for(const p of profiles){
  notices+='\n'+p.road+' · '+p.spot+(p.photo?' · photo '+p.photo:'')+'\n'+p.url+(p.latitude?' · Camera '+p.latitude+', '+p.longitude:'')+'\n'

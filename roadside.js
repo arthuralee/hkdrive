@@ -4,13 +4,9 @@ import {height} from './elevation.js'
 
 const metal = new T.MeshLambertMaterial({color: 0x737d80})
 const darkMetal = new T.MeshLambertMaterial({color: 0x444d50})
-const trunk = new T.MeshLambertMaterial({color: 0x6c5845})
-const leaves = [0x4c7039, 0x678b49, 0x3b613b].map(color => new T.MeshLambertMaterial({color}))
-const palmLeaf = new T.MeshLambertMaterial({color: 0x658340, side: T.DoubleSide})
 const amber = new T.MeshBasicMaterial({color: 0xffe0a0})
 const unitBox = new T.BoxGeometry(1, 1, 1)
 const unitPole = new T.CylinderGeometry(.43, .5, 1, 8)
-const crown = new T.IcosahedronGeometry(1, 1)
 
 function part(group, material, geometry, dimensions, position, solid = false) {
   const mesh = new T.Mesh(geometry, material)
@@ -70,31 +66,6 @@ function drawBoard(group, profile, type, width, tall, x, y) {
   const face = new T.Mesh(new T.PlaneGeometry(width, tall), boardMaterial(profile, background, type))
   face.position.set(x, y, .081)
   group.add(face)
-}
-
-function tree(group, x, y, z, palm) {
-  if (!palm) {
-    part(group, trunk, unitPole, [.55, 5.6, .55], [x, y + 2.8, z], true)
-    for (const [i, dx, dy, dz, size] of [[0, 0, 6.2, 0, 2.2], [1, 1.35, 5.25, -.7, 1.65], [2, -1.4, 5.35, .7, 1.8]]) {
-      part(group, leaves[i], crown, [size, size * .78, size], [x + dx, y + dy, z + dz])
-    }
-    return
-  }
-  part(group, trunk, unitPole, [.38, 7.2, .38], [x, y + 3.6, z], true)
-  const positions = []
-  for (let i = 0; i < 8; i++) {
-    const angle = i * Math.PI / 4
-    const c = Math.cos(angle), s = Math.sin(angle)
-    const endX = x + c * 2.8, endZ = z + s * 2.8
-    const midX = x + c * 1.15, midZ = z + s * 1.15
-    const left = [midX - s * .52, y + 7.49, midZ + c * .52]
-    const right = [midX + s * .52, y + 7.49, midZ - c * .52]
-    positions.push(x, y + 7.1, z, ...left, ...right, ...right, ...left, endX, y + 6.3, endZ)
-  }
-  const fronds = new T.BufferGeometry()
-  fronds.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-  fronds.computeVertexNormals()
-  group.add(new T.Mesh(fronds, palmLeaf))
 }
 
 function nearSegments(roads, x, z) {
@@ -217,22 +188,6 @@ export function roadside(world, data, stops) {
       if (point) roadSign(group, point, segments, profile, gantry)
     }
 
-    const palms = profile.has('palms')
-    if (profile.road==='Tai Tam Road') {
-      for(const side of [-1,1])for(let t=0;t<12;t++){
-        const point=roadAhead(stop,segments,t*1.4-11)
-        if(!point)continue
-        const edge=shoulder(point,segments,side,3+Math.sin(t)*1.4)
-        if(edge)tree(group,edge.x,height(edge.x,edge.z),edge.z,false)
-      }
-    } else if (palms || profile.has('trees')) {
-      for (const [distance, side] of [[22, -1], [34, 1], [51, -1]]) {
-        const point = roadAhead(stop, segments, distance)
-        if (!point || point.d > 15) continue
-        const edge = shoulder(point, segments, side, 2.7)
-        if (edge) tree(group, edge.x, height(edge.x, edge.z), edge.z, palms)
-      }
-    }
     if (profile.has('masts')) {
       for (const distance of [20, 46]) {
         const point = roadAhead(stop, segments, distance)

@@ -56,6 +56,16 @@ Centerlines, carriageway directions, intersections, many lane counts, road names
 
 The route planner uses a directed graph and simple way-to-way turn restrictions. It omits conditional rules, vehicle-specific rules, restrictions via multiple ways and legal driving checks. It is a game, unsuitable for real navigation. The map includes signal nodes, crossing polygons and paths, tram tracks, stops, MTR entrances and pedestrian bridges. Nearby station names are inferred when needed. Signal timing, lane paint, widths where absent, junction furniture, district labels, traffic behavior, trees, architecture and distant vistas are approximate. The trams and pedestrians are animated scenery and can overlap vehicles.
 
+## Street trees
+
+Open `/?review=trees` for 20 chase-camera views, including the two very different stretches of Nathan Road in Mong Kok and at Kowloon Park. Select a numbered set for the full photo tour. The scene links open in free drive, the reference links open the original photographs. The camera follows the legal driving direction, which can differ from the photographer's angle.
+
+Run `npm run test:trees` to check placement, duplicate trunks, sparse commercial streets, banyans, palms, woodland and scene starts. The main inventory is in `data.json` under `canopy` as x, z, height in metres, form, optional spread in metres and trunk diameter in millimetres. Ground trunks must be at least 1.2 m from carriageway edges. A few decoration-only trees are part of the raised Princess Margaret Road retaining bank.
+
+The source counts in `treeCounts` distinguish individual records from inferred trees. Positions can be adjusted slightly to fit game kerbs. The inventories only cover some trees. Sizes and forms without measurements are estimates, and the trees in mapped rows, woods, parks and photo-based groups have approximate positions.
+
+To regenerate, finish the road, tunnel and eastern land passes first. Keep `raw.json` and `hk.pbf` from extraction. Run `python tools/tree_inventory.py tools/trees` with NumPy, osmium, Shapely 2.1+ and Node available, then rebuild. The ordinary web build uses the compiled inventory directly.
+
 ## Visual references
 
 Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road from a nearby lane. Use the arrows to switch roads and the photo link to compare the source. Driving switches back to your normal camera. Direct links work by road name, for example `/?road=Nathan%20Road`.

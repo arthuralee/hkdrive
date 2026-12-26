@@ -1,9 +1,9 @@
 import {journeys,itinerary} from './journeys.js'
-import {review} from './review.js'
+import {review,parkBanyans} from './review.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {advance} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
-import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
+import {omitKowloon} from './match-kowloon.js'
 import {deckStarts,inspectedStart} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
@@ -31,7 +31,7 @@ import {garage} from './garage.js'
 import {dent,repair} from './damage.js'
 import {stepDebris} from './breakaway.js'
 import {traffic} from './traffic.js'
-import {surface,foliage,environment,streetTrees} from './world.js'
+import {surface,foliage,environment} from './world.js'
 import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
@@ -111,17 +111,20 @@ async function main(){
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
  const selectedPhoto=stops.find(s=>s.profile.road.toLowerCase()===query.get('road')?.toLowerCase())
+ const street=query.get('street')
+ const streetStart=street==='kowloon-park'?parkBanyans(net):stops.find(s=>s.profile.road===street)
+ const chaseStart=streetStart&&{...streetStart,profile:undefined}
  const driveKey=query.get('drive')?.toLowerCase()
  const tubeStart=driveKey==='aberdeen-south'?'Aberdeen Tunnel (Wan Chai entrance)':
   driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
  const journeyIndex=Number(query.get('journey'))-1
  const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
- const spawn=trip?.start||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
+ const spawn=trip?.start||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
   locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
  await step('Mapping Hong Kong…')
- const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,streetTrees(data,net).filter(keepKowloonTree).concat(ground.woods))
+ const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
@@ -374,7 +377,7 @@ async function main(){
   renderer.setPixelRatio(1);renderer.setSize(480,270,false)
   camera.aspect=16/9;camera.updateProjectionMatrix()
   $('cover').hidden=true
-  return review(net,p=>{warp(p);render(0);return renderer.domElement})
+  return review(net,p=>{warp(p);render(0);return renderer.domElement},stops,query.get('review'))
  }
  await step('Starting engine…');render(0);$('cover').hidden=true;previous=performance.now();requestAnimationFrame(frame)
  if(query.has('tunnels')){ui.open();$('tunnelTab').click()}

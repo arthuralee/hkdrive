@@ -1,7 +1,7 @@
 import {tunnelStarts} from './tunnel-starts.js'
 import {fleet} from './fleet.js'
 import {keepSouthBuilding} from './match-south.js'
-import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
+import {omitKowloon} from './match-kowloon.js'
 import {deckStarts} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
@@ -16,7 +16,7 @@ import {photoStops,profiles} from './photo-roads.js'
 import {contactWorld} from './contact.js'
 import {medianSurface} from './medians.js'
 import {setTerrain} from './elevation.js'
-import {surface,foliage,streetTrees} from './world.js'
+import {surface,foliage} from './world.js'
 import {roadside} from './roadside.js'
 import {landmarks} from './landmarks.js'
 import {junctions} from './junctions.js'
@@ -51,7 +51,7 @@ const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),c
 globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})}
 const world=new T.Group(),scene=new T.Scene()
 scene.add(world)
-const ground=surface(world,data),green=foliage(world,streetTrees(data,net).filter(keepKowloonTree).concat(ground.woods)),streets=streetTiles(world,data)
+const ground=surface(world,data),green=foliage(world,data.canopy),streets=streetTiles(world,data)
 const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tram=trams(world,data,net),signs=roadside(world,data,stops)
 const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
