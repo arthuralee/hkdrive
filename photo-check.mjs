@@ -65,6 +65,42 @@ import {comparisonViews} from './comparisons.js'
 import {cityViews,junctionViews} from './city-views.js'
 const views=cityViews(net)
 import {sources} from './street-photos.js'
+// CPU-only streaming benchmark. Traverse dense districts in half-metre
+// increments and omit the first 50 m after each teleport from timings.
+if(process.argv.includes('--stream')){
+ const stats={}
+ function measure(k,fn){
+  const before=performance.now()
+  fn()
+  ;(stats[k]??=[]).push(performance.now()-before)
+ }
+ const samples=[]
+ for(const [x1,z1,x2,z2] of [[1510,3310,750,3340],[-1300,3110,-1860,3130],[32,-405,-70,-1140]]){
+  const length=Math.hypot(x2-x1,z2-z1)
+  for(let t=0;t<length;t+=.5){
+   const x=x1+(x2-x1)*t/length,z=z1+(z2-z1)*t/length
+   const e=net.nearest(x,z,0,e=>!e.r.tunnel&&!e.r.deck,net.around(x,z))?.e
+   if(!e)continue
+   const before=performance.now()
+   measure('streets',()=>streets(x,z,0,1.7))
+   measure('buildings',()=>city.update(x,z,1,1.65))
+   measure('other',()=>{ground(x,z,1);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)})
+   measure('contacts',()=>collisions.refresh(x,z,false,false,e,1.25))
+   if(t>=50)samples.push(performance.now()-before)
+   else for(const k in stats)stats[k].pop()
+  }
+ }
+ assert(samples.length>3500)
+ stats.sum=samples
+ console.log(samples.length,'updates (ms), excludes GPU, UI and driving physics')
+ for(const [key,v] of Object.entries(stats)){
+  v.sort((a,b)=>a-b)
+  const quantile=p=>+v[Math.floor(v.length*p)].toFixed(2)
+  console.log(key,'p98, p99, max, >8ms, >16ms',quantile(.98),quantile(.99),
+   +v.at(-1).toFixed(2),v.filter(n=>n>8).length,v.filter(n=>n>16).length)
+ }
+ process.exit(0)
+}
 if(process.argv.includes('--compare')){
  const used=new Set()
  world.traverse(mesh=>{

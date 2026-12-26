@@ -3,6 +3,8 @@ import {sources,licenses} from './street-photos.js'
 // Survey camera and drive start are distinct. A camera may stand across the
 // street or on a pavement. The car always starts in the adjacent lane.
 const locations=[
+ ['lkfcorner','Lan Kwai Fong',"D'Aguilar Street",'Lan Kwai Fong',[-1489.1,27.9,3203.2],[-1496,29.55,3213.0],52],
+ ['sohobar','SoHo','Staunton Street','Shelley Street',[-1744.8,46.75,3126],[-1752.96,47.79,3128.5],49],
  ['sogo','Causeway Bay','Hennessy Road','East Point Road',[1551,8.95,3319],[1504,14.6,3291],33],
  ['newtown','Mong Kok','Argyle Street','Sai Yeung Choi Street South',[10.5,8,-1035],[-12,17.22,-1059],47],
  ['pedder','Central','Pedder Street','Queen’s Road Central',[-1333.7,12.15,3149.35],[-1323.4,16.23,3160.5],62],
@@ -64,7 +66,7 @@ export async function compare(rows,capture,landing){
   article.id=p.key
   const jump=document.createElement('a')
   jump.href='#'+p.key
-  jump.textContent=landing?p.title:({sogo:'SOGO',newtown:'New Town Mall',pedder:'Pedder Street',queens:'Queen’s Road',bank:'Shanghai Commercial Bank'})[p.key]
+  jump.textContent=landing?p.title:({lkfcorner:'Lan Kwai Fong',sohobar:'SoHo',sogo:'SOGO',newtown:'New Town Mall',pedder:'Pedder Street',queens:'Queen’s Road',bank:'Shanghai Commercial Bank'})[p.key]
   root.querySelector('nav').append(jump)
   if(landing)article.className='single'
   const driver='?view='+p.key

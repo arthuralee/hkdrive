@@ -2,7 +2,8 @@ import {nightFactor} from './world.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
 import { districtProfileAt, profileFor } from './photo-roads.js';
-import { makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
+import { shopTexture } from "./photo-fronts.js";
+import { localTenant, makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -28,25 +29,6 @@ const FRONTAGE_STYLES = {
   mountain: {facade: 2, retail: .03},
   tram: {facade: 0, retail: .66},
 };
-const SIGNS = [
-  ['茶餐廳', 'CHA CHAAN TENG', '#b92b23', '#ffe6a4'],
-  ['祥記車仔麵', 'CHEUNG KEE NOODLES', '#e8ba52', '#362e28'],
-  ['永發冰室', 'WING FAT CAFE', '#155c58', '#fff3c9'],
-  ['龍城藥房', 'LUNG SHING DISPENSARY', '#f1e6cf', '#b31320'],
-  ['金記燒味', 'KAM KEE ROAST MEAT', '#ae2821', '#ffe292'],
-  ['美麗都鐘錶', 'MIRADOR WATCH CO.', '#184c56', '#f3d998'],
-  ['香港茶莊', 'HONG KONG TEA CO.', '#733f31', '#f0d99f'],
-  ['星光眼鏡', 'STAR OPTICAL', '#284d77', '#f5ead2'],
-  ['百樂餅家', 'PARK BAKERY', '#b88d3c', '#333320'],
-  ['珍珠奶茶', 'PEARL MILK TEA', '#7f4466', '#ffe5de'],
-  ['德昌百貨', 'TAK CHEONG STORE', '#ede5d0', '#8a362b'],
-  ['利安找換', 'LI ON EXCHANGE', '#15745e', '#fff0a0'],
-  ['順興金行', 'SHUN HING JEWELLERY', '#7f2028', '#ffdf83'],
-  ['廣東道', 'CANTON ROAD', '#1e514e', '#e6ede0'],
-  ['尖沙咀', 'TSIM SHA TSUI', '#702530', '#f6d886'],
-  ['裕華國貨', 'YUE HWA EMPORIUM', '#ce9a40', '#713020'],
-];
-
 function randomSource(seed) {
   return () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -193,96 +175,13 @@ function paintFacade(context, number, random) {
   }
 }
 
-function paintShop(context, index, random) {
-  const scheme = ['#5e422e', '#555d4f', '#6c312e', '#395258', '#777468', '#624a36'][index % 6];
-  rect(context, scheme, 0, 0, 256, 256);
-  rect(context, '#b8a38b', 4, 3, 248, 250);
-  rect(context, '#382d25', 11, 19, 235, 230);
-  if (index === 23) {
-    rect(context, '#8d8f87', 22, 36, 211, 199);
-    for (let y = 40; y < 235; y += 6) {
-      rect(context, '#555950', 22, y, 211, 1);
-      rect(context, '#a5a69b', 22, y + 1, 211, 1);
-    }
-    rect(context, '#4d4b41', 22, 227, 211, 8);
-  } else {
-    rect(context, '#58422e', 23, 36, 211, 187);
-    const gradient = context.createLinearGradient(0, 35, 0, 232);
-    gradient.addColorStop(0, '#d0b887');
-    gradient.addColorStop(.14, '#9c8051');
-    gradient.addColorStop(.5, '#4a452e');
-    gradient.addColorStop(1, '#39382e');
-    rect(context, gradient, 25, 38, 207, 179);
-    for (let x = 30; x < 218; x += 37) {
-      rect(context, '#ffdb99', x, 46, 22, 4);
-      rect(context, '#eecb8e76', x - 3, 44, 29, 8);
-    }
-    for (let y = 105; y < 215; y += 32) {
-      rect(context, '#443729', 30, y, 198, 8);
-      for (let x = 34; x < 224; x += 9 + random() * 12) {
-        const h = 9 + random() * 16;
-        rect(context, ['#b85f37', '#bfaa71', '#adb08d', '#8a9c6e', '#d1c3a1'][Math.floor(random() * 5)], x, y - h, 5 + random() * 7, h);
-      }
-    }
-    rect(context, '#295c5e37', 25, 36, 207, 188);
-    rect(context, '#d2ded523', 30, 43, 193, 14);
-    for (let x = 23; x < 240; x += 69) {
-      rect(context, '#352f28', x, 38, 5, 187);
-      rect(context, '#ad9f80', x + 4, 38, 2, 187);
-    }
-    rect(context, '#b4aca0', 20, 223, 219, 4);
-    rect(context, '#6f6860', 13, 233, 232, 7);
+function shutter(context) {
+  rect(context,'#878a87',0,0,256,256);
+  for(let y=0;y<256;y+=6) {
+    rect(context,'#505556',0,y,256,1);
+    rect(context,'#c5c8c7',0,y+1,256,1);
   }
-  rect(context, scheme, 10, 16, 235, 15);
-}
-
-function paintSign(context, number, vertical) {
-  const [chinese, english, background, ink] = SIGNS[number];
-  rect(context, background, 0, 0, 256, 256);
-  const glaze = context.createLinearGradient(0, 0, 0, 256);
-  glaze.addColorStop(0, '#fff1d236');
-  glaze.addColorStop(.53, '#fff1d207');
-  glaze.addColorStop(1, '#231c1b49');
-  rect(context, glaze, 0, 0, 256, 256);
-  context.strokeStyle = ink;
-  context.lineWidth = 2.2;
-  context.strokeRect(5, 7, 246, 242);
-  context.globalAlpha = .43;
-  context.strokeRect(10, 14, 236, 228);
-  context.globalAlpha = 1;
-  context.textAlign = 'center';
-  context.textBaseline = 'middle';
-  context.fillStyle = ink;
-  const stack = '"Noto Sans CJK HK", "Noto Sans CJK TC", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
-  context.shadowColor = '#24161680';
-  context.shadowOffsetY = 3;
-  if (vertical) {
-    context.font = 'bold 88px ' + stack;
-    const chars = [...chinese];
-    for (let i = 0; i < chars.length; i++) {
-      const center = 22 + (i + .5) * 182 / chars.length;
-      context.save();
-      context.translate(128, center);
-      context.scale(1.5, Math.min(.57, 2.05 / chars.length));
-      context.fillText(chars[i], 0, 0);
-      context.restore();
-    }
-    context.font = 'bold 18px Arial, sans-serif';
-    context.fillText(english, 128, 227, 209);
-  } else {
-    context.save();
-    context.translate(128, 100);
-    context.scale(1, 2.55);
-    context.font = 'bold ' + Math.floor(220 / chinese.length) + 'px ' + stack;
-    context.fillText(chinese, 0, 0, 224);
-    context.restore();
-    context.save();
-    context.translate(128, 198);
-    context.scale(1, 1.72);
-    context.font = 'bold 20px Arial, sans-serif';
-    context.fillText(english, 0, 0, 222);
-    context.restore();
-  }
+  rect(context,'#35393b',0,242,256,14);
 }
 
 function makeAtlas() {
@@ -297,7 +196,7 @@ function makeAtlas() {
     context.clearRect(0, 0, CELL, CELL);
     if (i === 0) rect(context, '#fff', 0, 0, CELL, CELL);
     else if (i <= 17) paintFacade(context, i, random);
-    else if (i <= 23) paintShop(context, i, random);
+    else if (i <= 23) shutter(context);
     else if (i === 24) {
       rect(context, '#9f9b8e', 0, 0, CELL, CELL);
       scatter(context, random, 1500, ['#716f6540', '#c7c0ad55', '#514c3c32'], 0, 0, 256, 256, 5);
@@ -319,9 +218,7 @@ function makeAtlas() {
         rect(context, '#1c232642', x, 0, 2, CELL);
         rect(context, '#e4e6d730', x + 2, 0, 2, CELL);
       }
-    } else {
-      paintSign(context, (i - 32) % SIGNS.length, i >= 48);
-    }
+    } else continue;
     const x = i % GRID * CELL;
     const y = Math.floor(i / GRID) * CELL;
     const span = CELL - 2 * GUTTER;
@@ -340,9 +237,11 @@ function makeAtlas() {
 
 function cityMaterial(artwork) {
   const material = new THREE.MeshLambertMaterial({map: makeAtlas(), vertexColors: true});
+  const windows = shopTexture('windows');
   const atlasSize = CELL * GRID;
   material.onBeforeCompile = shader => {
     shader.uniforms.night = nightFactor;
+    shader.uniforms.windowMap = {value:windows};
     shader.uniforms.retailMap = {value: artwork.texture};
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
@@ -356,6 +255,7 @@ function cityMaterial(artwork) {
       uniform float night;
       varying float vTileId;
       varying vec4 vFacadeGlass;
+      uniform sampler2D windowMap;
       uniform sampler2D retailMap;`).replace('#include <map_fragment>', `
       float cell = floor(vTileId + 0.5);
       vec2 bay = floor(vMapUv + vec2(0.0001));
@@ -372,11 +272,15 @@ function cityMaterial(artwork) {
       float tileScale = ${CELL - GUTTER * 2}.0 / ${atlasSize}.0;
       vec2 atlasUv = tileOrigin + ${GUTTER}.0 / ${atlasSize}.0 + fract(localUv + vec2(0.0, 0.00001)) * tileScale;
       vec4 facadeSample = textureGrad(map, atlasUv, derivativesX * tileScale, derivativesY * tileScale);
-      if (cell >= 64.0) {
+      if (cell >= 82.0 || (cell>=64.0 && textureSize(windowMap,0).x<=1)) {
         vec2 retailGrid = vec2(${retailAtlas.columns}.0, ${retailAtlas.rows}.0);
         float artwork = cell - 64.0;
         vec2 retailCell = vec2(mod(artwork, retailGrid.x), floor(artwork / retailGrid.x));
         vec2 retailUV = clamp(vec2(localUv.x, localUv.y + 1.0), vec2(.016,.037), vec2(.984,.963));
+        // Extend the background at the sides of wide fascia boards so
+        // characters retain their proportions. Square lightboxes are pre-scaled.
+        if(cell>=64.0 + ${retailAtlas.interiors}.0 && vFacadeGlass.r>0.)
+          retailUV.x=clamp(.5+(localUv.x-.5)*max(1.,vFacadeGlass.r*4.),.014,.986);
         facadeSample = textureGrad(retailMap, (retailCell + retailUV) / retailGrid,
           derivativesX / retailGrid, derivativesY / retailGrid);
       }
@@ -385,6 +289,17 @@ function cityMaterial(artwork) {
         float reflection = pow(1.0 - abs(dot(shopNormal, normalize(vViewPosition))), 2.4);
         // Recesses are shaded below their lintels and beside the jambs.
         vec2 paneUV = vec2(localUv.x, localUv.y + 1.0);
+        if (cell<82.0 && textureSize(windowMap,0).x>1) {
+          // Row boundaries in the generated 18-window texture.
+          const float cuts[7]=float[7](0.,181.,353.,520.,685.,850.,1024.);
+          int n=int(cell)-64, row=n/3;
+          vec2 span=vec2(502., cuts[row+1]-cuts[row]-10.)/vec2(1536.,1024.);
+          vec2 origin=vec2(512.*float(n%3)+5.,cuts[row]+5.)/vec2(1536.,1024.);
+          vec3 tangent=normalize(cross(shopNormal,viewMatrix[1].xyz));
+          float offset=.046*dot(tangent,normalize(vViewPosition));
+          vec2 uv=vec2(.06+.88*paneUV.x+offset,paneUV.y);
+          facadeSample=textureGrad(windowMap,origin+span*uv,derivativesX*span,derivativesY*span);
+        }
         facadeSample.rgb *= .52 + .48*smoothstep(0.,.15,min(min(paneUV.x,1.-paneUV.x),paneUV.y));
         facadeSample.rgb = mix(facadeSample.rgb, vec3(.20,.29,.34), reflection * .45 * (1.0 - night * .78));
       }
@@ -424,13 +339,11 @@ function cityMaterial(artwork) {
         float w=step(d.x,.38)*step(d.y,.35)*step(.05,fract(b.x*3.));
         totalEmissiveRadiance+=mix(vec3(.23,.38,.53),vec3(.97,.62,.28),step(.72,variation))*w*night*.31;
       }
-      if (cell>=18.&&cell<=22.||cell>=32.&&cell<64.) totalEmissiveRadiance+=night*facadeSample.rgb*.94;
-      if (cell >= 32.0 && cell < 64.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
       if (cell >= 64.0 && cell < 64.0 + ${retailAtlas.interiors}.0)
         totalEmissiveRadiance += facadeSample.rgb * (.23 + night * 1.08) * (cell >= 82.0 ? .35 : 1.0);
       if (cell >= 64.0 + ${retailAtlas.interiors}.0)
-        totalEmissiveRadiance += facadeSample.rgb * (.13 + night * 1.5);
-      if (cell >= 18.0 && cell <= 22.0) totalEmissiveRadiance += 0.125 * facadeSample.rgb;`);
+        totalEmissiveRadiance += facadeSample.rgb * (.10 + night * .79);
+`);
   };
   return material;
 }
@@ -471,6 +384,8 @@ class Batch {
     if (length < .0001) return;
     const tint = this.channels(color);
     const glazing = glass === undefined ? null : this.channels(glass);
+    const signAspect = tile>=64+retailAtlas.interiors
+      ? Math.min(255, Math.round(255/16*Math.hypot(abX,abZ)/Math.max(.01,Math.abs(acY)))) : 0;
     const base = this.tiles.length;
     for (let i = 0; i < points.length; i++) {
       const [x, y, z] = points[i];
@@ -480,7 +395,7 @@ class Batch {
       else this.uv.push(i === 1 || i === 2 ? uScale : 0, i >= 2 ? vScale : 0);
       this.colors.push(tint[0], tint[1], tint[2]);
       if (glazing) this.facadeGlass.push(glazing[0], glazing[1], glazing[2], 255);
-      else this.facadeGlass.push(0, 0, 0, 0);
+      else this.facadeGlass.push(signAspect, 0, 0, 0);
       this.tiles.push(tile);
     }
     this.indices.push(base, base + 1, base + 2);
@@ -595,55 +510,59 @@ function roadIndex(roads) {
   };
 }
 
-function shops(batch, edge, ground, random, commercial, details) {
-  const {road, profile} = edge;
-  const {clearance} = road;
-  const luxury = profile?.style === 'luxury';
-  const quiet = profile?.style === 'office' || profile?.style === 'residential';
-  const shopCount = Math.max(1, Math.min(12, Math.round(edge.length / (luxury ? 8.5 : commercial ? 5.8 : 4.6))));
-  const width = edge.length / shopCount;
-  const firstSign = Math.floor(random() * 13);
-  for (let shop = 0; shop < shopCount; shop++) {
-    const u0 = shop * width;
-    const u1 = u0 + width;
-    const [x, , z] = edge.point((u0 + u1) / 2, 0);
-    const grade = terrainHeight(x, z);
-    const shopEdge = {point: (u, y, d = 0) => edge.point(u, y + grade, d)};
-    const gap = Math.min(.38, width * .08);
-    const sign = (firstSign + shop * 5) % 13;
-    const unsigned = luxury || (quiet && shop % 3 !== 0);
-    const shutterChance = profile?.has('shutters') ? .65 : .1;
-    const facade = random() < shutterChance && !luxury ? 23 : 18 + Math.floor(random() * 5);
-    const ornament = randomSource(Math.floor(random() * 4294967296));
-    if (!details) {
-      if (luxury) {
-        panel(batch, shopEdge, u0 + gap, u1 - gap, .05, ground * .8, .028, 13, profile.wallColor, 2, 1, profile.glassColor);
-        panel(batch, shopEdge, u0, u1, ground * .8, ground, .029, 0, profile.accentColor);
-      } else {
-        panel(batch, shopEdge, u0, u1, .05, ground, .014, facade);
-      }
-      if (!unsigned) panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .69, ground * .94, .105, 32 + sign);
+// Short projecting lightboxes mounted on paired wall brackets. The lightbox
+// stays under the building edge of the pavement, clear of lanes and decks.
+function lightbox(batch,edge,u,y,margin,art,tenant,scale) {
+  const reach=Math.min(margin,scale+.16);
+  if (reach<.59) return;
+  const side={point:(d,h,t=0)=>edge.point(u-t,h,d)};
+  const size=reach-.16, caseColor=0x373b3f;
+  for (const h of [y+.1,y+size-.1])
+    beam(batch,edge,u-.028,u+.028,h-.025,h+.025,-.018,.18,0,caseColor);
+  beam(batch,side,.16,reach,y,y+size,-.057,.057,0,caseColor,0,1,true);
+  const tile=art.sign(tenant,true);
+  panel(batch,side,.185,reach-.025,y+.025,y+size-.025,.059,tile);
+  panel(batch,side,reach-.025,.185,y+.025,y+size-.025,-.059,tile);
+}
+
+function shops(batch, edge, ground, random, commercial, details, art) {
+  const {road,profile}=edge;
+  const luxury=profile?.style==='luxury';
+  const quiet=profile?.style==='office' || profile?.style==='residential';
+  const market=profile?.style==='market' || profile?.style==='tram';
+  const count=Math.max(1,Math.min(12,Math.round(edge.length/(luxury?9:commercial?6.3:5.2))));
+  const width=edge.length/count;
+  const kinds=luxury?[3,3,1,4]:market?[0,1,2,4,0,1,3,5]:[1,0,4,5,2,3,1,4];
+  for(let i=0;i<count;i++) {
+    const token=Math.floor(random()*4294967296);
+    const u0=i*width,u1=u0+width;
+    const [x,,z]=edge.point((u0+u1)*.5,0);
+    const grade=terrainHeight(x,z);
+    const gap=Math.min(.30,width*.05);
+    const lobby=(token%100)<(quiet?61:market?9:luxury?24:20);
+    const closed=!lobby&&!luxury && ((token>>>8)%100 < (profile?.has('shutters')?39:5));
+    const kind=lobby?5:kinds[(token>>>16)%kinds.length];
+    const tenant=localTenant(kind,token>>>5);
+    const header=grade+ground-Math.min(ground*.24,lobby?.23:.49+.11*((token>>>14)%5));
+    const frame=[0x353737,0x777d80,0xd5d2c7,0x242729][(token>>>4)%4];
+    const left=u0+gap,right=u1-gap;
+    if(!details) {
+      const tile=closed?23:64+kind+6*((token>>>10)%3);
+      panel(batch,edge,left,right,grade+.08,header,.022,tile);
+      panel(batch,edge,left,right,header,grade+ground-.02,.05,closed||lobby?0:art.sign(tenant),closed||lobby?frame:0xffffff);
       continue;
     }
-    const awningChance = !profile ? .42 : profile.has('awnings') ? .78 : .08;
-    if (clearance > 1.6 && !luxury && ornament() < awningChance && road.deckMargin(x,z) > 1.18+width*.5) {
-      const awning = ornament() < .5 ? 28 : 29;
-      batch.face([shopEdge.point(u0 + gap, ground * .65, .03), shopEdge.point(u0 + gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .57, 1.18), shopEdge.point(u1 - gap, ground * .65, .03)], awning, 0xffffff, 1, 1);
-      panel(batch, shopEdge, u0 + gap, u1 - gap, ground * .53, ground * .57, 1.18, awning);
-    }
-    if (ornament() > .52) beam(batch, shopEdge, u0 + .04, u0 + gap, .03, ground * .7, 0, .12, 0, 0xc0aa8d);
-    const bladeChance = !profile ? .32 : profile.has('blades') ? .58 : .03;
-    if (!unsigned && ornament() < bladeChance && clearance > 1.6 && width > 3.3) {
-      const base = Math.max(4.15, ground * .89);
-      const rise = 2.7 + ornament() * 1.5;
-      const support = u0 + width * .72;
-      const [sx,,sz]=edge.point(support,0);
-      const reach = Math.min(clearance + 1.2, 2.2 + ornament() * 1.4,road.deckMargin(sx,sz));
-      if(reach<.82)continue;
-      beam(batch, shopEdge, support - .06, support + .06, base + rise - .32, base + rise - .19, 0, reach, 0, 0x59574f);
-      beam(batch, shopEdge, support - .04, support + .04, base + .24, base + .31, 0, reach, 0, 0x716c62);
-      const lateral = {point: (d, y, thickness = 0) => shopEdge.point(support - thickness, y, d)};
-      beam(batch, lateral, .58, reach, base, base + rise, -.085, .085, 48 + sign, 0xf7e7d1, 0, 1, true);
+    if(closed) continue;
+    const door=left+(right-left)*((token&2)?.68:.32);
+    for(const u of [left,door,right]) panel(batch,edge,u-.026,u+.026,grade+.08,header,.061,0,frame);
+    if(lobby||quiet||luxury||!profile||profile.has('arcade')||profile.has('canopy')) continue;
+    const margin=Math.min(road.curbMargin(x,z),road.deckMargin(x,z)-width*.5);
+    if(profile.has('awnings') && market && margin>1 && token%11===0) {
+      const color=[0x3c5446,0x645e54,0x384654][kind%3];
+      batch.face([edge.point(left,header,.05),edge.point(left,header-.19,.96),edge.point(right,header-.19,.96),edge.point(right,header,.05)],0,color,1,1);
+      panel(batch,edge,left,right,header-.29,header-.19,.96,0,color);
+    } else if(profile.has('blades') && (token>>>20)%(profile.district?21:market?7:12)===0) {
+      lightbox(batch,edge,right-.18,Math.max(grade+2.56,header-.22),margin,art,tenant,.53+kind*.043);
     }
   }
 }
@@ -655,12 +574,12 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
     const width = u1 - u0;
     const grade = terrainHeight(sx, sz);
     const fascia = Math.min(base + ground, grade + ground);
-    const header = fascia - Math.min(.88, ground * .24);
+    const header = fascia - Math.min(shop.lobby ? .27 : .52 + ((token>>>17)%5)*.09, ground * .24);
     const bottom = grade + .08;
     if (header - bottom < 1.85) continue;
     const pier = Math.min(.24, width * .044);
-    const frame = [0x384a3f, 0x53322b, 0x74766a, 0x44352d, 0x39464d, 0x4c5657][kind];
-    const low = bottom + ((kind === 3 || kind === 5) ? .37 : .23);
+    const frame = [0x303438, 0x565958, 0xb7b6b1, 0x282728, 0x43484a, 0x69645c][(token>>>9)%6];
+    const low = bottom + (shop.lobby || luxe ? .06 : .12);
     const left = u0 + pier, right = u1 - pier;
     const split = left + (right - left) * ((token & 1) ? .27 : .72);
     const doorWidth = Math.min(1.12, (right - left) * .28);
@@ -671,18 +590,18 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
       beam(batch, edge, right, u1, grade - .34, fascia, -.62, .026, 26, wall, 26);
       beam(batch, edge, left, right, header, fascia, -.62, .042, 0, frame);
       const gap = shop.wrap ? .015 : .086;
-      panel(batch, edge, left + gap, right - gap, header + .07, fascia - .055, .05, art.sign(shop));
+      if (!shop.lobby) panel(batch, edge, left + gap, right - gap, header + .07, fascia - .055, .05, art.sign(shop));
       if (fascia < base + ground - .02) panel(batch, edge, u0, u1, fascia, base + ground, 0, 26, wall);
       beam(batch, edge, left, right, grade - .35, bottom, -.59, .028, 26, wall);
-      const artwork = 64 + (token % 13 === 0 ? 3 : (token >>> 10) % 3) * 6 + kind;
-      if (!luxe && token % 31 === 0 && !shop.wrap) {
+      const artwork = 64 + ((token >>> 10) % 3) * 6 + (shop.lobby ? 5 : kind);
+      if (!shop.lobby && !luxe && token % 31 === 0 && !shop.wrap) {
         panel(batch, edge, left, right, bottom, header, -.32, 23, 0xcac9bd);
         continue;
       }
       panel(batch, edge, left, right, bottom, header, -.56, artwork);
       panel(batch, edge, left, doorA, bottom, low, depth, 26, frame);
       panel(batch, edge, doorB, right, bottom, low, depth, 26, frame);
-      panel(batch, edge, doorA, doorB, bottom, header - .1, -.47, artwork, 1, 1);
+      panel(batch, edge, doorA, doorB, bottom, bottom+.035, depth, 0, frame);
       panel(batch, edge, left, right, header - .09, header, depth, 0, frame);
       for (const u of [left, doorA, doorB, right]) {
         beam(batch, edge, u - .021, u + .021, bottom, header, depth - .015, depth + .04, 0, frame);
@@ -694,21 +613,19 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
       panel(batch, edge, doorB - .17, doorB - .135, bottom + .86, bottom + 1.14, -.43, 0, 0xbbb0a0);
       continue;
     }
+    if(shop.lobby || profile?.has("canopy") || profile?.has("arcade")) continue;
     const [lx, , lz] = edge.point(left, 0);
     const [rx, , rz] = edge.point(right, 0);
     const reach = Math.min(1.22, road.curbMargin(sx, sz), road.curbMargin(lx, lz), road.curbMargin(rx, rz),
       road.deckMargin(sx, sz) - width / 2);
     const bottomHeight = Math.max(grade + 2.55, header - .3);
-    if (reach > .5 && header - bottomHeight > .07 && market && !luxe && !profile?.has('arcade') && token % 8 < 4) {
-      const tile = token % 3 === 0 ? 29 : 28;
+    if (reach > .5 && header - bottomHeight > .07 && market && !luxe && !profile?.has('arcade') && token % 9 === 0) {
+      const tile = 0;
       batch.face([edge.point(left, header + .08, .046), edge.point(left, bottomHeight, reach),
-        edge.point(right, bottomHeight, reach), edge.point(right, header + .08, .046)], tile, 0xe6dece, 1, 1);
-      panel(batch, edge, left, right, bottomHeight - .08, bottomHeight, reach, tile, 0xddd4c6);
+        edge.point(right, bottomHeight, reach), edge.point(right, header + .08, .046)], tile, frame, 1, 1);
+      panel(batch, edge, left, right, bottomHeight - .08, bottomHeight, reach, tile, frame);
     } else if (reach > .55 && shop.blade && !shop.return) {
-      const placement = u0 + width * .8;
-      const blade = {point: (d, y, t = 0) => edge.point(placement - t, y, d)};
-      beam(batch, blade, .17, reach, header + .17, header + 1.46, -.055, .055, art.sign(shop, true), 0xffffff, 0, 1, true);
-      beam(batch, edge, placement - .055, placement + .055, header + 1.24, header + 1.35, 0, reach, 0, frame);
+      lightbox(batch,edge,right-.13,Math.max(grade+2.57,header-.22),reach,art,shop,.56+(token%4)*.09);
     }
   }
 }
@@ -936,6 +853,12 @@ function surveyedFootprint(points, setbacks, winding) {
   return displaced;
 }
 
+// Footprint origin and outward-facing edge numbers of hand-modeled shops.
+const customFrontages = new Map([
+  ['-1512.38,3222.91',[4,5,6,7]], ['-1492.82,3243.91',[3]],
+  ['-1724.86,3135.7',[0,1]], ['-1743.1,3123.69',[3]], ['-1753.05,3131.96',[0,1]],
+  ['-1734,3142.85',[0]], ['-1854.67,3028.16',[3]],
+]);
 function prepareBuilding(building, findRoad) {
   const points = [];
   const key = building.p?.[0]?.join(',');
@@ -1004,7 +927,7 @@ function prepareBuilding(building, findRoad) {
       columns: Math.max(1, Math.round(edge.length / facade.bay)),
       tile: facade.tiles[Math.floor(random() * facade.tiles.length)],
       storefront: retailAllowed && (height > 6 || commercial) && random() < retailChance,
-      photographed: building.name === "Central Building" && (i === 0 || i === 3),
+      photographed: customFrontages.get(key)?.includes(i) || building.name === "Central Building" && (i === 0 || i === 3),
       seed: Math.floor(random() * 4294967296),
     });
   });
@@ -1062,7 +985,7 @@ function drawBuilding(batch, building, details, artwork) {
       }
     }
     if (upgraded) retailFronts(batch, edge, base, ground, wall, artwork, details);
-    else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
+    else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details, artwork);
     if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (height > 8 && area >= 35) {
@@ -1137,8 +1060,30 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     tiles.get(key).blocks.push(b);
   }
   let lx=1e8,lz=1e8,queue=[];
-  group.update=(x,z,budget=2)=>{
+  // Prepare distant tiles incrementally. Keep geometry private until a
+  // complete mesh can be attached and a collision refresh can see it.
+  function* prepareTile({t,key}, detail) {
+    const batch=new Batch(t.x,t.z);
+    let count=0;
+    for(const b of t.blocks) {
+      const block=prepareBuilding(b,findRoad);
+      if(!block) continue;
+      retail.edges.get(b)?.forEach(([i,bays])=>{block.edges[i].retail=bays});
+      drawBuilding(batch,block,detail,artwork);
+      if(++count%3===0) yield;
+    }
+    const record=active.get(key)||{x:t.x,z:t.z};
+    if(batch.tiles.length){
+      const mesh=batch.mesh(material);
+      group.add(mesh);
+      record[detail?'detail':'base']=mesh;
+    }
+    if(detail) record.detailed=true;
+    active.set(key,record);
+  }
+  group.update=(x,z,budget=2,ms=Infinity)=>{
     if(Math.hypot(x-lx,z-lz)>14){
+      const jobs=new Map(queue.filter(e=>e.job).map(e=>[e.key,e.job]));
       lx=x;lz=z;queue=[];
       const radius = 620 + Math.min(500, Math.max(0, (terrainHeight(x, z) - 20) * 3));
       const reach = Math.ceil(radius / size);
@@ -1152,26 +1097,22 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
         const key=a+1000*b,t=tiles.get(key);if(!t)continue
         const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
         if(d>radius)continue;
-        if(!active.has(key)||(!active.get(key).detailed&&d<245))queue.push({t,d,key})
+        if(!active.has(key)||(!active.get(key).detailed&&d<245))queue.push({t,d,key,job:jobs.get(key)})
       }
       queue.sort((a,b)=>a.d-b.d)
     }
-    while(queue.length&&(budget-->0||queue[0].d<240)){
-      const {t,d,key}=queue.shift()
-      const record=active.get(key)||{x:t.x,z:t.z}
-      const blocks=t.blocks.map(b=>{
-        const block = prepareBuilding(b,findRoad);
-        if (block) retail.edges.get(b)?.forEach(([i, bays]) => { block.edges[i].retail = bays; });
-        return block;
-      }).filter(Boolean)
-      for(const detail of [false,true]){
-        if(detail?d>245:active.has(key))continue;
-        const batch=new Batch(t.x,t.z)
-        for(const b of blocks)drawBuilding(batch,b,detail,artwork)
-        if(batch.tiles.length){let mesh=batch.mesh(material);group.add(mesh);record[detail?'detail':'base']=mesh}
-        if(detail)record.detailed=true
-      }
-      active.set(key,record)
+    const deadline=performance.now()+ms;
+    while(queue.length && (budget-->0 || queue[0].d<240)){
+      const tile=queue[0];
+      do {
+        tile.job??=prepareTile(tile,active.has(tile.key));
+        while(!tile.job.next().done) {
+          if(tile.d>180 && performance.now()>=deadline) return;
+        }
+        tile.job=null;
+      } while(tile.d<245 && !active.get(tile.key).detailed);
+      queue.shift();
+      if(queue[0]?.d>180 && performance.now()>=deadline) return;
     }
   }
   scene.add(group);group.update(options.x||0,options.z||0,22);return group

@@ -37,6 +37,15 @@ export function cityViews(net){
  const shops=streets.map(([key,title,road,x,z,heading],i)=>({
   ...snap(road,x,z,heading),key,title,road,view:{heading,pitch:4,fov:57,time:i>=6?'sunset':i>=3?'night':'day',rain:i===4||i===8}
  }))
+ // Closer retail views face the buildings from the opposite carriageway.
+ const retail=[
+   ['shanghai-shops','Yau Ma Tei','Shanghai Street',-81,-435,126,'day'],
+   ['hennessy-shops','Wan Chai','Hennessy Road',-150,3573,228,'day'],
+   ['java-shops','North Point','Java Road',2557,2148,310,'night']
+ ];
+ shops.unshift(...retail.map(([key,title,road,x,z,heading,time])=>({
+   ...snap(road,x,z,heading),key,title,road,view:{heading,pitch:3,fov:52,time}
+ })));
  return {skyline,shops}
 }
 

@@ -95,3 +95,17 @@ scene.remove(tile)
 assert(!physics.blocked(player,0,4,0,false))
 assert.equal(physics.cameraDistance(eye,ahead,5),5)
 console.log('Hidden and unloaded scenery ignored between collision rebuilds')
+
+// A zero budget yields after the candidate pass. Keep the previous geometry
+// active meanwhile, and discard the unfinished work on a long teleport.
+scene.add(tile)
+physics.refresh(0,0,false,true)
+physics.refresh(11,0,false,false,undefined,0)
+assert(physics.blocked(player,0,4,0,false))
+scene.remove(tile)
+assert(!physics.blocked(player,0,4,0,false))
+box(89,1,2,5,2,.1)
+physics.refresh(89,0,false,false,undefined,0)
+assert(physics.blocked(player,89,4,0,false))
+assert(!physics.blocked(player,0,4,0,false))
+console.log('Sliced collision refresh retains the live scene and cancels safely on warp')

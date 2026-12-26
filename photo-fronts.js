@@ -19,7 +19,7 @@ function projection(corners,w,h){
 
 const textures=new Map(), pending=[]
 export async function photosReady(){await Promise.all(pending)}
-function photographicMaterial(key){
+export function shopTexture(key){
  if(!textures.has(key)){
   const map=new T.Texture()
   if(typeof Image!=='undefined'){
@@ -38,7 +38,10 @@ function photographicMaterial(key){
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
   textures.set(key,map)
  }
- const material=new T.MeshBasicMaterial({map:textures.get(key)})
+ return textures.get(key)
+}
+function photographicMaterial(key){
+ const material=new T.MeshBasicMaterial({map:shopTexture(key)})
  material.onBeforeCompile=s=>{
   s.uniforms.evening=nightFactor;s.uniforms.storm=wetness
   s.vertexShader='attribute vec3 sourceUV; attribute vec2 transmission; varying vec3 crop,eye; varying vec2 glazing;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -57,7 +60,7 @@ function photographicMaterial(key){
 }
 
 // Local u goes to the viewer's right, d comes out of the shop toward the kerb.
-function frontage(world,name,A,B,base=height(...A)){
+export function frontage(world,name,A,B,base=height(...A)){
  const length=Math.hypot(B[0]-A[0],B[1]-A[1]),dx=(B[0]-A[0])/length,dz=(B[1]-A[1])/length
  const group=new T.Group()
  group.name=name;group.position.set(A[0],base,A[1]);group.rotation.y=Math.atan2(-dz,dx)

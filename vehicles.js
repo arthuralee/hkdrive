@@ -13,6 +13,7 @@ const darkChrome = material(0x41474d, 0.32, 0.67);
 const chrome = material(0xc8ccd0, 0.23, 0.75);
 const machined = material(0x9aa1a7, 0.33, 0.72);
 const rotor = material(0x68696a, 0.54, 0.67);
+const coasterSteel = material(0xd3c8a8, 0.59, 0.33);
 const glass = new THREE.MeshPhysicalMaterial({
   color: 0x18262e, roughness: 0.17, metalness: 0.43,
   clearcoat: 0.85, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
@@ -357,7 +358,7 @@ function greenhouse(parent, outer, profile, style) {
   }
 }
 
-function wheel(parent, x, z, radius, width, isHero = false, bus = false) {
+function wheel(parent, x, z, radius, width, isHero = false, bus = false, steel = null) {
   const group = new THREE.Group();
   const side = Math.sign(x);
   group.position.set(x, radius, z);
@@ -371,16 +372,16 @@ function wheel(parent, x, z, radius, width, isHero = false, bus = false) {
   const rimSize = radius * (isHero ? 0.745 : bus ? 0.62 : 0.65);
   const face = side * (width * 0.5 + 0.002);
   cylinderX(group, black, rimSize, 0.014, face - side * 0.022, 0, 0, segments);
-  torusX(group, chrome, rimSize - 0.009, isHero ? 0.010 : 0.012, face, 0, 0, segments);
+  torusX(group, steel || chrome, rimSize - 0.009, isHero ? 0.010 : 0.012, face, 0, 0, segments);
   if (!isHero) {
-    cylinderX(group, bus ? darkChrome : machined, rimSize * 0.86, 0.021, face - side * 0.005, 0, 0, segments);
+    cylinderX(group, steel || (bus ? darkChrome : machined), rimSize * 0.86, 0.021, face - side * 0.005, 0, 0, segments);
     const count = bus ? 6 : 5;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
       cylinderX(group, black, rimSize * 0.119, 0.01, face + side * 0.009,
         Math.cos(a) * rimSize * 0.66, Math.sin(a) * rimSize * 0.66, 8);
     }
-    cylinderX(group, chrome, rimSize * 0.32, 0.024, face + side * 0.008, 0, 0, 16);
+    cylinderX(group, steel || chrome, rimSize * 0.32, 0.024, face + side * 0.008, 0, 0, 16);
     return group;
   }
   for (const lateral of [-0.065, 0, 0.065]) torusX(group, tireGroove, radius - 0.001, 0.0028, lateral, 0, 0, segments);
@@ -903,7 +904,7 @@ function evDetails(parent, body, brake) {
   plate(parent, true, 0, 0.519, 2.402, 0.42, 'ZP 6208');
 }
 
-function coachSills(parent, body, axles, length, halfWidth, lowY, topY, radius, arch) {
+function coachSills(parent, body, axles, length, halfWidth, lowY, topY, radius, arch, flare = black) {
   const rows = [-length / 2, length / 2];
   for (const axle of axles) {
     rows.push(axle - arch - 0.003, axle + arch + 0.003);
@@ -922,83 +923,224 @@ function coachSills(parent, body, axles, length, halfWidth, lowY, topY, radius, 
         const angle = step * Math.PI / 20;
         return [side * halfWidth, radius + Math.sin(angle) * arch, axle + Math.cos(angle) * arch];
       });
-      tube(parent, black, trim, 0.019, 24);
+      tube(parent, flare, trim, 0.019, 24);
     }
   }
 }
 
-function minibusDetails(parent, brake, axles, radius) {
-  const ivory = paint(0xe3d3ab);
-  const green = paint(0x168151);
-  const greenDark = paint(0x20523b);
-  const windowFrame = material(0x272d2c, 0.48, 0.27);
-  // Raised passenger compartment over a narrow chassis, leaving the wheel cutouts open.
-  box(parent, ivory, 2.062, 0.478, 6.91, 0, 1.084, 0, 0.129);
-  box(parent, ivory, 1.73, 0.41, 6.76, 0, 0.484, 0, 0.138);
-  box(parent, black, 1.71, 0.148, 6.45, 0, 0.305, 0, 0.054);
-  box(parent, greenDark, 2.04, 0.128, 6.89, 0, 1.009, 0, 0.059);
-  box(parent, green, 2.092, 0.318, 6.86, 0, 2.409, 0.027, 0.148);
-  box(parent, green, 1.528, 0.14, 0.93, 0.10, 2.558, 1.958, 0.066);
-  box(parent, greenDark, 1.292, 0.025, 0.598, 0.10, 2.623, 1.958, 0.01);
-  const hood = box(parent, ivory, 1.98, 0.37, 0.542, 0, 1.136, -3.148, 0.117);
-  hood.rotation.x = -0.13;
-  const windshield = box(parent, windowFrame, 1.946, 0.986, 0.136, 0, 1.822, -3.265, 0.057);
-  windshield.rotation.x = -0.19;
-  const windGlass = box(parent, glass, 1.807, 0.774, 0.055, 0, 1.786, -3.350, 0.035);
-  windGlass.rotation.x = -0.19;
-  box(parent, windowFrame, 1.87, 1.117, 0.124, 0, 1.803, 3.351, 0.052);
-  box(parent, glass, 1.698, 0.751, 0.089, 0, 1.913, 3.413, 0.040);
-  box(parent, black, 1.938, 0.221, 0.142, 0, 0.51, -3.414, 0.049);
-  box(parent, black, 1.929, 0.21, 0.144, 0, 0.506, 3.406, 0.048);
-  box(parent, black, 1.050, 0.218, 0.074, 0, 0.815, -3.453, 0.023);
-  for (let y = 0.759; y <= 0.91; y += 0.033) box(parent, satin, 1.016, 0.013, 0.015, 0, y, -3.498, 0.002);
-  box(parent, chrome, 0.13, 0.038, 0.014, 0, 0.935, -3.469, 0.005);
+function coasterShell(parent, material, rows) {
+  // Each horizontal section has four straight faces and four rounded corners.
+  surface(parent, material, 48, rows.length - 1, (u, v) => {
+    const [y, width, front, rear, corner] = rows[Math.round(v * (rows.length - 1))];
+    const step = u * 8;
+    const t = step % 1;
+    const lerp = THREE.MathUtils.lerp;
+    switch (Math.floor(step) % 8) {
+      case 0: return [lerp(-width + corner, width - corner, t), y, front];
+      case 1: return [width - corner + corner * Math.sin(t * Math.PI / 2), y,
+        front + corner * (1 - Math.cos(t * Math.PI / 2))];
+      case 2: return [width, y, lerp(front + corner, rear - corner, t)];
+      case 3: return [width - corner * (1 - Math.cos(t * Math.PI / 2)), y,
+        rear - corner + corner * Math.sin(t * Math.PI / 2)];
+      case 4: return [lerp(width - corner, -width + corner, t), y, rear];
+      case 5: return [-width + corner - corner * Math.sin(t * Math.PI / 2), y,
+        rear - corner * (1 - Math.cos(t * Math.PI / 2))];
+      case 6: return [-width, y, lerp(rear - corner, front + corner, t)];
+      default: return [-width + corner * (1 - Math.cos(t * Math.PI / 2)), y,
+        front + corner - corner * Math.sin(t * Math.PI / 2)];
+    }
+  });
+}
 
-  coachSills(parent, ivory, axles, 6.75, 1.019, 0.44, 0.954, radius, radius + 0.054);
+function minibusDetails(parent, brake, axles, radius) {
+  const ivory = paint(0xf0e2bb);
+  const green = paint(0x11966b);
+  const edge = material(0x171d20, 0.42, 0.12, {side: THREE.DoubleSide});
+  const sash = material(0x999d91, 0.52, 0.38);
+  const seam = material(0x666251, 0.75);
+  const panels = [
+    [0.83, 1.025, -3.47, 3.47, .20],
+    [0.98, 1.043, -3.48, 3.49, .22],
+    [1.27, 1.042, -3.45, 3.50, .20],
+    [1.40, 1.034, -3.42, 3.50, .19],
+    [1.80, 1.027, -3.31, 3.49, .18],
+    [2.15, 1.015, -3.22, 3.47, .17],
+    [2.29, 1.004, -3.18, 3.45, .16],
+  ];
+  coasterShell(parent, ivory, panels);
+  coasterShell(parent, green, [panels.at(-1),
+    [2.38, .991, -3.15, 3.44, .15],
+    [2.48, .946, -3.09, 3.40, .16],
+    [2.55, .855, -2.99, 3.32, .16],
+    [2.586, .70, -2.90, 3.23, .17],
+    [2.598, .20, -2.84, 3.15, .13],
+  ]);
+  box(parent, green, .44, .018, 5.96, 0, 2.59, .16, .008);
+  box(parent, ivory, 1.79, .391, 6.80, 0, .633, 0, .122);
+  box(parent, black, 1.67, .145, 6.22, 0, .343, 0, .035);
+  coachSills(parent, ivory, axles, 6.55, 1.025, .445, .83, radius, radius + .054, ivory);
+  box(parent, green, 1.30, .095, .88, 0, 2.585, 1.78, .04);
+  box(parent, edge, .98, .03, .52, 0, 2.635, 1.78, .014);
+
+  // Glass follows the rake of the cream shell, including the rounded lower corners.
+  function endGlass(mat, rear, bottom, top, halfWidth, corner, offset) {
+    surface(parent, mat, 16, 18, (u, v) => {
+      const y = THREE.MathUtils.lerp(bottom, top, v);
+      const round = Math.min(corner, y - bottom, top - y);
+      const width = halfWidth - corner + Math.sqrt(Math.max(0, corner ** 2 - (corner - round) ** 2));
+      const [, front, back, shoulder] = interpolate(panels, y);
+      const x = (2 * u - 1) * width;
+      const side = rear ? 1 : -1;
+      const arc = Math.max(0, Math.abs(x) - (.1 + halfWidth - shoulder));
+      const bevel = shoulder - Math.sqrt(Math.max(0, shoulder ** 2 - arc ** 2));
+      return [x, y, (rear ? back : front) + side * (offset - bevel)];
+    }, rear);
+  }
+  endGlass(edge, false, 1.37, 2.272, .940, .085, .031);
+  endGlass(glass, false, 1.406, 2.229, .903, .061, .036);
+  endGlass(edge, true, 1.48, 2.255, .945, .053, .030);
+  endGlass(glass, true, 1.511, 2.228, .913, .038, .036);
+
+  const signPod = box(parent, green, 1.53, .348, .47, 0, 2.455, -3.125, .105);
+  signPod.rotation.x = .09;
+  const signFrame = box(parent, black, 1.29, .242, .065, 0, 2.468, -3.366, .052);
+  signFrame.rotation.x = .09;
+  routeSign(parent, 'green-minibus-front', '6', '尖沙咀', 'TSIM SHA TSUI',
+    [1.19, .175], [0, 2.468, -3.405], true).rotation.x = .09;
+
+  box(parent, ivory, 2.00, .408, .397, 0, .633, -3.286, .096);
+  box(parent, ivory, 1.99, .408, .370, 0, .633, 3.294, .091);
+  box(parent, edge, 1.269, .132, .06, 0, .735, -3.48, .023);
+  for (const y of [.705, .738, .773]) box(parent, satin, 1.21, .011, .012, 0, y, -3.514);
+  for (const x of [-.40, 0, .40]) box(parent, satin, .009, .107, .013, x, .737, -3.515);
+  box(parent, edge, 1.03, .063, .023, 0, .968, -3.488, .021);
+  const oval = mesh(parent, new THREE.TorusGeometry(.066, .009, 8, 28), chrome, 0, .984, -3.508);
+  oval.scale.y = .79;
+  const emblem = mesh(parent, new THREE.TorusGeometry(.031, .006, 7, 24), chrome, 0, .984, -3.512);
+  emblem.scale.set(.60, 1.59, 1);
+  for (const x of [-.55, .48]) {
+    tube(parent, black, [[x - .30, 1.408, -3.465], [x, 1.493, -3.442],
+      [x + .34, 1.516, -3.432]], .014, 8);
+  }
+
   for (const side of [-1, 1]) {
-    box(parent, ivory, 0.08, 1.161, 6.46, side * 0.978, 1.789, 0.032, 0.034);
-    box(parent, windowFrame, 0.061, 0.83, 6.491, side * 0.998, 1.806, 0, 0.027);
-    for (let index = 0; index < 6; index++) {
-      const z = -2.734 + index * 1.076;
-      const door = side === -1 && index === 0;
-      if (door) {
-        box(parent, windowFrame, 0.049, 1.337, 1.015, -1.031, 1.533, z, 0.026);
-        for (const leaf of [-1, 1]) {
-          box(parent, glass, 0.024, 1.143, 0.465, -1.053, 1.53, z + leaf * 0.242, 0.021);
-          box(parent, satin, 0.033, 0.031, 0.465, -1.063, 1.244, z + leaf * 0.242, 0.006);
-        }
-        box(parent, machined, 0.071, 0.033, 1.025, -1.036, 0.85, z, 0.010);
-      } else {
-        box(parent, glass, 0.025, 0.732, 1.018, side * 1.031, 1.796, z, 0.023);
-        box(parent, satin, 0.027, 0.032, 0.999, side * 1.047, 1.938, z, 0.006);
+    const x = side * 1.052;
+    function sideGlass(shape, offset = 0, mat = edge) {
+      const vertices = shape.map(([z, y]) => [x + side * offset, y, z]);
+      const triangles = [];
+      for (let i = 1; i < vertices.length - 1; i++) triangles.push(0, i, i + 1);
+      mesh(parent, pointsGeometry(vertices, triangles), mat);
+    }
+    const windowStart = side < 0 ? -.90 : -2.13;
+    const windowEnd = 3.26;
+    const divisions = side < 0 ? 4 : 5;
+    const paneLength = (windowEnd - windowStart) / divisions;
+    box(parent, sash, .032, .903, windowEnd - windowStart, side * 1.048, 1.815, (windowStart + windowEnd) / 2, .014);
+    for (let i = 0; i < divisions; i++) {
+      const z = windowStart + (i + .5) * paneLength;
+      box(parent, glass, .023, .848, paneLength - .057, side * 1.066, 1.818, z, .011);
+      if (i + 1 < divisions) {
+        box(parent, edge, .019, .018, paneLength - .067, side * 1.079, 1.733, z);
+        box(parent, sash, .014, .382, .023, side * 1.08, 1.936, z + .12);
       }
     }
-    box(parent, green, 0.041, 0.136, 6.477, side * 1.024, 1.175, 0.013, 0.012);
-    if (side < 0) box(parent, windowFrame, 0.055, 0.143, 1.023, -1.053, 1.175, -2.734, 0.01);
-    for (const z of [-3.075, 3.19]) box(parent, windowFrame, 0.07, 1.097, 0.10, side * 1.001, 1.793, z, 0.025);
-    const arm = box(parent, black, 0.256, 0.040, 0.059, side * 1.085, 1.776, -3.17, 0.012);
-    arm.rotation.z = side * 0.22;
-    box(parent, black, 0.187, 0.219, 0.14, side * 1.194, 1.850, -3.206, 0.036);
-    box(parent, machined, 0.139, 0.164, 0.015, side * 1.202, 1.850, -3.132, 0.019);
-    box(parent, headlight, 0.346, 0.134, 0.089, side * 0.751, 0.845, -3.448, 0.027);
-    box(parent, amber, 0.244, 0.043, 0.06, side * 0.787, 0.729, -3.445, 0.008);
-    box(parent, darkRed, 0.162, 0.392, 0.074, side * 0.848, 0.925, 3.432, 0.020);
-    box(parent, brake, 0.124, 0.133, 0.047, side * 0.848, 0.964, 3.474, 0.009);
-    box(parent, amber, 0.122, 0.055, 0.04, side * 0.848, 1.071, 3.471, 0.009);
-    box(parent, whiteLamp, 0.117, 0.041, 0.04, side * 0.848, 0.82, 3.471, 0.008);
-    box(parent, amber, 0.017, 0.037, 0.102, side * 1.037, 0.688, 2.686, 0.008);
-    lettering(parent, 'green-minibus-side', '公共小型巴士　十 九 座 位', [2.40, 0.14],
-      [side * 1.050, 1.172, side < 0 ? 0.69 : 0], side * Math.PI / 2, '#f7e6b9');
+    if (side < 0) {
+      sideGlass([[-3.26, 1.078], [-3.122, 2.252], [-1.72, 2.252], [-1.72, 1.606], [-2.14, 1.606], [-2.82, 1.17]]);
+      sideGlass([[-3.21, 1.150], [-3.078, 2.214], [-1.776, 2.214], [-1.776, 1.646], [-2.16, 1.646], [-2.84, 1.213]], .007, glass);
+      box(parent, edge, .02, .656, .049, -1.064, 1.933, -2.153, .005);
+      box(parent, edge, .023, .025, 1.12, -1.065, 1.627, -2.51, .008);
+      const doorZ = -1.295;
+      box(parent, edge, .039, 1.798, .768, -1.032, 1.351, doorZ, .032);
+      for (const leaf of [-1, 1]) {
+        const z = doorZ + leaf * .183;
+        box(parent, ivory, .027, 1.741, .347, -1.056, 1.352, z, .02);
+        box(parent, edge, .016, .894, .277, -1.073, 1.681, z, .056);
+        box(parent, glass, .012, .85, .235, -1.084, 1.681, z, .061);
+        box(parent, darkChrome, .017, .077, .043, -1.076, 1.197, z - leaf * .124, .007);
+      }
+      lettering(parent, 'coaster-auto-door', '自 動 門', [.18, .059], [-1.092, 1.54, doorZ - .183], -Math.PI / 2);
+      box(parent, darkChrome, .115, .044, .79, -1.026, .435, doorZ, .016);
+    } else {
+      box(parent, edge, .018, .676, .901, 1.053, 1.761, -2.678, .056);
+      box(parent, glass, .019, .601, .834, 1.066, 1.762, -2.675, .053);
+      tube(parent, seam, [[1.048, 2.273, -2.115], [1.055, 1.23, -2.115],
+        [1.05, 1.01, -2.445], [1.049, 1.15, -3.12]], .005, 14);
+      box(parent, edge, .018, .052, .151, 1.063, 1.266, -2.254, .012);
+    }
+    const roofLabel = lettering(parent, 'coaster-roof-legend', 'PUBLIC LIGHT BUS 19 SEATS  公共小型巴士十九座位',
+      [4.59, .141], [side * 1.012, 2.363, .25], side * Math.PI / 2, '#ffffff');
+    roofLabel.rotateX(-.19);
+    const armX = side * 1.18;
+    tube(parent, black, [[side * .998, 1.422, -3.292], [side * 1.085, 1.388, -3.354],
+      [armX, 1.433, -3.386], [armX, 1.662, -3.386]], .031, 12);
+    box(parent, black, .179, .277, .125, armX, 1.707, -3.373, .042);
+    box(parent, machined, .139, .225, .017, armX, 1.710, -3.303, .023);
+    if (side < 0) {
+      mesh(parent, new THREE.SphereGeometry(.066, 16, 8), black, -1.053, 1.462, -3.447);
+    }
+    box(parent, edge, .412, .218, .067, side * .810, .740, -3.446, .037).rotation.y = side * -.19;
+    box(parent, headlight, .378, .172, .025, side * .811, .754, -3.485, .026).rotation.y = side * -.19;
+    for (const pos of [.70, .84, .94]) box(parent, chrome, .013, .143, .013, side * pos, .756, -3.48, .005);
+    box(parent, whiteLamp, .299, .035, .018, side * .813, .680, -3.488, .008).rotation.y = side * -.19;
+    box(parent, darkRed, .407, .184, .052, side * .814, .733, 3.477, .027).rotation.y = side * .16;
+    box(parent, brake, .344, .063, .024, side * .803, .691, 3.504, .016).rotation.y = side * .16;
+    box(parent, whiteLamp, .254, .056, .020, side * .774, .770, 3.51, .008).rotation.y = side * .16;
+    box(parent, darkRed, .027, .030, .075, side * 1.028, .53, 2.744, .008);
+    box(parent, edge, .016, .164, .461, side * 1.033, .578, -.45, .009);
+    for (let row = 0; row < 5; row++) {
+      box(parent, sash, .014, .010, .435, side * 1.044, .520 + row * .028, -.45);
+    }
+    for (const z of [-.60, -.45, -.30]) box(parent, sash, .016, .147, .014, side * 1.045, .577, z);
+    for (const axle of axles) box(parent, rubber, .232, .300, .029, side * .923, .282, axle + .437, .008);
   }
-  for (const x of [-0.57, 0.54]) {
-    tube(parent, black, [[x - 0.331, 1.434, -3.406], [x, 1.525, -3.416], [x + 0.338, 1.515, -3.414]], 0.011, 8);
+  const hatchCorners = [[-.58, .606], [-.60, 2.235], [.62, 2.235], [.64, .606], [-.58, .606]];
+  for (let i = 1; i < hatchCorners.length; i++) {
+    const [from, to] = hatchCorners.slice(i - 1, i + 1);
+    const segment = Array.from({length: 13}, (_, step) => {
+      const x = THREE.MathUtils.lerp(from[0], to[0], step / 12);
+      const y = THREE.MathUtils.lerp(from[1], to[1], step / 12);
+      const [, , rear] = interpolate(panels, y);
+      return [x, y, rear + (y > 1.48 ? .041 : .008)];
+    });
+    tube(parent, seam, segment, .006, 16);
   }
-  box(parent, windowFrame, 1.704, 0.192, 0.071, 0, 2.339, -3.337, 0.029);
-  routeSign(parent, 'green-minibus-front', '6', '尖沙咀', 'TSIM SHA TSUI', [1.644, 0.165], [0, 2.339, -3.377], true);
-  routeSign(parent, 'green-minibus-rear', '6', '尖沙咀', 'TSIM SHA TSUI', [0.718, 0.143], [0.393, 2.157, 3.462]);
-  lettering(parent, 'green-minibus-back', 'PUBLIC LIGHT BUS 19 SEATS', [1.227, 0.129], [0, 1.276, 3.428], 0, '#f3dca8');
-  plate(parent, false, 0, 0.52, -3.508, 0.375, 'WB 7819');
-  plate(parent, true, 0, 0.621, 3.447, 0.394, 'WB 7819');
+  for (const y of [.833, 1.535]) box(parent, sash, .039, .082, .025, -.60, y, 3.522, .006);
+  box(parent, black, .426, .053, .052, .025, .944, 3.514, .017);
+  box(parent, darkRed, .292, .048, .018, 0, 2.288, 3.47, .011);
+  box(parent, brake, .251, .025, .014, 0, 2.288, 3.479, .007);
+  lettering(parent, 'coaster-exit', '緊急出口  EMERGENCY EXIT', [.90, .093], [.02, 1.433, 3.513], 0, '#372c23');
+  lettering(parent, 'coaster-badge', 'COASTER', [.29, .065], [.83, 1.001, 3.51], 0, '#77786e');
+  plate(parent, false, 0, .538, -3.509, .405, 'WB 7819');
+  plate(parent, true, .025, .819, 3.517, .407, 'WB 7819');
+
+  for (const x of [-.721, .721]) {
+    label(parent, 'coaster-front-decal', 100, 122, (c, w, h) => {
+      c.fillStyle = '#e8ede3';
+      c.fillRect(0, 0, w, h);
+      c.fillStyle = '#308481';
+      c.font = 'bold 16px sans-serif';
+      c.fillText('小巴服務', 15, 20);
+      c.fillText('KEEP SAFE', 9, 113);
+      c.lineWidth = 4;
+      c.strokeStyle = '#d6a920';
+      for (const [cx, cy, r] of [[36, 53, 19], [66, 69, 22], [31, 84, 12]]) {
+        c.beginPath();
+        c.arc(cx, cy, r, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }, [.19, .225], [x, 1.171, -3.470], Math.PI);
+  }
+  label(parent, 'coaster-rear-license-decal', 100, 100, (c) => {
+    c.fillStyle = '#64bc86';
+    c.beginPath();
+    c.arc(50, 50, 47, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#183f2b';
+    c.textAlign = 'center';
+    c.font = 'bold 22px sans-serif';
+    c.fillText('PSL', 50, 44);
+    c.fillText('7819', 50, 67);
+  }, [.181, .181], [-.791, 1.346, 3.511]);
 }
 
 function routeSign(parent, key, number, chinese, english, size, pos, front = false) {
@@ -1041,8 +1183,8 @@ function doubleDeckerDetails(parent) {
   lettering(parent, 'double-decker-back', 'KOWLOON BUS', [0.971, 0.116], [0, 1.344, 5.396]);
 }
 
-function playerWheel(parent, x, z, radius, width, alloy, commercial = false) {
-  const model = wheel(parent, x, z, radius, width, alloy, commercial);
+function playerWheel(parent, x, z, radius, width, alloy, commercial = false, steel = null) {
+  const model = wheel(parent, x, z, radius, width, alloy, commercial, steel);
   const offset = model.position.clone();
   model.removeFromParent();
   model.position.set(0, 0, 0);
@@ -1104,7 +1246,8 @@ export function makePlayerVehicle(key = 'taxi') {
   const wheels = [];
   for (const axle of axles) {
     for (const side of [-1, 1]) {
-      wheels.push(playerWheel(outer, side * track / 2, axle, radius, tireWidth, key === 'ev', length > 6));
+      wheels.push(playerWheel(outer, side * track / 2, axle, radius, tireWidth, key === 'ev', length > 6,
+        key === 'minibus' ? coasterSteel : null));
     }
   }
   Object.assign(outer.userData, dimensions, {wheels, brake});

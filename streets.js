@@ -57,15 +57,17 @@ function addTo(map, key, value) {
   values.push(value);
 }
 
-function buildNetwork(input) {
+function* buildNetwork(input) {
   const roads = [];
   const index = new Map();
   const nodes = new Map();
 
   for (const data of input) {
+    yield;
     if (!DRIVABLE.test(data.kind) || !(data.w > 2)) continue;
     const pts = [];
     for (const [x, z] of data.p) {
+      yield;
       if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
       const prev = pts.at(-1);
       const distance = prev ? Math.hypot(x - prev.x, z - prev.z) : 0;
@@ -87,6 +89,7 @@ function buildNetwork(input) {
     if(!data.deck)roads.push(road);
 
     for (let i = 0; i < pts.length; i++) {
+      yield;
       const a = pts[i];
       const b = pts[i + 1];
       const prev = pts[i - 1];
@@ -127,6 +130,7 @@ function buildNetwork(input) {
 
   const junctions = [];
   for (const hits of nodes.values()) {
+    yield;
     const arms = [];
     for (const hit of hits) {
       const {road, i, p} = hit;
@@ -157,6 +161,7 @@ function buildNetwork(input) {
     junctions.push({x: p.x, z: p.z, arms, relevant});
   }
   for (const road of roads) {
+    yield;
     road.gaps.sort((a, b) => a[0] - b[0]);
     const spans = [];
     let end = 0;
@@ -270,16 +275,19 @@ function makeGeometryBatches(group, clip) {
     if (indices) for (const index of indices) batch.idx.push(first + index);
   }
 
-  function flush() {
+  function* flush() {
     for (const batch of batches.values()) {
+      yield;
       const {material, tileX, tileZ, pos, idx, norm, col, uv, finish} = batch;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geometry.setAttribute('normal', new THREE.Int8BufferAttribute(norm, 3, true));
+      yield;
       if (finish.length) geometry.setAttribute('finish', new THREE.Uint8BufferAttribute(finish, 1));
       if (col.length) geometry.setAttribute('color', new THREE.Uint8BufferAttribute(col, 3, true));
       if (uv.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.setIndex(idx);
+      yield;
       geometry.computeBoundingSphere();
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(tileX, 0, tileZ);
@@ -312,9 +320,10 @@ function makeIllustrator(draw) {
       {x: b.x - x, z: b.z - z}, {x: a.x - x, z: a.z - z}], color, y);
   }
 
-  function roadStripe(road, start, end, offset, width, color) {
+  function* roadStripe(road, start, end, offset, width, color) {
     let s = start;
     while (s + 0.006 < end) {
+      yield;
       const a = at(road, s, offset - width / 2);
       const t = Math.min(end, a.end);
       if (t <= s) break;
@@ -382,8 +391,9 @@ function makeIllustrator(draw) {
   return {flat, stripe, roadStripe, repair, box, rod, lens, mark:draw.mark};
 }
 
-function drawRoads(net, art) {
+function* drawRoads(net, art) {
   for (const road of net.roads) {
+    yield;
     const {half, kind, spans, length} = road;
     if (kind === 'service' && half < 3.8 || length < 5) continue;
     const lanes = Math.min(Math.max(road.lanes || (road.one ? 1 : 2), 1), Math.max(1, Math.round(road.w / 2.35)));
@@ -396,11 +406,11 @@ function drawRoads(net, art) {
     for (const [start, end] of spans) {
       if (end - start < 2) continue;
       if (edges) for (const side of [-1, 1]) {
-        art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow);
-        art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow);
+        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow);
+        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow);
       }
       if (road.auto && half >= 3) for (const side of [-1, 1]) {
-        art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white);
+        yield* art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white);
       }
       if (lanes < 2) continue;
       const driveHalf = half - (edges ? 0.65 : 0.28);
@@ -418,18 +428,21 @@ function drawRoads(net, art) {
       const dash = road.main || road.auto ? 4.1 : 2.5;
       for (const offset of positions) {
         for (let n = Math.floor(start / period) * period; n < end; n += period) {
+          yield;
           const from = Math.max(n, start), to = Math.min(end, n + dash);
-          if (to - from > 0.5) art.roadStripe(road, from, to, offset, offset === 0 ? 0.14 : 0.115, white);
+          if (to - from > 0.5) yield* art.roadStripe(road, from, to, offset, offset === 0 ? 0.14 : 0.115, white);
         }
       }
     }
   }
 }
 
-function surfaceRepairs(net, art) {
+function* surfaceRepairs(net, art) {
   for (const road of net.roads) {
+    yield;
     if (road.half < 2.8 || road.length < 24) continue;
     for (let s = 7 + hash(road.dataId) * 18; s < road.length - 8; s += 27) {
+      yield;
       const p = at(road, s);
       const pattern = coordHash(p.x, p.z, 1127);
       const length = 1.15 + pattern * 2.8;
@@ -742,7 +755,7 @@ function makeFurniture(net, art) {
   return {reserve, signal:wrap(signal,'signal'), railing, lamp:wrap(lamp,'lamp'), utility:wrap(utility,'cabinet')};
 }
 
-function decorateJunctions(net, art, furniture, slow, streetPlate) {
+function* decorateJunctions(net, art, furniture, slow, streetPlate) {
   const sorted = net.junctions.sort((a, b) => b.relevant.length - a.relevant.length);
   const lastSign = new Map();
   const lastSignal = new Map();
@@ -759,6 +772,7 @@ function decorateJunctions(net, art, furniture, slow, streetPlate) {
   }
 
   for (const junction of sorted) {
+    yield;
     const {relevant} = junction;
     if (relevant.length < 3 || relevant.every(a => a.road.auto)) continue;
     const ordered = relevant.slice().sort((a, b) => Number(b.road.main) - Number(a.road.main) || b.road.w - a.road.w);
@@ -772,6 +786,7 @@ function decorateJunctions(net, art, furniture, slow, streetPlate) {
     const across = ordered.find(a => Math.abs(axis.dx * a.dz - axis.dz * a.dx) > 0.75);
     if (cross && across && relevant.length >= 4 && chance < 0.54 && Math.hypot(junction.x-1506,junction.z-3309)>45 && !net.markings.some(([,p])=>Math.hypot(p[0][0]-junction.x,p[0][1]-junction.z)<8)) yellowBox(art, junction, axis, across);
     for (const arm of ordered) {
+      yield;
       if (arm.road.auto) continue;
       const approach = cross || arm.road.main || relevant.length >= 4
         ? crossingArm(net, art, arm, junction, cross)
@@ -791,7 +806,8 @@ function decorateJunctions(net, art, furniture, slow, streetPlate) {
       const dist = Math.min(arm.reach - 0.5, (approach?.setback || 5.45) + 1.8);
       const pos = at(arm.road, arm.p.s + arm.dir * dist, -arm.dir * (arm.road.half + 0.75));
       if (net.nearest(pos, 0.32) < 0.32 || !spaced(lastSign, pos, 19)) continue;
-      if (furniture.reserve(pos, 0.28, 1.25)) streetPlate(pos, arm.road);
+      // The plate spans the sidestep axis. Rotate its normal toward the kerb.
+      if (furniture.reserve(pos, 0.28, 1.25)) streetPlate({...pos, dx: -pos.dz, dz: pos.dx}, arm.road);
       if (signals && chance < 0.19) {
         const cabinet = at(arm.road, arm.p.s + arm.dir * (dist + 2.1), -arm.dir * (arm.road.half + 1.03));
         if (furniture.reserve(cabinet, 0.62, 1.6)) furniture.utility(cabinet);
@@ -800,8 +816,9 @@ function decorateJunctions(net, art, furniture, slow, streetPlate) {
   }
 }
 
-function installLamps(net, furniture) {
+function* installLamps(net, furniture) {
   for (const road of net.roads) {
+    yield;
     if (road.length < 15 || !(road.main || road.local || road.auto)) continue;
     const major = road.main || road.auto;
     const seed = hash(road.dataId + 214);
@@ -814,6 +831,7 @@ function installLamps(net, furniture) {
       if (end - start < 12) continue;
       let count = 0;
       for (let s = start + Math.min((end - start) * 0.5, 8 + seed * interval * 0.44); s < end - 5;) {
+        yield;
         const side = (road.id + count++) % 2 ? -1 : 1;
         for (const direction of [side, -side]) {
           const p = at(road, s, direction * (road.half + setback));
@@ -860,8 +878,9 @@ function roadsideRun(net, road, start, end, offset, width, draw) {
   draw(p, span, grade);
 }
 
-function profileStreetscape(net, art, furniture, clip) {
+function* profileStreetscape(net, art, furniture, clip) {
   for (const road of net.roads) {
+    yield;
     const profile = profileFor(road.en);
     if (!profile || road.length < 8 || road.kind.endsWith('_link')) continue;
     const climb = road.kind==='secondary' && (road.en==='Peak Road'||road.en==='Magazine Gap Road');
@@ -880,6 +899,7 @@ function profileStreetscape(net, art, furniture, clip) {
 
     for (const [start, end] of road.spans) {
       for (let s = start + 1.5; s + 3.7 < end - 1.4;) {
+        yield;
         const center = at(road, s + 1.85);
         const near = Math.hypot(center.x - profile.x, center.z - profile.z) < 170;
         const varied = coordHash(center.x, center.z, 1939);
@@ -949,20 +969,24 @@ function profileStreetscape(net, art, furniture, clip) {
   }
 }
 
-export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
+function* streetConstruction(roads, signals, clip, markings) {
   const group = new THREE.Group();
   group.name = 'Kowloon road markings and street furniture';
-  const net = buildNetwork(roads);
+  const net = yield* buildNetwork(roads);
   const draw = makeGeometryBatches(group, clip);
   const art = makeIllustrator(draw);
   const furniture = makeFurniture(net, art);
   net.markings=markings;
-  for(let [white,pts] of markings)art.flat(pts.map(([x,z])=>({x,z})),white?WHITE:0xffc537,.04)
-  drawRoads(net, art);
-  surfaceRepairs(net, art);
-  decorateJunctions(net, art, furniture, paintText(draw), streetSigns(draw, art));
+  for(const [white,pts] of markings){
+    yield;
+    art.flat(pts.map(([x,z])=>({x,z})),white?WHITE:0xffc537,.04);
+  }
+  yield* drawRoads(net, art);
+  yield* surfaceRepairs(net, art);
+  yield* decorateJunctions(net, art, furniture, paintText(draw), streetSigns(draw, art));
   const signalNodes=new Set(signals.map(p=>p.join(',')));
   for(const r of net.roads)for(let i=0;i<r.pts.length;i++){
+    yield;
     const p=r.pts[i];if(!signalNodes.has(p.x+','+p.z))continue;
     for(const dir of r.one?[1]:[1,-1]){
       const a=r.pts[i-dir];if(!a)continue;
@@ -975,17 +999,20 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
       }
     }
   }
-  installLamps(net, furniture);
-  profileStreetscape(net, art, furniture, clip);
-  draw.flush();
-  const arrays=group.children.filter(m=>m.material===draw.glows).map(m=>{
+  yield* installLamps(net, furniture);
+  yield* profileStreetscape(net, art, furniture, clip);
+  yield* draw.flush();
+  const arrays=[];
+  for(const m of group.children){
+    if(m.material!==draw.glows)continue;
+    yield;
     const attr=m.geometry.attributes.color, codes=[];
     for(let i=0;i<attr.array.length;i+=3){
       const v=(attr.array[i]>100?4:0)+(attr.array[i+1]>100?2:0)+(attr.array[i+2]>100?1:0);
       codes.push([0,2,1,4,0,3,5][v]);
     }
-    return [attr,codes];
-  });
+    arrays.push([attr,codes]);
+  }
   let prev=-1;
   group.tick=t=>{
     const a=phase(true,t),b=phase(false,t),stamp=a+3*b;
@@ -998,8 +1025,22 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
     }
   };
   group.tick(0);
-  scene.add(group);
   return group;
+}
+
+function finishStreetTile(scene, job, deadline=Infinity) {
+  // Publish only after the entire tile and its collision ranges are ready.
+  do {
+    const step=job.next();
+    if(step.done){
+      scene.add(step.value);
+      return step.value;
+    }
+  } while(deadline===Infinity||performance.now()<deadline);
+}
+
+export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
+  return finishStreetTile(scene,streetConstruction(roads,signals,clip,markings));
 }
 
 // Partition by the source tile of each primitive. Adjacent ways are included for
@@ -1019,7 +1060,9 @@ export function streetTiles(scene,data){
  for(const s of data.signals)include([s],'signals',s,10)
  for(const p of data.paint)include(p[1],'paint',p,28)
  let lx=1e6,lz=1e6,queue=[]
- return (x,z,t)=>{
+ const pending=new Map()
+ return (x,z,t,workMs)=>{
+  const deadline=workMs===undefined?Infinity:performance.now()+workMs
   if(Math.hypot(lx-x,lz-z)>18){
    lx=x;lz=z;queue=[]
    for(const [id,tile] of cells){
@@ -1034,12 +1077,25 @@ export function streetTiles(scene,data){
     }
    }
    queue.sort((a,b)=>a.d-b.d)
+   for(const [id,job] of pending){
+    if(queue.some(entry=>entry.id===id))continue
+    job.return()
+    pending.delete(id)
+   }
   }
-  let budget=1
-  while(queue.length&&(budget-->0||queue[0].d<100)){
-   const {tile,id}=queue.shift()
+  let completed=0
+  while(queue.length){
+   const {tile,id,d}=queue[0]
+   if(d>=100&&(workMs===undefined?completed:performance.now()>=deadline))break
    const clip=(x,z)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
-   active.set(id,buildStreets(scene,tile.roads,tile.signals,clip,tile.paint))
+   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint)
+   // Spawn and warp need collidable fixtures immediately on the current street.
+   const group=finishStreetTile(scene,job,d<100?Infinity:deadline)
+   if(!group){pending.set(id,job);break}
+   pending.delete(id)
+   active.set(id,group)
+   queue.shift()
+   completed++
   }
   for(let group of active.values()){
    group.tick(t)

@@ -14,17 +14,21 @@ Use the map’s HK Island and Kowloon tabs to select a place. Start here relocat
 
 ## Storefronts and skyline
 
-Open `?review=fronts` to compare photographs with live renders of SOGO, New Town Mall, Central Building and Shanghai Commercial Bank. The five views use seven historical photographs. The shop panels use perspective-corrected samples of signs, windows and cladding. Adjacent units reuse selected details. These are reconstructions of several years of street scenes. Select the render to drive from the nearest mapped lane.
+Open `?review=fronts` to compare photographs with live renders of California Tower, Staunton’s, SOGO, New Town Mall, Central Building and Shanghai Commercial Bank. The seven views include two locations in Lan Kwai Fong and SoHo. The Shelley Street escalator and California Tower podium are modeled. The Ho Lee entrances reuse some Baci window detail. The shop panels use perspective-corrected samples of signs, windows and cladding. Adjacent units reuse selected details. These are reconstructions of several years of street scenes. Select the render to drive from the nearest mapped lane.
 
 Open `?review=landings` to inspect the junctions between ramps and terrain from the side. The retaining walls follow the road edges and taper near angled merges. Adjacent road and tram clearances can shorten the walls. Run `npm run test:fronts` after building to check the wall footings, road clearance, source images, camera visibility and starting lanes.
 
-Open `?review=shops` to see nine live street views or choose an intersection from the menu. Select a view and press the accelerator to resume the chase camera. The skyline gallery at `?review=skyline` covers Two IFC, the Bank of China Tower and Central Plaza. The pause menu switches between daylight, sunset and night, with an independent rain toggle. URL options include `?view=ifc&time=sunset` and `?view=wan-chai&time=night&weather=rain`.
+Open `?review=shops` to see twelve live street views, starting with three close-ups, or choose an intersection from the menu. Select a view and press the accelerator to resume the chase camera. The skyline gallery at `?review=skyline` covers Two IFC, the Bank of China Tower and Central Plaza. The pause menu switches between daylight, sunset and night, with an independent rain toggle. URL options include `?view=ifc&time=sunset` and `?view=wan-chai&time=night&weather=rain`.
 
-The build selects 228 junctions from road geometry, signal locations and the surrounding concentration of mapped businesses. The resulting 8,858 frontage bays include 363 corner returns. The matcher assigns 1,709 named OpenStreetMap records to plausible street-facing units within 14 m, each record at most once. It fills remaining frontage with simulated trades and uses category labels for missing translations. Locations, trade names, interiors, lettering and current occupancy are approximate. To update the extract, run `python tools/shops.py` with pyosmium installed and a Hong Kong OSM extract named `hk.pbf` in the working directory. Then run `npm run build`.
+The build selects 228 junctions from road geometry, signal locations and the surrounding concentration of mapped businesses. The resulting 8,858 frontage bays include 363 corner returns. The matcher assigns 1,709 named OpenStreetMap records to plausible street-facing units within 14 m, each record at most once. Unmatched units mix fictional businesses with unbranded lobbies. Eighteen generated shop-window images in windows.webp supply interiors outside the photographed sites. Projecting signs use smaller matching lightboxes only on selected streets. Locations, trade names, interiors, lettering and current occupancy are approximate. To update the extract, run `python tools/shops.py` with pyosmium installed and a Hong Kong OSM extract named `hk.pbf` in the working directory. Then run `npm run build`.
 
 The three landmarks use dedicated geometry, architectural lighting and angle-dependent glass. Reflected buildings come from three depth bands sampled from nearby footprints and heights. Rain changes sky, asphalt sheen, tyre noise, braking and cornering. The effects are simulated. The game uses no live weather feed.
 
 Run `npm run test:city` to check building dimensions, wet-road handling, shop matching, atlas capacity, packing, scenic start clearance and every junction approach. These geometry tests cannot determine whether a particular storefront resembles its real-world counterpart.
+
+## Driving and streaming
+
+Run `node steering-check.mjs` to measure outside tyre paths at full lock. Use `node contact-check.mjs` to test streaming transitions and contact behaviour. After building, `node photo-check.mjs --packed --scene --taxi --stream` samples scenery loading across Causeway Bay, Central and Mong Kok. It measures CPU time in a geometry-only test and excludes display, physics and GPU workloads.
 
 ## Harbour route regression tests
 
@@ -88,7 +92,7 @@ The 83 photo stops include 35 more geotagged Wikimedia Commons views. Each uses 
 
 Run `node crossing-check.mjs` to check the level selector at central crossings and GPS routes to the Peak, `node photo-check.mjs --scene --all` for road profiles, lane placement and starting clearance. Use `node photo-check.mjs --scene --drive` for the original Cross-Harbour Tunnel approaches and the Nathan Road sidewalk crossing. Run `node tunnel-check.mjs --taxi` and `node tunnel-check.mjs --bus` for tunnel reachability, portal transitions, connected floor heights and lane clearance. Use `node fleet-check.mjs` for impact response, damage, repair, and breakaway fixtures on all five vehicles.
 
-Original models draw on views of the SOGO crossing and frontage, the Central station entrance, Argyle Centre, Queensway and the tunnel approaches. The seven photographs used as textures are listed in the game credits with attribution, licences and modifications.
+Original models draw on views of the SOGO crossing and frontage, the Central station entrance, Argyle Centre, Queensway and the tunnel approaches. The fifteen photographs used as textures are listed in the game credits with attribution, licences and modifications.
 
 - [Queensway footbridge, Arup](https://www.arup.com/news/queensway-footbridge-hits-milestone-in-hong-kong/)
 - [Causeway Bay crossing, SCMP](https://www.scmp.com/news/hong-kong/hong-kong-economy/article/3339837/anti-crash-bollards-hong-kong-shopping-area-necessary-could-cause-disruption)

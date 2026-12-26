@@ -17,14 +17,14 @@ function tree(vertices,indirect=false){
  return new MeshBVH(g,{maxLeafTris:5,indirect})
 }
 const a=new T.Vector3(),b=a.clone(),c=a.clone(),matrix=new T.Matrix4(),instance=matrix.clone()
-function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId){
+function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId,start=0,end=Infinity,offset=0){
  const g=mesh.geometry,pos=g.attributes.position,ix=g.index
- const n=ix?ix.count:pos.count
+ const n=Math.min(end,ix?ix.count:pos.count)
  const spans=mesh.userData?.fragile
  const fixed=mesh.userData?.fragileItem||spans&&instanceId!=null&&spans.find(t=>t.first===instanceId)?.item
  if(fixed?.broken)return
  let j=0
- for(let i=0;i<n;i+=3){
+ for(let i=start;i<n;i+=3){
   a.fromBufferAttribute(pos,ix?ix.getX(i):i).applyMatrix4(transform)
   b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1).applyMatrix4(transform)
   c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2).applyMatrix4(transform)
@@ -38,7 +38,7 @@ function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId)
    while(spans&&j<spans.length&&spans[j].last<=k)j++
    const item=fixed||(spans?.[j]?.first<=k&&spans[j].item)
    if(item?.broken)continue
-   if(item)fragile.set(output.length/9,item)
+   if(item)fragile.set(offset+output.length/9,item)
   }
   output.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
  }
@@ -62,8 +62,18 @@ function live(mesh,scene){
  }
  return false
 }
-function localScene(scene,x,z,y,r,under,sources,fragile){
- const vertices=[]
+// Build independent spatial trees in small batches. A work slice may end
+// between batches, never halfway through replacing the active collision set.
+function* localScene(scene,x,z,y,r,under){
+ const sources=[],fragile=new Map(),parts=[],meshes=[]
+ let vertices=[],offset=0
+ function flush(){
+  if(!vertices.length)return
+  const bvh=tree(vertices,true)
+  parts.push({bvh,offset,box:bvh.geometry.boundingBox})
+  offset+=vertices.length/9
+  vertices=[]
+ }
  scene.traverseVisible(o=>{
   if(!o.isMesh||!o.userData.solid||!live(o,scene))return
   if(under&&o.userData.bore!==under)return
@@ -71,21 +81,35 @@ function localScene(scene,x,z,y,r,under,sources,fragile){
   if(!g.boundingSphere)g.computeBoundingSphere()
   o.updateWorldMatrix(true,false)
   sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
-  if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)return
-  const first=vertices.length/9
+  if(Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)meshes.push(o)
+ })
+ yield
+ for(const o of meshes){
+  const first=offset+vertices.length/9
+  const geo=o.geometry
   if(o.isInstancedMesh){
+   if(!geo.boundingSphere)geo.computeBoundingSphere()
    for(let i=0;i<o.count;i++){
     o.getMatrixAt(i,instance)
     matrix.multiplyMatrices(o.matrixWorld,instance)
-    if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
-    sphere.copy(o.geometry.boundingSphere).applyMatrix4(matrix)
-    if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)continue
-    collect(o,vertices,matrix,x,z,r,y,false,fragile,i)
+    sphere.copy(geo.boundingSphere).applyMatrix4(matrix)
+    if(Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)
+     collect(o,vertices,matrix,x,z,r,y,false,fragile,i,0,Infinity,offset)
+    if(vertices.length>=5400){flush();yield}
+    else if((i&511)===511)yield
    }
-  }else collect(o,vertices,o.matrixWorld,x,z,r,y,false,fragile)
-  if(vertices.length/9>first)sources.push({first,mesh:o})
- })
- return tree(vertices,true)
+  }else{
+   const n=geo.index?.count??geo.attributes.position.count
+   for(let i=0;i<n;i+=2304){
+    collect(o,vertices,o.matrixWorld,x,z,r,y,false,fragile,null,i,i+2304,offset)
+    if(vertices.length>=5400)flush()
+    yield
+   }
+  }
+  if(offset+vertices.length/9>first)sources.push({first,mesh:o})
+ }
+ flush()
+ return {parts,sources,fragile}
 }
 
 // Wheel positions and radius are shared with the coupe in vehicles.js.
@@ -127,19 +151,34 @@ export function tyreContact(surface,p,under,dt,probe){
 }
 
 export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
- const fragile=new Map(),point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
+ let fragile=new Map(),sources=[],pending,faceBase=0
+ const point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
  let struck
- const sources=[]
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
  let world,lastX=Infinity,lastZ=Infinity,lastTube=false
- function refresh(x,z,under,force=false,edge){
+ function refresh(x,z,under,force=false,edge,budget=Infinity){
   const tube=edge?.r.bore||under
-  if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&tube===lastTube)return
-  lastX=x;lastZ=z;lastTube=tube
-  sources.length=0
-  fragile.clear()
-  world=localScene(scene,x,z,(edge?floorFor(edge):under?boreHeight:height)(x,z),35,tube,sources,fragile)
+  const distance=Math.hypot(x-lastX,z-lastZ)
+  // A warp or a layer change cannot use the previous set for even one tick.
+  if(force||tube!==lastTube||distance>18){
+   pending=null
+   budget=Infinity
+  }else if(!pending&&distance<10)return
+  const deadline=performance.now()+budget
+  if(!pending){
+   const y=(edge?floorFor(edge):under?boreHeight:height)(x,z)
+   pending={x,z,job:localScene(scene,x,z,y,35,tube)}
+  }
+  do{
+   const step=pending.job.next()
+   if(step.done){
+    ;({parts:world,sources,fragile}=step.value)
+    lastX=pending.x;lastZ=pending.z;lastTube=tube
+    pending=null
+    return
+   }
+  }while(performance.now()<deadline)
  }
  // Transform only nearby triangles into the frame of the coachwork.
  // Large pavement triangles below the sill are rejected before a mesh walk.
@@ -163,16 +202,21 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   return mesh&&live(mesh,scene)?mesh:null
  }
  function firstVisibleHit(limit){
-  const hit=world.raycastFirst(ray,T.DoubleSide,0,limit)
-  if(!hit||visibleSource(hit.faceIndex))return hit
   let next=null
-  for(const h of world.raycast(ray,T.DoubleSide,0,limit))
-   if((!next||h.distance<next.distance)&&visibleSource(h.faceIndex))next=h
+  for(const {bvh,box,offset} of world){
+   if(!ray.intersectsBox(box))continue
+   const hit=bvh.raycastFirst(ray,T.DoubleSide,0,limit)
+   if(!hit)continue
+   if(visibleSource(hit.faceIndex+offset)){next=hit;limit=hit.distance;continue}
+   for(const h of bvh.raycast(ray,T.DoubleSide,0,limit))
+    if(h.distance<=limit&&visibleSource(h.faceIndex+offset)){next=h;limit=h.distance}
+  }
   return next
  }
  const test={
   intersectsBounds:box=>bounds.intersectsBox(box),
   intersectsTriangle:(wall,index)=>{
+   index+=faceBase
    const item=fragile.get(index)
    if(item?.broken)return false
    local.a.copy(wall.a).applyMatrix4(inverse)
@@ -216,7 +260,12 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   carTree=body
   inverse.copy(neutral.matrix).invert()
   bounds.copy(body.geometry.boundingBox).applyMatrix4(neutral.matrix)
-  return world.shapecast(test)
+  for(const part of world){
+   if(!bounds.intersectsBox(part.box))continue
+   faceBase=part.offset
+   if(part.bvh.shapecast(test))return true
+  }
+  return false
  }
  // A tyre can roll onto a surface within reach below its axle. A taller
  // obstruction has to clear the bumper and chassis before it reaches a tyre.

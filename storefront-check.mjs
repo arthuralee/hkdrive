@@ -23,6 +23,14 @@ assert(starts.every(p=>p.e&&!p.e.r.tunnel&&!p.e.r.deck));
 const fronts = [...edges.values()].flatMap(faces => faces.flatMap(([, bays]) => bays));
 const mapped = fronts.filter(bay => bay.record);
 const corners = fronts.filter(bay => bay.return);
+const lobbies = fronts.filter(bay=>bay.lobby);
+const projecting = fronts.filter(bay=>bay.blade);
+assert(lobbies.length>500 && !lobbies.some(b=>b.record||b.blade),'Mapped tenants retain their signs');
+assert(projecting.length>0 && projecting.length<fronts.length*.08,'Projecting signs restricted to selected streets');
+assert(projecting.every(b=>!b.luxe&&!b.return),'No projecting signs on premium frontages or corner returns');
+const windowFile=readFileSync('shop-photos/windows.webp');
+assert.equal(windowFile.toString('ascii',8,12),'WEBP');
+console.log(lobbies.length,'unsigned lobby bays and',projecting.length,'eligible wall-mounted signs');
 assert(coverage.size >= 150, 'Cover major intersections across the map');
 assert(fronts.length >= 4500, 'Render hundreds of upgraded storefronts');
 assert(mapped.length >= 1000, 'Match hundreds of storefronts to named OSM premises');
@@ -32,7 +40,7 @@ assert(fronts.every(bay => bay.zh && bay.en && bay.u1 - bay.u0 >= 3.4 - 1e-6));
 const labels = new Set(fronts.map(({zh, en, kind, luxe}) => JSON.stringify([zh, en, kind, luxe])));
 const blades = new Set(fronts.filter(b=>b.blade&&!b.return).map(({zh,en,kind,luxe})=>JSON.stringify([zh,en,kind,luxe])));
 console.log('Atlas usage',labels.size,blades.size);
-assert(labels.size + blades.size < retailAtlas.columns * retailAtlas.rows - retailAtlas.interiors, 'Every fascia label fits in the artwork atlas');
+assert(labels.size + blades.size + 2*52 < retailAtlas.columns * retailAtlas.rows - retailAtlas.interiors, 'Every fascia label fits in the artwork atlas');
 
 for (const [name, x, z] of [
   ['Nathan Road and Argyle Street', -59, -1031],

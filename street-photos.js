@@ -9,6 +9,14 @@ function photo(title,author,license,size,year){
  return {title,author,license,size,year,url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(title.replaceAll(' ','_'))}
 }
 export const sources={
+ lkfcorner:photo("HK 中環 Central 蘭桂坊 Lan Kwai Fong D'Aguilar Street California Tower February 2023 SS2 01.jpg",'Dorefuom 993',sa,[640,480],2023),
+ lkfbaci:photo("HK 中環 Central 蘭桂坊 Lan Kwai Fong D'Aguilar Street California Tower February 2023 SS2 03.jpg",'Dorefuom 993',sa,[640,480],2023),
+ lkfsign:photo('Lan Kwai Fong Road Sign.jpg','Wishds',sa,[640,480],2015),
+ sohobar:photo("HK 中環 Central 蘇豪 SoHo 些利街 Shelley Street shop Staunton's Restaurant January 2025 R12S.jpg",'ZEWIA dumlwp TELEAM',sa,[900,675],2025),
+ sohocafe:photo('HK 中環 Central 蘇豪 SoHo 些利街 Shelley Street shop Barista Coffee Company January 2025 R12S.jpg','ZEWIA dumlwp TELEAM',sa,[900,675],2025),
+ sohocorner:photo('HK 中環 Central SoHo 士丹頓街 Staunton Street bar restaurant February 2021 SS2.jpg','Shio Piemnd Wosmvi',sa,[900,675],2021),
+ sohost2022:photo('HK 中環 Central 蘇豪 SoHo 士丹頓街 Staunton Street May 2022 Px3 36.jpg','Shauboasiwui CAILIUO',sa,[675,900],2022),
+ sohost202233:photo('HK 中環 Central 蘇豪 SoHo 士丹頓街 Staunton Street May 2022 Px3 33.jpg','Shauboasiwui CAILIUO',sa,[675,900],2022),
  sogo:photo('Sogo Hong Kong, Causeway Bay (Hong Kong).jpg','Malcolm Koo','CC BY 4.0',[1280,853],2012),
  entrance:photo('HK CWB 銅鑼灣 Causeway Bay 軒尼詩道 Hennessy Road East Point Centre SOGO Department Store entrance October 2021 SS2 01.jpg','AHAGO DAOSRM',sa,[640,480],2021),
  interior:photo('Causeway Bay Sogo Ground Floor.jpg','Exploringlife',sa,[640,427],2017),

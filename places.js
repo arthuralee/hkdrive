@@ -3,6 +3,8 @@
 export const places=[
  ['Causeway Bay','銅鑼灣','Hennessy Road',1478,3302,90,'SOGO crossing'],
  ['Central','中環','Chater Road',-1114,3138,107,'Statue Square & Court of Final Appeal'],
+ ['Lan Kwai Fong','蘭桂坊',"D'Aguilar Street",-1483,3193,210,'California Tower'],
+ ['SoHo','蘇豪','Staunton Street',-1743,3129,320,'Shelley Street escalator'],
  ['Admiralty','金鐘','Queensway',-660,3460,285,'Bank of China Tower'],
  ['Wan Chai','灣仔','Johnston Road',320,3670,80,'Tram corridor'],
  ['Sheung Wan','上環','Des Voeux Road Central',-1890,2610,110,'Western Market district'],

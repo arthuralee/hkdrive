@@ -68,38 +68,47 @@ export function selectRetailJunctions(roads, signals = []) {
   return selected;
 }
 
+// Fictional small businesses for premises with no mapped tenant. Pair names
+// with the window category. A chain keeps its identity across the map.
 const names = [
-  [['焙香餅家', 'HEUNG BAKERY'], ['街坊超市', 'NEIGHBOURHOOD MARKET'], ['港灣食品', 'HARBOUR FOODS'], ['民生便利店', 'MING SANG STORE']],
-  [['海記茶餐廳', 'HOI KEE CAFE'], ['合興粉麵', 'HOP HING NOODLES'], ['華香冰室', 'WA HEUNG CAFE'], ['福來燒味', 'FOOK LOI ROASTS']],
-  [['裕明藥房', 'YU MING DISPENSARY'], ['新安藥業', 'SUN ON PHARMACY'], ['民健藥房', 'MAN KIN DISPENSARY']],
-  [['永順金飾', 'WING SHUN JEWELLERY'], ['滿堂鐘錶', 'MUN TONG WATCH CO.'], ['遠東皮具', 'FAR EAST LEATHER'], ['和合時裝', 'WO HOP FASHION']],
-  [['天明眼鏡', 'TIN MING OPTICAL'], ['新星電器', 'NEW STAR ELECTRONICS'], ['東海百貨', 'EASTERN DEPARTMENT STORE'], ['嘉華書局', 'KA WAH BOOKSHOP']],
-  [['保信找換', 'PO SHUN EXCHANGE'], ['德和信貸', 'TAK WO FINANCE'], ['海港物業', 'HARBOUR PROPERTY']],
+  [['日常','Daily Mart'],['小麥','mugi bakery'],['鮮市','FRESH & CO.'],['鄰里','local'],['果日','fruit day'],['源記食品','Yuen Kee'],['初麵包','Levain'],['市集','gather']],
+  [['留白','pause.'],['一碗','ichi'],['和順冰室','Wo Shun Cafe'],['明記麵家','Ming Kee'],['植','sprout'],['朝夕','AM / PM'],['三兩','A FEW'],['弎杯','Three Cups'],['茶間','teabar'],['日和','hiyori']],
+  [['康怡藥房','HONG YEE'],['健匯','Healthplus'],['卓悅牙科','Excel Dental'],['尚健','OneCare'],['港安大藥房','Kong On Pharmacy'],['明醫','Clear Medical'],['健坊','LifeWell'],['澄肌','pure skin']],
+  [['素','FORM'],['樣','mode.'],['織','weave'],['弧','ARC'],['物語','OBJECTS'],['未央','STUDIO 8'],['本色','tone'],['時分','HOURS'],['拾光','lumière'],['銀形','SILVERLINE']],
+  [['睛點','focus'],['明視眼鏡','Vision Lab'],['聯訊','Telink'],['有光','optique'],['數碼站','iPoint'],['黑白','Mono'],['聲場','audio space'],['新域','next mobile']],
+  [['置達地產','Metro Property'],['安信物業','On Shun'],['家居','dwelling'],['匯通','FX Direct'],['中港找換','HK Exchange'],['合眾地產','Union Realty'],['家和','Homewise'],['城居','City Living']],
 ];
-// Synthetic trade names for premises without a nearby mapped shop.
-const prefixes = [['恆豐','HANG FUNG'],['華興','WAH HING'],['富康','FU HONG'],['德昌','TAK CHEONG'],
-  ['萬利','MAN LEE'],['永安','WING ON'],['新城','SUN SHING'],['榮記','WING KEE'],
-  ['順發','SHUN FAT'],['金海','KAM HOI'],['大眾','TAI CHUNG'],['美華','MEI WAH']];
-const trades = [
- [['餅店','BAKERY'],['辦館','STORE']], [['冰室','CAFE'],['麵家','NOODLES']],
- [['大藥房','PHARMACY'],['藥行','MEDICINE']], [['珠寶','JEWELLERY'],['鐘錶','WATCHES']],
- [['眼鏡','OPTICAL'],['電器','ELECTRIC']], [['地產','PROPERTY'],['找換','EXCHANGE']],
+const palette = [
+  ['#137664','#f6fff9'], ['#f4f2ed','#222521'], ['#192528','#f2f3f1'],
+  ['#f2f5f6','#18579b'], ['#373533','#fbfaf8'], ['#eceae4','#242829'],
+  ['#e7e7e4','#0b726f'], ['#172d50','#fff'], ['#ce322c','#fff'],
+  ['#e9b147','#271e17'], ['#f6f7f9','#303841'], ['#714338','#fff8ed'],
 ];
-for (const [i,[zh,en]] of prefixes.entries()) names.forEach((pool,kind)=>{
-  const [type,label]=trades[kind][(i+kind)%2];
-  pool.push([zh+type,en+' '+label]);
-});
+// Mapped chains keep the same wordmark colours on different streets.
+// These are typeset approximations, including on the projecting boxes.
+const chains = new Map([
+  ['7-eleven',['#027952','#ffffff','7-ELEVEN','7']],
+  ['circle k',['#cf232b','#ffffff','Circle K','K']],
+  ['mannings',['#f28325','#ffffff','mannings 萬寧','m']],
+  ['watsons',['#00979e','#ffffff','watsons 屈臣氏','w']],
+  ['wellcome',['#dc2726','#fff09d','wellcome 惠康','惠']],
+  ['starbucks',['#123b31','#ffffff','STARBUCKS','S']],
+  ["mcdonald's",['#342f2a','#ffc92b',"McDonald’s",'M']],
+  ['hsbc',['#f5f4ef','#222428','HSBC 滙豐銀行','滙']],
+  ['hang seng bank',['#006842','#ffffff','恒生銀行  HANG SENG','恒']],
+  ['bank of china (hong kong)',['#f8f8f6','#a32230','中國銀行（香港）','中']],
+  ['chow tai fook',['#9b1f29','#ffffff','周大福  CHOW TAI FOOK','周']],
+  ['pacific coffee',['#721821','#ffffff','PACIFIC COFFEE','P']],
+  ['fairwood',['#f4791b','#ffffff','大快活 Fairwood','大']],
+  ['café de coral',['#f2c338','#342e28','大家樂 Café de Coral','大']],
+]);
+const brands=names.map((pool,kind)=>pool.map(([zh,en],i)=>({zh,en,kind,luxe:false,token:i})));
+export function localTenant(kind, index) {
+  const pool=brands[kind];
+  return pool[index % pool.length];
+}
 const categories = [['食品店', 'FOOD MARKET'], ['食肆', 'RESTAURANT'], ['藥房', 'PHARMACY'],
   ['專門店', 'BOUTIQUE'], ['商店', 'SHOP'], ['服務', 'SERVICES']];
-const accents = [
-  ['#B45228','#fff4cc'],['#1a4241','#f3ce8c'],['#006b5f','#fff8e6'],
-  ['#332c26','#ffdba5'],['#f3e9d6','#21435f'],['#7a3026','#ffda73'],
-];
-const colors = [
-  ['#3d6756', '#f4f0da'], ['#a52e27', '#ffe3a4'], ['#f5ecda', '#922a20'],
-  ['#542026', '#fce5b6'], ['#254954', '#e4eef1'], ['#353c42', '#f3e6ce'],
-];
-
 function kindFor(type) {
   if (/food|restaurant|cafe|coffee|fast_food|ice_cream|pub|bar/.test(type)) return 1;
   if (/pharmacy|chemist|medical|clinic/.test(type)) return 2;
@@ -168,8 +177,10 @@ export function retailPlanner(roads, signals, records) {
         const [zh, en] = nearest && (nearest[2] || nearest[3])
           ? [nearest[3] || categories[kind][0], nearest[2] || categories[kind][1]]
           : names[kind][(token >>> 8) % names[kind].length];
-        const blade = !luxe && (market || profile?.has('blades')) && token % 7 < 2;
-        return {u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, blade, record: nearest};
+        const lobby = !nearest && (token >>> 17) % (market ? 12 : luxe ? 4 : 6) === 0;
+        const blade = !lobby && !luxe && profile?.has('blades') && !profile.has('arcade') &&
+          (token >>> 12) % (profile.district ? 18 : market ? 6 : 10) === 0;
+        return {u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, lobby, blade, record: nearest};
       });
     }
     for (let i = 0; i < edges.length; i++) {
@@ -180,14 +191,14 @@ export function retailPlanner(roads, signals, records) {
       if (last.wrap || first.wrap || last.record && first.record || (!last.record && !first.record && last.token % 4)) continue;
       const source = first.record ? first : last;
       const target = source === first ? last : first;
-      Object.assign(target, {zh: source.zh, en: source.en, kind: source.kind, wrap: true, return: true});
+      Object.assign(target, {zh: source.zh, en: source.en, kind: source.kind, luxe: source.luxe, lobby: source.lobby, token: source.token, blade: false, wrap: true, return: true});
       source.wrap = true;
     }
   }
   return {junctions, near: (x, z) => junctionAt(x, z, 150).length > 0, plan};
 }
 
-const CH_COLS = 16, CH_ROWS = 120, CELL_W = 160, CELL_H = 32;
+const CH_COLS = 18, CH_ROWS = 120, CELL_W = 160, CELL_H = 32;
 export function makeRetailArtwork() {
   const canvas = document.createElement('canvas');
   const small = globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -272,52 +283,64 @@ export function makeRetailArtwork() {
     const {zh, en, kind, luxe} = shop;
     const key = JSON.stringify([zh, en, kind, luxe, blade]);
     if (labels.has(key)) return labels.get(key) + 64;
-    // Leave space for the built-in artwork when the fixed atlas fills.
-    if (labels.size >= CH_COLS * CH_ROWS - interiors) return (blade ? 48 : 32) + shop.token % 13;
+    // A neutral fascia if a future map extract exceeds capacity.
+    if (labels.size >= CH_COLS * CH_ROWS - interiors) return 26;
     const tile = labels.size + interiors;
     labels.set(key, tile);
     paint(tile, () => {
-      const alt = ((zh.charCodeAt(0) + en.length) % 5) < 2;
-      const [background, ink] = luxe ? (alt ? ['#f1eadd','#262422'] : ['#262522', '#f2e7ca']) : (alt ? accents : colors)[kind];
-      rect(background, 0, 0, 256, 64);
-      const gradient = c.createLinearGradient(0, 0, 0, 64);
-      gradient.addColorStop(0, '#00000065'); gradient.addColorStop(.3, '#ffffff18'); gradient.addColorStop(1, '#00000048');
-      rect(gradient, 0, 0, 256, 64);
-      rect(ink, 0, 3, 256, 1);
-      rect(ink, 0, 60, 256, 1);
-      c.fillStyle = ink;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.shadowColor = '#17171b99'; c.shadowOffsetY = 1.6;
-      const stack = '"Noto Sans CJK HK","Noto Sans TC","PingFang HK","Microsoft JhengHei",sans-serif';
-      if (blade && zh) {
-        c.font = 'bold 97px ' + stack;
-        const chars = [...zh].slice(0, 10);
-        for (let i = 0; i < chars.length; i++) {
-          c.save();
-          c.translate(128, 7 + (i + .5) * 47 / chars.length);
-          c.scale(1, .39 / Math.sqrt(chars.length));
-          c.fillText(chars[i], 0, 0, 215);
-          c.restore();
-        }
-        if (en) {
-          c.font = 'bold 6.2px Arial';
-          c.fillText(en.toUpperCase(), 128, 56, 225);
-        }
+      let id=kind;
+      for(const c of en+zh) id=(Math.imul(31,id)+c.codePointAt(0))>>>0;
+      const style=zh===categories[kind][0] ? 5 : en===categories[kind][1] ? 4 : (id>>>6)%6;
+      const chain=chains.get(en.trim().toLowerCase());
+      const neutral=[1,2,4,5,10];
+      const index=luxe || kind===3 ? neutral[id%neutral.length] : id%palette.length;
+      const [background,ink]=chain || palette[index];
+      const stack='"Noto Sans CJK HK","Noto Sans TC","PingFang HK","Microsoft JhengHei",sans-serif';
+      const latin=kind===3 && style<3 ? 'Georgia,serif' : 'Arial,sans-serif';
+      rect(background,0,0,256,64);
+      c.textBaseline='middle';
+      c.textAlign='center';
+      function type(word,x,y,max,font,color=ink) {
+        c.font=font; c.fillStyle=color; c.fillText(word,x,y,max);
+      }
+      // The same mark is used on the fascia and its small double-sided
+      // pavement lightbox. The latter remaps a wide atlas cell to a square.
+      const mark=chain?.[3] || [...((style%2?zh:en)||zh||en)][0];
+      if (blade) {
+        c.scale(4,1);
+        type(mark,32,33,43,'700 37px '+stack);
+        if(kind===2) rect(ink,49,9,6,6);
+      } else if(chain) {
+        if(chain[3]==='7') {
+          rect('#f8f6ed',0,0,256,64);
+          for(const x of [0,195]) {
+            rect('#de6726',x,9,61,13);
+            rect('#138365',x,25,61,14);
+            rect('#ca2528',x,42,61,13);
+          }
+          type(chain[2],128,33,123,'800 25px Arial',background);
+        } else type(chain[2],128,33,221,'bold 30px '+stack);
+      } else if(style===0 || style===1) {
+        rect(ink,19,12,38,40);
+        type(mark,38,33,30,'700 24px '+stack,background);
+        c.textAlign='left';
+        type(style ? zh : en,68,33,167,'600 27px '+(style?stack:latin));
+      } else if(style===2) {
+        type(zh,73,33,109,'600 23px '+stack);
+        type(en,187,34,100,'600 18px '+latin);
+      } else if(style===3) {
+        type(zh,128,25,219,'600 25px '+stack);
+        type(en,128,48,200,'500 13px '+latin);
       } else {
-        if (zh) {
-          c.font = (luxe ? '600 ' : 'bold ') + (en ? 27 : 37) + 'px ' + stack;
-          c.fillText(zh, 128, en ? 23 : 33, 232);
-        }
-        if (en) {
-          c.font = (luxe ? '600 ' : 'bold ') + (zh ? 13 : 27) + 'px ' + (luxe ? 'Georgia' : 'Arial');
-          c.fillText(en.toUpperCase(), 128, zh ? 47 : 32, 232);
-        }
+        const chinese=style===4 && !luxe && kind!==3;
+        type(chinese?zh:en,128,33,luxe?144:197,(luxe?'500 22px ':'600 29px ')+(chinese?stack:latin));
       }
     });
     texture.needsUpdate = true;
     return tile + 64;
   }
+  // Prepaint before the first GPU upload, including side-street shops.
+  for(const pool of brands) for(const shop of pool) { sign(shop); sign(shop,true); }
   return {texture, sign};
 }
 

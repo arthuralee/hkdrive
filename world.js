@@ -79,7 +79,7 @@ export function environment(scene,world,data){
   }
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
-  if((anchor.x-x)**2+(anchor.z-z)**2>16||anchor.dusk!==dusk){
+  if((anchor.x-x)**2+(anchor.z-z)**2>144||anchor.dusk!==dusk){
    anchor.dusk=dusk
    anchor.set(x,height(x,z),z);sun.position.set(x+(dusk?-142:72),anchor.y+(dusk?53:161),z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
   }
@@ -186,13 +186,28 @@ export function surface(scene,data){
   }
   scene.add(g);built.set(chunk,g);return g
  }
- function update(x,z){
-  if(Math.hypot(x-lastX,z-lastZ)<12)return;lastX=x;lastZ=z
-  east(x,z)
-  for(let chunk of data.chunks){
-   const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
-   let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());g.userData.portalMaterials?.forEach(m=>m.dispose());built.delete(chunk)}}
+ const queue=[]
+ function update(x,z,budget=Infinity){
+  if(Math.hypot(x-lastX,z-lastZ)>=12){
+   lastX=x;lastZ=z
+   east(x,z)
+   queue.length=0
+   for(const chunk of data.chunks){
+    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
+    const g=built.get(chunk)
+    if(!g){
+     if(d<535)queue.push({chunk,d})
+     continue
+    }
+    g.visible=d<535
+    if(d>850){
+     scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
+     g.userData.portalMaterials?.forEach(m=>m.dispose());built.delete(chunk)
+    }
+   }
+   queue.sort((a,b)=>a.d-b.d)
   }
+  while(queue.length && (budget-->0||queue[0].d<300))build(queue.shift().chunk)
  }
  return update
 }

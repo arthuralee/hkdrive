@@ -5,7 +5,7 @@ import {atmosphere} from './weather.js'
 import {journeys,itinerary} from './journeys.js'
 import {review,parkBanyans} from './review.js'
 import {tunnelStarts} from './tunnel-starts.js'
-import {advance} from './dynamics.js'
+import {advance,frontWheelAngle} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
 import {deckStarts,inspectedStart} from './deck-starts.js'
@@ -333,7 +333,7 @@ async function main(){
   hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/spec.radius
    const residual=p.patches[i<4?i:2+i%2]-p.lift+(p.pitch+p.bodyPitch)*w.position.z-(p.roll+p.bodyRoll)*w.position.x
    w.position.y=spec.radius+clamp(residual,-.12,.125)
-   if(i<2)w.rotation.y=-p.steer*spec.steer/(1+speed*.046)})
+   if(i<2)w.rotation.y=-frontWheelAngle(p,w.position.x)})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   // The double-decker roof sits above the available chase-camera height.
   const cab=view===1||under&&spec.id==='bus'
@@ -368,9 +368,9 @@ async function main(){
    camera.position.x+=jolt*.6*Math.cos((sim-lastCrash)*69)
    jolt*=Math.exp(-dt*10)
   }
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,1)
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
   if(!scenic||!query.has('review')){
-   contact.refresh(p.x,p.z,under,refreshContact,p.e);refreshContact=false
+   contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
   if(!scenic&&!cab&&photoAngle===null){
    eye.set(p.x,p.altitude+Math.max(1.19,spec.height*.71)+p.lift,p.z)
@@ -406,9 +406,10 @@ async function main(){
   let dt=clamp((now-previous)*.001,0,.22);previous=now
   if(sceneMode==='garage')showroom.draw()
   if(!sceneMode){
-   if(dt>.052&&slow>=0&&autoScale>.6){
-    if(++slow>7){autoScale=Math.max(.58,autoScale*.79);slow=0;resize()}
+   if(dt>.031&&dt<.15&&slow>=0&&autoScale>.68){
+    if(++slow>19){autoScale=Math.max(.67,autoScale*.87);slow=-90;resize()}
    }else if(slow>0)slow--
+   else if(slow<0)slow++
    sim+=dt;let n=Math.ceil(dt*75)
    for(let j=0;j<n;j++)physics(dt/n)
    render(dt)

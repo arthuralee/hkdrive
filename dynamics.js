@@ -2,6 +2,30 @@ import {gravity,incline} from './grade.js'
 import {floorFor} from './decks.js'
 import {clamp,lerp} from './net.js'
 
+function parkingSteering(spec,speed){
+  if(!spec?.turnRadius)return 0
+  const t=clamp((13-speed)/9,0,1)
+  return t*t*(3-2*t)
+}
+
+function steeringAngle(spec,speed,steer,parking){
+  const roadLock=(spec?.steer??.635)/(1+speed*.046)
+  if(!parking)return steer*roadLock
+  // The specified radius is measured to the outside front tyre.
+  const rearRadius=Math.sqrt(spec.turnRadius**2-spec.wheelbase**2)-spec.track
+  const parkingLock=Math.atan(spec.wheelbase/rearRadius)
+  return steer*lerp(roadLock,parkingLock,parking)
+}
+
+export function frontWheelAngle(p,wheelX){
+  const {spec,steer}=p,speed=Math.abs(p.v),parking=parkingSteering(spec,speed)
+  const delta=steeringAngle(spec,speed,steer,parking)
+  if(!parking)return delta
+  // Both front tyres point around the same rear-axle pivot when parking.
+  const tangent=Math.tan(delta)
+  return Math.atan2(tangent,1-parking*wheelX*tangent/spec.wheelbase)
+}
+
 // Steering, throttle, grade and tyre slip before vehicle and scene contacts.
 export function advance(p,dt,steer,w,s,hand){
   const speed=Math.abs(p.v),spec=p.spec,health=1-(p.damage||0)*.005
@@ -18,9 +42,12 @@ export function advance(p,dt,steer,w,s,hand){
   const grade=incline(p,floorFor(p.e))
   p.v=gravity(p.v,grade,dt)
   p.v-=p.v*speed*.0024*dt
-  const damp=1-Math.exp(-dt*(steer?6.7:10.5))
+  const parking=parkingSteering(spec,speed)
+  const damp=1-Math.exp(-dt*lerp(steer?6.7:10.5,steer?11:13.5,parking))
   p.steer=lerp(p.steer,steer,damp)
-  let delta=p.steer*((spec?.steer??.635)/(1+speed*.046)),omega=clamp(p.v*Math.tan(delta)/(spec?.wheelbase??2.77),-1.33,1.33)
+  const delta=steeringAngle(spec,speed,p.steer,parking)
+  const yawLimit=lerp(1.33,1.75,parking)
+  let omega=clamp(p.v*Math.tan(delta)/(spec?.wheelbase??2.77),-yawLimit,yawLimit)
   // Longitudinal braking uses part of the available cornering force.
   const braking=clamp(Math.abs(thrust)/brake,0,1)
   const lateral=(heavy?5.8:spec?.id==='sport'?11:9.7)*grip*Math.sqrt(1-.66*braking**2)
@@ -38,5 +65,12 @@ export function advance(p,dt,steer,w,s,hand){
   p.ang+=dt*(omega*(hand?1.45:1)+p.spin)
   p.x+=dt*(Math.sin(p.ang+p.slip)*p.v+Math.cos(p.ang+p.slip)*p.side)
   p.z+=dt*(-Math.cos(p.ang+p.slip)*p.v+Math.sin(p.ang+p.slip)*p.side)
+  if(parking&&!hand){
+    // At parking speeds the rear axle follows the heading. Carry the body
+    // centre around it as the car turns, in either forward or reverse.
+    const offset=-spec.rear*parking*omega*dt
+    p.x+=offset*Math.cos(p.ang)
+    p.z+=offset*Math.sin(p.ang)
+  }
   return prev
 }

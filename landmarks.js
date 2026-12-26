@@ -1,3 +1,5 @@
+import {lanKwaiFong} from './lkf.js'
+import {soho} from './soho.js'
 import {photoFronts} from './photo-fronts.js'
 import {towers,buildTower} from './towers.js'
 import * as THREE from 'three';
@@ -581,6 +583,8 @@ function nathanPodium(scene){
 
 export function landmarks(scene, data) {
   photoFronts(scene);
+  lanKwaiFong(scene);
+  soho(scene);
   nathanPodium(scene);
   const omit = new Set();
   for(const b of data.buildings)if(towers.has(b.name)){
