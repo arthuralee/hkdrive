@@ -50,10 +50,15 @@ export function atLevel(net,p,from,edges){
   // other end. A connection in the graph is not evidence of local contact.
   if(stacked&&delta>1.1)continue
   const changesLevel=!!from.r.deck!==!!e.r.deck
-  const continuity=(!changesLevel||heading<.01)&&from.r.en&&e.r.en===from.r.en&&q.d<e.r.w/2&&heading<.28
+  // Staying on a surface approach beyond its endpoint lets a rising deck
+  // get above the tyres. Use the same continuity score through the seam
+  // when a bend has only one legal continuation and there is no fork.
+  const single=changesLevel&&from.b===q.e.a&&delta<.45&&heading<.12&&
+   from.r.en&&from.r.en===q.e.r.en&&net.options(from).length===1&&net.options(from)[0]===q.e
+  const continuity=(!changesLevel||heading<.01||single)&&from.r.en&&e.r.en===from.r.en&&q.d<e.r.w/2&&heading<.28
   // At the foot of a ramp, heading predicts which branch the car will
   // follow while both pavements are still at almost the same elevation.
-  const drift=e.r.deck&&!from.r.deck&&link?6*Math.abs(Math.sin(p.ang-q.e.ang)):0
+  const drift=!single&&e.r.deck&&!from.r.deck&&link?6*Math.abs(Math.sin(p.ang-q.e.ang)):0
   const score=q.d+(link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading+drift-(link?.12:0)-(continuity?2.05:0)
   if(score<cost){result=q;cost=score}
  }

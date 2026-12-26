@@ -118,3 +118,61 @@ assert.ok(car.lift<.001)
   assert.equal(impacts,1)
  }
 }
+
+// Boarding at O'Brien Road puts the front doors near the mapped flag.
+{
+ const marker=data.busStops.find(stop=>stop.x===276.13&&stop.z===3579.89)
+ const e=net.nearest(marker.x,marker.z,null,edge=>edge.r.en==='Hennessy Road').e
+ const lateral=(marker.x-e.a.x)*e.dz-(marker.z-e.a.z)*e.dx
+ const route=lateral>=0?e:e.rev
+ const lane=net.lane(route,0)
+ const target=(marker.x-route.a.x)*route.dx+(marker.z-route.a.z)*route.dz-2.9
+ const player={...net.pose(route,target,70),len:4.63,width:1.94,v:0}
+ const localNet={...net,around:(x,z,n)=>n===5?[]:net.around(x,z,n)}
+ const sim=traffic(new Scene(),localNet,player,surface,undefined,[marker])
+ const start=target-27
+ const bus={kind:'bus',model:makeVehicle('bus'),...net.pose(route,start,lane),
+  e:route,t:start,lane:0,len:10.8,width:2.5,v:8,cruise:8,free:0,stuck:0}
+ sim.cars.push(bus)
+ let dwell=0, pulledIn=false
+ for(let i=0;i<17/dt;i++){
+  sim.update(dt,i*dt,route)
+  if(bus.e===route&&Math.abs(bus.t-target)<.4&&bus.v<.2){
+   dwell+=dt
+   const offset=(bus.x-route.a.x)*route.dz-(bus.z-route.a.z)*route.dx
+   if(offset>lane+.20)pulledIn=true
+  }
+ }
+ assert.ok(pulledIn,'bus doors should pull toward the mapped curb')
+ assert.ok(dwell>6&&dwell<10,'bus should wait at the flag before pulling out')
+ assert.ok(bus.e!==route||bus.t>target+10)
+}
+
+// The Paterson Street stand is served from the left kerb and the taxi
+// returns to its cruising lane after a short pickup.
+{
+ const x=1548.75,z=3099.96
+ const route=net.nearest(x,z,null,edge=>edge.r.id===26448314).e
+ const target=(x-route.a.x)*route.dx+(z-route.a.z)*route.dz
+ const lane=net.lane(route,0)
+ const player={...net.pose(route,target,70),len:4.63,width:1.94,v:0}
+ const localNet={...net,around:(x,z,n)=>n===5?[]:net.around(x,z,n)}
+ const sim=traffic(new Scene(),localNet,player,surface)
+ const start=target-28
+ const taxi={kind:'taxi',model:makeVehicle('taxi'),...net.pose(route,start,lane),
+  e:route,t:start,lane:0,len:4.7,width:1.88,v:8,cruise:8,free:0,stuck:0}
+ sim.cars.push(taxi)
+ let dwell=0,pulledIn=false,rejoined=false
+ for(let i=0;i<16/dt;i++){
+  sim.update(dt,i*dt,route)
+  const offset=(taxi.x-route.a.x)*route.dz-(taxi.z-route.a.z)*route.dx
+  if(taxi.e===route&&Math.abs(taxi.t-target)<.4&&taxi.v<.2){
+   dwell+=dt
+   if(offset>lane+.35)pulledIn=true
+  }
+  if(taxi.e===route&&taxi.t>target+13&&Math.abs(offset-lane)<.1)rejoined=true
+ }
+ assert.ok(pulledIn,'taxi should pull toward the mapped stand')
+ assert.ok(dwell>3&&dwell<6,'taxi pickup should be brief')
+ assert.ok(rejoined,'taxi should return to the cruising lane after pickup')
+}

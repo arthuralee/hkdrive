@@ -1,3 +1,5 @@
+import {setTerrain} from './elevation.js'
+import {planRetail,packRetail} from './retail-data.mjs'
 import {profiles} from './photo-roads.js'
 import fs from 'node:fs'
 import {build} from 'esbuild'
@@ -9,7 +11,12 @@ fs.copyFileSync('tools/landsd.csv','dist/landsd.csv')
 fs.copyFileSync('terrain.bin','dist/terrain.bin')
 fs.copyFileSync('template.html','dist/index.html')
 for(const file of ["flyovers.html","bridge-report.json"])fs.copyFileSync(file,"dist/"+file)
-const bytes=fs.readFileSync('data.json')
+const data=JSON.parse(fs.readFileSync('data.json'))
+const samples=zlib.gunzipSync(fs.readFileSync('terrain.bin'))
+setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
+data.retail=packRetail(data,planRetail(data))
+const bytes=Buffer.from(JSON.stringify(data))
+fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
 await build({entryPoints:['main.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
 import {createRequire} from 'node:module'
@@ -19,6 +26,14 @@ let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data 
 notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
 notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
 notices+=`
+Named shops and taxi stands © OpenStreetMap contributors via Geofabrik, ODbL 1.0. The shop extract is available as shop-records.js. Retail placement is approximate and unassigned units use fictional trade names.
+Architectural and shopfront references
+https://pcparch.com/work/ifc-hong-kong
+https://www.pcf-p.com/projects/bank-of-china-tower/
+https://www.centralplaza.com.hk/wp-content/uploads/2022/12/Technical-Fitting-Out-Guides-MK-FRD010Rev.7.pdf
+https://www.midlandici.com.hk/ics/property/article/detail/6160
+https://oir.centanet.com/lease/retail/kowloon-mongkok-mongkok-argyle-street/detail/a53263c9-98e3-4717-8fe4-a7d52fa7ee79/
+
 Tree records © Government of the Hong Kong Special Administrative Region and respective rights owners. Adapted for the game. The following source terms apply.
 Highways Department, Tree (HyD) and Leisure and Cultural Services Department, Trees (Major Parks), via the Common Spatial Data Infrastructure (CSDI) Portal
 https://data.gov.hk/en-data/dataset/hk-hyd-csdi-tree-hyd

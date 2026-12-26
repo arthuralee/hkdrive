@@ -20,6 +20,10 @@ const glass = new THREE.MeshPhysicalMaterial({
 const glassEdge = material(0x080d12, 0.29, 0.31);
 const amber = material(0xef7c16, 0.29, 0.23, { emissive: 0xab3200, emissiveIntensity: 0.24 });
 const whiteLamp = material(0xdcede9, 0.18, 0.32, { emissive: 0x9dbbce, emissiveIntensity: 0.38 });
+const headlight = whiteLamp.clone();
+export function vehicleLights(dark, cloudy) {
+  headlight.emissiveIntensity = dark ? 3.25 : cloudy ? 1.45 : .38;
+}
 const darkRed = material(0x510913, 0.24, 0.36, { emissive: 0x50060b, emissiveIntensity: 0.28 });
 const trafficSolid = material(0xffffff, 0.44, 0.26, { vertexColors: true });
 const trafficPaint = new THREE.MeshPhysicalMaterial({
@@ -500,7 +504,7 @@ function coupeDetails(parent, body, axles) {
     tube(parent, glassEdge, transform([
       [0.425, 0.690, -2.307], [0.592, 0.715, -2.301], [0.756, 0.741, -2.231], [0.863, 0.776, -2.082],
     ]), 0.049, 16);
-    tube(parent, whiteLamp, transform([
+    tube(parent, headlight, transform([
       [0.444, 0.704, -2.348], [0.60, 0.732, -2.339], [0.757, 0.754, -2.265], [0.851, 0.784, -2.111],
     ]), 0.014, 16);
     box(parent, black, 0.30, 0.155, 0.11, side * 0.67, 0.435, -2.223, 0.04);
@@ -536,7 +540,7 @@ function sedanDetails(parent, body, taxi, brake) {
     const lamp = box(parent, tail, 0.311, 0.097, 0.115, side * 0.668, 0.75, 2.256, 0.024);
     lamp.rotation.y = side * 0.32;
     box(parent, whiteLamp, 0.265, 0.026, 0.042, side * 0.66, 0.748, 2.319, 0.009).rotation.y = side * 0.30;
-    box(parent, whiteLamp, 0.325, 0.083, 0.088, side * 0.669, 0.746, -2.239, 0.027).rotation.y = -side * 0.33;
+    box(parent, headlight, 0.325, 0.083, 0.088, side * 0.669, 0.746, -2.239, 0.027).rotation.y = -side * 0.33;
     box(parent, amber, 0.065, 0.031, 0.031, side * 0.77, 0.719, -2.284, 0.013).rotation.y = -side * 0.28;
     box(parent, body, 0.18, 0.091, 0.16, side * 0.954, 1.027, -0.727, 0.032);
     box(parent, darkChrome, 0.123, 0.057, 0.01, side * 0.954, 1.028, -0.647, 0.018);
@@ -629,7 +633,7 @@ function busDetails(parent, brake) {
     }
     box(parent, black, 0.21, 0.213, 0.119, side * 1.287, 1.994, -4.998, 0.029);
     box(parent, chrome, 0.151, 0.146, 0.015, side * 1.302, 1.994, -4.931, 0.019);
-    box(parent, whiteLamp, 0.381, 0.124, 0.094, side * 0.849, 0.846, -5.362, 0.040);
+    box(parent, headlight, 0.381, 0.124, 0.094, side * 0.849, 0.846, -5.362, 0.040);
     box(parent, amber, 0.19, 0.052, 0.086, side * 0.907, 0.749, -5.36, 0.020);
     box(parent, tail, 0.15, 0.272, 0.075, side * 0.987, 1.031, 5.375, 0.029);
     box(parent, amber, 0.138, 0.057, 0.075, side * 0.987, 1.203, 5.375, 0.019);
@@ -675,7 +679,7 @@ function mergeStatic(parent, traffic) {
     if (!object.isMesh) return;
     const source = object.material;
     let target = source;
-    if (traffic && source !== glass && source !== rubber && !source.map && !source.transparent) {
+    if (traffic && source !== headlight && source !== glass && source !== rubber && !source.map && !source.transparent) {
       target = source.isMeshPhysicalMaterial ? trafficPaint : trafficSolid;
     }
     const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
@@ -794,13 +798,13 @@ function crownDetails(parent, red, brake) {
   box(parent, chrome, 0.56, 0.014, 0.012, 0, 0.815, 2.317, 0.003);
   for (const side of [-1, 1]) {
     box(parent, glassEdge, 0.399, 0.163, 0.105, side * 0.612, 0.685, -2.274, 0.019);
-    box(parent, whiteLamp, 0.331, 0.107, 0.042, side * 0.602, 0.699, -2.335, 0.012);
+    box(parent, headlight, 0.331, 0.107, 0.042, side * 0.602, 0.699, -2.335, 0.012);
     box(parent, amber, 0.099, 0.029, 0.034, side * 0.748, 0.633, -2.334, 0.006);
     box(parent, darkRed, 0.272, 0.205, 0.089, side * 0.698, 0.699, 2.284, 0.020);
     box(parent, brake, 0.249, 0.064, 0.027, side * 0.698, 0.747, 2.337, 0.009);
     box(parent, whiteLamp, 0.238, 0.035, 0.026, side * 0.698, 0.686, 2.336, 0.005);
     box(parent, amber, 0.239, 0.035, 0.026, side * 0.698, 0.647, 2.333, 0.005);
-    box(parent, whiteLamp, 0.133, 0.030, 0.021, side * 0.64, 0.409, -2.374, 0.006);
+    box(parent, headlight, 0.133, 0.030, 0.021, side * 0.64, 0.409, -2.374, 0.006);
     box(parent, black, 0.136, 0.039, 0.071, side * 0.858, 1.004, -0.714, 0.009);
     box(parent, black, 0.182, 0.106, 0.143, side * 0.940, 1.034, -0.715, 0.029);
     box(parent, machined, 0.137, 0.071, 0.012, side * 0.943, 1.037, -0.644, 0.011);
@@ -871,11 +875,11 @@ function evDetails(parent, body, brake) {
     const outline = points => points.map(([x, y, z]) => [x * side, y, z]);
     tube(parent, glassEdge, outline([[0.422, 0.664, -2.362], [0.674, 0.693, -2.350],
       [0.815, 0.725, -2.289], [0.908, 0.772, -2.116]]), 0.04, 18);
-    tube(parent, whiteLamp, outline([[0.423, 0.675, -2.396], [0.672, 0.704, -2.385],
+    tube(parent, headlight, outline([[0.423, 0.675, -2.396], [0.672, 0.704, -2.385],
       [0.814, 0.737, -2.327], [0.917, 0.781, -2.117]]), 0.011, 20);
-    box(parent, whiteLamp, 0.101, 0.035, 0.017, side * 0.733, 0.679, -2.364, 0.008);
+    box(parent, headlight, 0.101, 0.035, 0.017, side * 0.733, 0.679, -2.364, 0.008);
     box(parent, darkChrome, 0.218, 0.152, 0.090, side * 0.695, 0.455, -2.32, 0.026);
-    tube(parent, whiteLamp, outline([[0.59, 0.418, -2.372], [0.763, 0.418, -2.369],
+    tube(parent, headlight, outline([[0.59, 0.418, -2.372], [0.763, 0.418, -2.369],
       [0.776, 0.494, -2.362]]), 0.008, 9);
     tube(parent, brake, outline([[0.73, 0.797, 2.416], [0.843, 0.807, 2.375], [0.916, 0.829, 2.263]]), 0.014, 14);
     box(parent, darkRed, 0.156, 0.022, 0.018, side * 0.751, 0.419, 2.378, 0.005);
@@ -976,7 +980,7 @@ function minibusDetails(parent, brake, axles, radius) {
     arm.rotation.z = side * 0.22;
     box(parent, black, 0.187, 0.219, 0.14, side * 1.194, 1.850, -3.206, 0.036);
     box(parent, machined, 0.139, 0.164, 0.015, side * 1.202, 1.850, -3.132, 0.019);
-    box(parent, whiteLamp, 0.346, 0.134, 0.089, side * 0.751, 0.845, -3.448, 0.027);
+    box(parent, headlight, 0.346, 0.134, 0.089, side * 0.751, 0.845, -3.448, 0.027);
     box(parent, amber, 0.244, 0.043, 0.06, side * 0.787, 0.729, -3.445, 0.008);
     box(parent, darkRed, 0.162, 0.392, 0.074, side * 0.848, 0.925, 3.432, 0.020);
     box(parent, brake, 0.124, 0.133, 0.047, side * 0.848, 0.964, 3.474, 0.009);

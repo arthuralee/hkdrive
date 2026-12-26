@@ -19,6 +19,7 @@ import {landmarks} from './landmarks.js'
 import {junctions} from './junctions.js'
 import {trams} from './trams.js'
 import {streetTiles} from './streets.js'
+import {shopRecords} from './shop-records.js'
 import {buildCity} from './buildings.js'
 import {crossing} from './tunnel.js'
 import {fleet,equip} from './fleet.js'
@@ -41,7 +42,7 @@ const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tr
 const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
-const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
+const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),{signals:data.signals,records:shopRecords})
 const spec=fleet.find(v=>process.argv.includes('--vehicle='+v.id))
 const allRoads=process.argv.includes('--all-roads')
 const cross=crossing(scene,data),hero=spec?makePlayerVehicle(spec.id):makeVehicle('player'),surfaceAt=medianSurface(net,data)

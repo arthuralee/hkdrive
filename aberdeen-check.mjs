@@ -15,6 +15,7 @@ import {makeVehicle} from './vehicles.js'
 import {foliage,surface} from './world.js'
 import {streetTiles} from './streets.js'
 import {streetDetails} from './street-details.js'
+import {shopRecords} from './shop-records.js'
 import {buildCity} from './buildings.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
@@ -43,7 +44,7 @@ const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)})
 const tram=trams(world,data,net),signs=roadside(world,data,stops)
 const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
-const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
+const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),{signals:data.signals,records:shopRecords})
 function load(x,z){
  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);details(x,z)
 }

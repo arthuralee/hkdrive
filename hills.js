@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {height} from './elevation.js'
+import {wetness} from './weather.js'
 
 // The street map labels all land outside roads and parks as pavement.
 // Keep paving around road edges and buildings, then blend into vegetation.
@@ -55,37 +56,61 @@ export function hills(data,material,grass){
    }
   }
  }
- const verge=new Uint8Array(edge.length)
+ const verge=new Uint8Array(edge.length*2)
  for(let j=0;j<depth;j++)for(let i=0;i<width;i++){
   const k=j*width+i
   if(edge[k]!==190)continue
   const x=i-2200,z=j+3800
   if(height(x,z)<115)continue
+  const slopeX=height(x+2,z)-height(x-2,z)
+  const slopeZ=height(x,z+2)-height(x,z-2)
+  const slope=Math.hypot(slopeX,slopeZ)/4
+  const cut=Math.max(0,Math.min(1,(slope-.33)*2.8))
   for(let dj=-8;dj<=8;dj++)for(let di=-8;di<=8;di++){
    if(i+di<0||i+di>=width)continue
    const u=k+dj*width+di
-   if(edge[u]!==255&&u>=0&&u<edge.length)verge[u]=Math.max(verge[u],Math.min(255,Math.max(0,8-Math.hypot(di,dj))*64))
+   if(edge[u]===255||u<0||u>=edge.length)continue
+   const radius=Math.hypot(di,dj)
+   verge[u*2]=Math.max(verge[u*2],Math.min(255,Math.max(0,8-radius)*64))
+   if(cut>0)verge[u*2+1]=Math.max(verge[u*2+1],cut*Math.min(255,Math.max(0,6-radius)*53))
   }
  }
- const banks=new T.DataTexture(verge,width,depth,T.RedFormat)
+ const banks=new T.DataTexture(verge,width,depth,T.RGFormat)
  banks.magFilter=banks.minFilter=T.LinearFilter;banks.needsUpdate=true
  const texture=new T.DataTexture(cover,w,h,T.RedFormat)
  texture.magFilter=texture.minFilter=T.LinearFilter
  texture.needsUpdate=true
  material.onBeforeCompile=shader=>{
   shader.uniforms.banks={value:banks}
+  shader.uniforms.terrainWetness=wetness
   shader.uniforms.bankCover={value:texture}
   shader.uniforms.grass={value:grass}
-  shader.fragmentShader='uniform sampler2D grass; uniform sampler2D bankCover; uniform sampler2D banks;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='uniform sampler2D grass; uniform sampler2D bankCover; uniform sampler2D banks; uniform float terrainWetness;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 grid=(vMapUv*.5+vec2(580.5,300.5))/vec2(1521.,1401.);
    float amount=smoothstep(.14,.85,texture2D(bankCover,grid).r);
    vec2 shoulder=(vMapUv*5.+vec2(2200.5,-3799.5))/vec2(2048.,1536.);
-   if(all(greaterThan(shoulder,vec2(0.)))&&all(lessThan(shoulder,vec2(1.))))
-     amount=max(amount,smoothstep(.1,.8,texture2D(banks,shoulder).r));
+   vec2 bank=vec2(0.);
+   if(all(greaterThan(shoulder,vec2(0.)))&&all(lessThan(shoulder,vec2(1.)))){
+     bank=texture2D(banks,shoulder).rg;
+     amount=max(amount,smoothstep(.1,.8,bank.r));
+   }
    vec3 turf=texture2D(grass,vMapUv*.77).rgb;
    float patches=sin(vMapUv.x*.87+sin(vMapUv.y*.83))*sin(vMapUv.y*1.41);
-   diffuseColor.rgb=mix(diffuseColor.rgb,turf*(.53+.19*patches),amount);
+   vec3 shrubs=turf*(.49+.15*patches);
+   float shade=sin(vMapUv.x*.16+vMapUv.y*.45)*sin(vMapUv.y*.23-vMapUv.x*.16);
+   shrubs*=.95+.18*shade;
+   float exposure=smoothstep(.22,.77,bank.g+patches*.18);
+   if(exposure>.005){
+     vec2 q=vMapUv*vec2(11.,7.);
+     float mottled=texture2D(grass,q*.39).g;
+     float runoff=smoothstep(.54,.88,sin(q.x*.75+q.y*.63+.45*sin(q.y*.21))*.5+.5);
+     vec3 shotcrete=mix(vec3(.16,.162,.135),vec3(.31,.301,.263),.46+.4*patches);
+     shotcrete*=.78+.31*mottled-.14*runoff;
+     shrubs=mix(shrubs,shotcrete,exposure*.91);
+   }
+   diffuseColor.rgb=mix(diffuseColor.rgb,shrubs,amount)*mix(1.,.80,terrainWetness);
   `)
  }
+ material.customProgramCacheKey=()=>'vegetated-terrain-and-cut-slopes'
 }

@@ -10,6 +10,14 @@ The smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1
 Selected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.
 https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en
 
+Named shops and taxi stands © OpenStreetMap contributors via Geofabrik, ODbL 1.0. The shop extract is available as shop-records.js. Retail placement is approximate and unassigned units use fictional trade names.
+Architectural and shopfront references
+https://pcparch.com/work/ifc-hong-kong
+https://www.pcf-p.com/projects/bank-of-china-tower/
+https://www.centralplaza.com.hk/wp-content/uploads/2022/12/Technical-Fitting-Out-Guides-MK-FRD010Rev.7.pdf
+https://www.midlandici.com.hk/ics/property/article/detail/6160
+https://oir.centanet.com/lease/retail/kowloon-mongkok-mongkok-argyle-street/detail/a53263c9-98e3-4717-8fe4-a7d52fa7ee79/
+
 Tree records © Government of the Hong Kong Special Administrative Region and respective rights owners. Adapted for the game. The following source terms apply.
 Highways Department, Tree (HyD) and Leisure and Cultural Services Department, Trees (Major Parks), via the Common Spatial Data Infrastructure (CSDI) Portal
 https://data.gov.hk/en-data/dataset/hk-hyd-csdi-tree-hyd

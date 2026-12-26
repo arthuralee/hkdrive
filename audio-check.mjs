@@ -14,6 +14,7 @@ const bus={x:4,z:-38,kind:'bus',ang:Math.PI,v:10,vx:0,vz:10,e:{r:{tunnel:false}}
 const dt=1/50
 for(let i=0;i<secs*50;i++){
  now=i/50
+ p.rain=now>=4&&now<14
  const w=now>1.6&&now<8||now>12&&now<16
  const brake=now>8.7&&now<12
  p.v=Math.max(0,p.v+dt*(w?7.7-.129*p.v-.0024*p.v*p.v:brake?-13:-.9))

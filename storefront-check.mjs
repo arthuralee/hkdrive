@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {unpackRetail} from './buildings.js';
+import {setTerrain} from './elevation.js';
+import {retailAtlas} from './storefronts.js';
+
+import {planRetail,packRetail} from './retail-data.mjs';
+import {network} from './net.js';
+import {junctionViews} from './city-views.js';
+const data = JSON.parse(readFileSync(new URL('./data.json', import.meta.url)));
+const terrain = gunzipSync(readFileSync(new URL('./terrain.bin', import.meta.url)));
+setTerrain(new Int16Array(Uint8Array.from(terrain).buffer));
+const {edges, coverage} = planRetail(data);
+data.retail=JSON.parse(JSON.stringify(packRetail(data,{edges,coverage})));
+const cached=unpackRetail(data);
+assert.deepEqual([...cached.coverage],[...coverage]);
+assert.deepEqual([...cached.edges.keys()],[...edges.keys()]);
+assert.deepEqual(packRetail(data,cached),data.retail);
+const starts=junctionViews(network(data),cached.coverage);
+assert.equal(new Set(starts.map(p=>p.key)).size,coverage.size);
+assert(starts.every(p=>p.e&&!p.e.r.tunnel&&!p.e.r.deck));
+const fronts = [...edges.values()].flatMap(faces => faces.flatMap(([, bays]) => bays));
+const mapped = fronts.filter(bay => bay.record);
+const corners = fronts.filter(bay => bay.return);
+assert(coverage.size >= 150, 'Cover major intersections across the map');
+assert(fronts.length >= 4500, 'Render hundreds of upgraded storefronts');
+assert(mapped.length >= 1000, 'Match hundreds of storefronts to named OSM premises');
+assert.equal(new Set(mapped.map(bay => bay.record)).size, mapped.length, 'Each named premises is assigned only once');
+assert(corners.length >= 40, 'Carry storefronts around the corners of adjacent streets');
+assert(fronts.every(bay => bay.zh && bay.en && bay.u1 - bay.u0 >= 3.4 - 1e-6));
+const labels = new Set(fronts.map(({zh, en, kind, luxe}) => JSON.stringify([zh, en, kind, luxe])));
+const blades = new Set(fronts.filter(b=>b.blade&&!b.return).map(({zh,en,kind,luxe})=>JSON.stringify([zh,en,kind,luxe])));
+console.log('Atlas usage',labels.size,blades.size);
+assert(labels.size + blades.size < retailAtlas.columns * retailAtlas.rows - retailAtlas.interiors, 'Every fascia label fits in the artwork atlas');
+
+for (const [name, x, z] of [
+  ['Nathan Road and Argyle Street', -59, -1031],
+  ['Hennessy Road and Percival Street', 1301, 3327],
+  ['Queen’s Road East and Tai Wong Street East', 109, 3826],
+  ['King’s Road and Fortress Hill Road', 2551, 2261],
+  ['Canton Road and Haiphong Road', -121, 1330],
+  ['Belcher’s Street and Sands Street', -4108, 2963],
+]) {
+  const found = [...coverage].find(([junction]) => Math.hypot(junction.x - x, junction.z - z) < 3);
+  assert(found && found[1].mapped >= 4 && found[1].bays >= 12, name + ' has an upgraded storefront row');
+}
+console.log(`${fronts.length} storefronts across ${coverage.size} junctions, ${mapped.length} mapped premises, ${corners.length} corner wraps, and ${labels.size} distinct fascia labels.`);

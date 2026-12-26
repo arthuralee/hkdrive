@@ -115,10 +115,16 @@ export function soundStage(ctx,assets){
  const wet=gain(limit),walls=filter('lowpass',3850)
  bus.connect(walls).connect(reverb).connect(wet)
  const traffic=trafficAudio(ctx,outside,noise)
- function texture(hz,q,offset){
-  const f=filter('bandpass',hz,q);f.connect(outside)
+ function texture(hz,q,offset,pan=0){
+  const f=filter('bandpass',hz,q)
+  if(pan){
+   const stereo=ctx.createStereoPanner()
+   stereo.pan.value=pan;f.connect(stereo).connect(outside)
+  }else f.connect(outside)
   return looping(noise,f,offset)
  }
+ const sprayL=texture(3260,.58,.42,-.72),sprayR=texture(3580,.61,1.83,.72)
+ const showers=texture(1630,.54,2.37)
  const tread=texture(680,.69,.23),rumble=texture(146,1.2,.96),wind=texture(350,.5,1.72)
  const intake=filter('bandpass',500,.9);intake.connect(exhaust)
  const breathe=looping(noise,intake,.74)
@@ -200,16 +206,23 @@ export function soundStage(ctx,assets){
   const v=sat(speed/39)
   tread(.33*Math.pow(v,.75),.77+v*.72)
   rumble(.38*Math.sqrt(v),.8+v*.48)
-  wind(.58*v*v,.8+v*.5)
+  wind((under?.21:.58)*v*v,.8+v*.5)
+  const wetRoad=p.rain&&!under
+  const spray=wetRoad?(heavy?.21:.15)*Math.pow(v,.64):0
+  sprayL(spray*(1-.18*p.steer),.87+v*.44,.14)
+  sprayR(spray*(1+.18*p.steer),.93+v*.41,.14)
+  showers(wetRoad?.057:0,1,.28)
   set(reverseWhine.frequency,175+speed*43)
   set(reverseGain.gain,p.v<-.2?.019*sat(speed/5):0)
   const corner=Math.abs(p.steer)*speed*speed/(1+.046*speed)
   const scrub=Math.max(hand?1:0,brake?.38:0,sat((corner-53)/95),sat(Math.abs(p.side)/5),sat(Math.abs(p.slip)*2))
-  loops.rubber?.(.46*scrub*fade((speed-1)/6),.84+.27*v+.07*scrub,.045)
+  loops.rubber?.((wetRoad?.21:.46)*scrub*fade((speed-1)/6),.84+.27*v+.07*scrub,.045)
   const lift=Math.abs(p.lift-lastLift)
   if(lift>.012&&now-lastBump>.1&&speed>1.8){lastBump=now;thud(.04+.10*sat(speed/20),94,.12)}
   lastLift=p.lift
-  loops.city?.(under?0:.132-.075*v,1,.36)
+  const openRoad=p.e?.r.deck||p.e?.r.kind==='trunk'||p.e?.r.kind==='motorway'
+  const street=1-.74*fade(((p.altitude||0)-30)/80)
+  loops.city?.(under?0:(.146-.083*v)*(openRoad?.61:street),1,.36)
   set(wet.gain,under?.63:.043,.14)
   set(cabin.frequency,view===1?3900:14700,.12)
   let dist=24,pan=0,walk=false

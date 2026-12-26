@@ -2,6 +2,7 @@ import {nightFactor} from './world.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
 import { districtProfileAt, profileFor } from './photo-roads.js';
+import { makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -337,11 +338,12 @@ function makeAtlas() {
   return texture;
 }
 
-function cityMaterial() {
+function cityMaterial(artwork) {
   const material = new THREE.MeshLambertMaterial({map: makeAtlas(), vertexColors: true});
   const atlasSize = CELL * GRID;
   material.onBeforeCompile = shader => {
     shader.uniforms.night = nightFactor;
+    shader.uniforms.retailMap = {value: artwork.texture};
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
       attribute vec4 facadeGlass;
@@ -353,7 +355,8 @@ function cityMaterial() {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       uniform float night;
       varying float vTileId;
-      varying vec4 vFacadeGlass;`).replace('#include <map_fragment>', `
+      varying vec4 vFacadeGlass;
+      uniform sampler2D retailMap;`).replace('#include <map_fragment>', `
       float cell = floor(vTileId + 0.5);
       vec2 bay = floor(vMapUv + vec2(0.0001));
       float variation = fract(sin(dot(bay, vec2(36.871, 78.233)) + cell * 13.6) * 43758.5453);
@@ -369,6 +372,22 @@ function cityMaterial() {
       float tileScale = ${CELL - GUTTER * 2}.0 / ${atlasSize}.0;
       vec2 atlasUv = tileOrigin + ${GUTTER}.0 / ${atlasSize}.0 + fract(localUv + vec2(0.0, 0.00001)) * tileScale;
       vec4 facadeSample = textureGrad(map, atlasUv, derivativesX * tileScale, derivativesY * tileScale);
+      if (cell >= 64.0) {
+        vec2 retailGrid = vec2(${retailAtlas.columns}.0, ${retailAtlas.rows}.0);
+        float artwork = cell - 64.0;
+        vec2 retailCell = vec2(mod(artwork, retailGrid.x), floor(artwork / retailGrid.x));
+        vec2 retailUV = clamp(vec2(localUv.x, localUv.y + 1.0), vec2(.016,.037), vec2(.984,.963));
+        facadeSample = textureGrad(retailMap, (retailCell + retailUV) / retailGrid,
+          derivativesX / retailGrid, derivativesY / retailGrid);
+      }
+      if (cell >= 64.0 && cell < 64.0 + ${retailAtlas.interiors}.0) {
+        vec3 shopNormal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+        float reflection = pow(1.0 - abs(dot(shopNormal, normalize(vViewPosition))), 2.4);
+        // Recesses are shaded below their lintels and beside the jambs.
+        vec2 paneUV = vec2(localUv.x, localUv.y + 1.0);
+        facadeSample.rgb *= .52 + .48*smoothstep(0.,.15,min(min(paneUV.x,1.-paneUV.x),paneUV.y));
+        facadeSample.rgb = mix(facadeSample.rgb, vec3(.20,.29,.34), reflection * .45 * (1.0 - night * .78));
+      }
       if (cell >= 1.0 && cell <= 17.0) {
         facadeSample.rgb *= 0.84 + variation * 0.24;
         float reflection = smoothstep(0.07, 0.42, normalize(vViewPosition).y * -1.0);
@@ -399,14 +418,18 @@ function cityMaterial() {
         diffuseColor *= facadeSample;
       }
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if(night>.5&&cell>=1.0&&cell<=17.0&&variation>.52){
+      if(night>.25&&cell>=1.0&&cell<=17.0&&variation>.61){
         vec2 b=fract(localUv);
         vec2 d=abs(b-.5);
         float w=step(d.x,.38)*step(d.y,.35)*step(.05,fract(b.x*3.));
-        totalEmissiveRadiance+=mix(vec3(.23,.38,.53),vec3(.97,.62,.28),step(.72,variation))*w*.68;
+        totalEmissiveRadiance+=mix(vec3(.23,.38,.53),vec3(.97,.62,.28),step(.72,variation))*w*night*.31;
       }
-      if(cell>=18.&&cell<=22.||cell>=32.)totalEmissiveRadiance+=night*facadeSample.rgb*.94;
-      if (cell >= 32.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
+      if (cell>=18.&&cell<=22.||cell>=32.&&cell<64.) totalEmissiveRadiance+=night*facadeSample.rgb*.94;
+      if (cell >= 32.0 && cell < 64.0) totalEmissiveRadiance += 0.155 * facadeSample.rgb;
+      if (cell >= 64.0 && cell < 64.0 + ${retailAtlas.interiors}.0)
+        totalEmissiveRadiance += facadeSample.rgb * (.23 + night * 1.08) * (cell >= 82.0 ? .35 : 1.0);
+      if (cell >= 64.0 + ${retailAtlas.interiors}.0)
+        totalEmissiveRadiance += facadeSample.rgb * (.13 + night * 1.5);
       if (cell >= 18.0 && cell <= 22.0) totalEmissiveRadiance += 0.125 * facadeSample.rgb;`);
   };
   return material;
@@ -471,7 +494,7 @@ class Batch {
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
     geometry.setAttribute('color', new THREE.Uint8BufferAttribute(this.colors, 3, true));
     geometry.setAttribute('facadeGlass', new THREE.Uint8BufferAttribute(this.facadeGlass, 4, true));
-    geometry.setAttribute('tileId', new THREE.Uint8BufferAttribute(this.tiles, 1));
+    geometry.setAttribute('tileId', new THREE.Uint16BufferAttribute(this.tiles, 1));
     geometry.setIndex(this.indices);
     geometry.computeBoundingSphere();
     const mesh = new THREE.Mesh(geometry, material);
@@ -521,7 +544,7 @@ function roadIndex(roads) {
       const [ax, az] = points[i - 1], [bx, bz] = points[i];
       const dx = bx - ax, dz = bz - az, lengthSq = dx * dx + dz * dz;
       if (lengthSq < .04) continue;
-      const segment = {ax, az, dx, dz, lengthSq, width, profile, limitedAccess, deck:road.deck};
+      const segment = {ax, az, dx, dz, lengthSq, width, profile, limitedAccess, deck:road.deck, name:road.en};
       const padding = 27 + width / 2;
       for (let x = Math.floor((Math.min(ax, bx) - padding) / size); x <= Math.floor((Math.max(ax, bx) + padding) / size); x++) {
         for (let z = Math.floor((Math.min(az, bz) - padding) / size); z <= Math.floor((Math.max(az, bz) + padding) / size); z++) {
@@ -534,15 +557,17 @@ function roadIndex(roads) {
   }
   // A shop can have a frontage on the lower street with a projecting
   // sign at bridge level. Size each projection for its actual mounting point.
-  function deckMargin(x,z) {
+  function surfaceMargin(x, z, deck) {
     let available = Infinity;
     for (const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`) || []) {
-      if (!s.deck) continue;
+      if (Boolean(s.deck) !== deck) continue;
       const t = Math.max(0, Math.min(1, ((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.lengthSq));
       available = Math.min(available, Math.hypot(x-s.ax-t*s.dx,z-s.az-t*s.dz)-s.width/2-.48);
     }
     return available;
   }
+  const deckMargin = (x, z) => surfaceMargin(x, z, true);
+  const curbMargin = (x, z) => surfaceMargin(x, z, false);
   return edge => {
     const [x, , z] = edge.point(edge.length / 2, 0);
     let best;
@@ -558,7 +583,7 @@ function roadIndex(roads) {
       const score = clearance + 5 * (1 - facing) - (segment.profile ? 2 : 0);
       if (score < bestScore) {
         bestScore = score;
-        best = {clearance, profile: segment.profile, limitedAccess: segment.limitedAccess,deckMargin};
+        best = {clearance, name: segment.name, profile: segment.profile, limitedAccess: segment.limitedAccess, deckMargin, curbMargin};
       }
     }
     if (best && !best.profile && !best.limitedAccess && best.clearance < 18) {
@@ -623,6 +648,71 @@ function shops(batch, edge, ground, random, commercial, details) {
   }
 }
 
+function retailFronts(batch, edge, base, ground, wall, art, details) {
+  const {road, profile} = edge;
+  for (const shop of edge.retail) {
+    const {u0, u1, sx, sz, kind, token, luxe, market} = shop;
+    const width = u1 - u0;
+    const grade = terrainHeight(sx, sz);
+    const fascia = Math.min(base + ground, grade + ground);
+    const header = fascia - Math.min(.88, ground * .24);
+    const bottom = grade + .08;
+    if (header - bottom < 1.85) continue;
+    const pier = Math.min(.24, width * .044);
+    const frame = [0x384a3f, 0x53322b, 0x74766a, 0x44352d, 0x39464d, 0x4c5657][kind];
+    const low = bottom + ((kind === 3 || kind === 5) ? .37 : .23);
+    const left = u0 + pier, right = u1 - pier;
+    const split = left + (right - left) * ((token & 1) ? .27 : .72);
+    const doorWidth = Math.min(1.12, (right - left) * .28);
+    const doorA = split - doorWidth / 2, doorB = split + doorWidth / 2;
+    const depth = -.38;
+    if (!details) {
+      beam(batch, edge, u0, left, grade - .34, fascia, -.62, .026, 26, wall, 26);
+      beam(batch, edge, right, u1, grade - .34, fascia, -.62, .026, 26, wall, 26);
+      beam(batch, edge, left, right, header, fascia, -.62, .042, 0, frame);
+      const gap = shop.wrap ? .015 : .086;
+      panel(batch, edge, left + gap, right - gap, header + .07, fascia - .055, .05, art.sign(shop));
+      if (fascia < base + ground - .02) panel(batch, edge, u0, u1, fascia, base + ground, 0, 26, wall);
+      beam(batch, edge, left, right, grade - .35, bottom, -.59, .028, 26, wall);
+      const artwork = 64 + (token % 13 === 0 ? 3 : (token >>> 10) % 3) * 6 + kind;
+      if (!luxe && token % 31 === 0 && !shop.wrap) {
+        panel(batch, edge, left, right, bottom, header, -.32, 23, 0xcac9bd);
+        continue;
+      }
+      panel(batch, edge, left, right, bottom, header, -.56, artwork);
+      panel(batch, edge, left, doorA, bottom, low, depth, 26, frame);
+      panel(batch, edge, doorB, right, bottom, low, depth, 26, frame);
+      panel(batch, edge, doorA, doorB, bottom, header - .1, -.47, artwork, 1, 1);
+      panel(batch, edge, left, right, header - .09, header, depth, 0, frame);
+      for (const u of [left, doorA, doorB, right]) {
+        beam(batch, edge, u - .021, u + .021, bottom, header, depth - .015, depth + .04, 0, frame);
+      }
+      beam(batch, edge, left, doorA, low, low + .055, depth - .03, depth + .085, 0, frame);
+      beam(batch, edge, doorB, right, low, low + .055, depth - .03, depth + .085, 0, frame);
+      if (doorA - left > 1.65) panel(batch, edge, (left + doorA) / 2, (left + doorA) / 2 + .034, low, header, depth, 0, frame);
+      if (right - doorB > 1.65) panel(batch, edge, (right + doorB) / 2, (right + doorB) / 2 + .034, low, header, depth, 0, frame);
+      panel(batch, edge, doorB - .17, doorB - .135, bottom + .86, bottom + 1.14, -.43, 0, 0xbbb0a0);
+      continue;
+    }
+    const [lx, , lz] = edge.point(left, 0);
+    const [rx, , rz] = edge.point(right, 0);
+    const reach = Math.min(1.22, road.curbMargin(sx, sz), road.curbMargin(lx, lz), road.curbMargin(rx, rz),
+      road.deckMargin(sx, sz) - width / 2);
+    const bottomHeight = Math.max(grade + 2.55, header - .3);
+    if (reach > .5 && header - bottomHeight > .07 && market && !luxe && !profile?.has('arcade') && token % 8 < 4) {
+      const tile = token % 3 === 0 ? 29 : 28;
+      batch.face([edge.point(left, header + .08, .046), edge.point(left, bottomHeight, reach),
+        edge.point(right, bottomHeight, reach), edge.point(right, header + .08, .046)], tile, 0xe6dece, 1, 1);
+      panel(batch, edge, left, right, bottomHeight - .08, bottomHeight, reach, tile, 0xddd4c6);
+    } else if (reach > .55 && shop.blade && !shop.return) {
+      const placement = u0 + width * .8;
+      const blade = {point: (d, y, t = 0) => edge.point(placement - t, y, d)};
+      beam(batch, blade, .17, reach, header + .17, header + 1.46, -.055, .055, art.sign(shop, true), 0xffffff, 0, 1, true);
+      beam(batch, edge, placement - .055, placement + .055, header + 1.24, header + 1.35, 0, reach, 0, frame);
+    }
+  }
+}
+
 function frontageDetails(batch, edge, base, top, ground, random) {
   const {profile, road} = edge;
   if (!profile || edge.length < 3.2 || road.clearance < .55 || top - base < 4.2) return;
@@ -644,7 +734,7 @@ function frontageDetails(batch, edge, base, top, ground, random) {
     }
   }
   if (profile.has('stone')) {
-    const veneer = edge.storefront ? fascia : base + .45;
+    const veneer = edge.storefront || edge.retail ? fascia : base + .45;
     panel(batch, edge, 0, width, veneer, Math.min(top, veneer + .55), .038, 26, wall, Math.max(1, width / 2), 1);
   }
   if (profile.has('bands')) {
@@ -905,6 +995,7 @@ function prepareBuilding(building, findRoad) {
       : commercial ? .94 : .76;
     return Object.assign(edge, {
       minGrade,
+      monumental,
       road,
       profile,
       floorCount,
@@ -921,7 +1012,7 @@ function prepareBuilding(building, findRoad) {
     openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
-function drawBuilding(batch, building, details) {
+function drawBuilding(batch, building, details, artwork) {
   const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
   if (foundations && !details) for (const shape of foundations) {
     for (let i = 0; i < shape.length; i++) {
@@ -946,22 +1037,24 @@ function drawBuilding(batch, building, details) {
       ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .64).getHex()
       : profile?.wallColor ?? tint;
     const glazing = profile?.glassColor;
+    const upgraded = edge.retail && !foundations;
     const officeFacade = facade.relief === 'glass';
     if (!details) {
       panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, wall, columns, floorCount, glazing);
       const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
-      panel(batch, edge, 0, edge.length, base + .01, base + ground, 0, wallTile, wall, columns, 1, glazing);
-      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, 0, 26, wall, columns, 1);
+      panel(batch, edge, 0, edge.length, base + .01, base + ground, upgraded ? -.62 : 0, wallTile, wall, columns, 1, glazing);
+      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, upgraded ? -.62 : 0, 26, wall, columns, 1);
       if (height >= 6 && edge.length > 2.2 && !officeFacade) {
         panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
       }
-      if (!storefront && profile?.has('shutters') && edge.length >= 4 && ground > 2.6 && road.clearance > .65) {
+      if (!storefront && !upgraded && profile?.has('shutters') && edge.length >= 4 && ground > 2.6 && road.clearance > .65) {
         const doorWidth = Math.min(3.6, edge.length * .65);
         const start = (edge.length - doorWidth) / 2;
         panel(batch, edge, start, start + doorWidth, base + .09, base + ground * .93, .025, 23, wall);
       }
     }
-    if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
+    if (upgraded) retailFronts(batch, edge, base, ground, wall, artwork, details);
+    else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
     if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (height > 8 && area >= 35) {
@@ -981,11 +1074,51 @@ function addToChunk(chunks, building, size) {
   chunks.get(key).buildings.push(building);
 }
 
+export function planCityRetail(buildings, roads, signals, records, findRoad = roadIndex(roads)) {
+  const planner = retailPlanner(roads, signals, records);
+  const edges = new Map();
+  const coverage = new Map();
+  for (const raw of buildings) {
+    if (!raw.p?.length || !planner.near(...raw.p[0])) continue;
+    const building = prepareBuilding(raw, findRoad);
+    if (!building) continue;
+    planner.plan(building);
+    const retail = [];
+    building.edges.forEach(({retail: bays, retailJunction}, i) => {
+      if (!bays) return;
+      retail.push([i, bays]);
+      const count = coverage.get(retailJunction) || {bays: 0, mapped: 0, corners: 0, locations: []};
+      count.bays += bays.length;
+      count.mapped += bays.filter(bay => bay.record).length;
+      count.corners += bays.filter(bay => bay.return).length;
+      count.locations.push(...bays.map(({sx, sz}) => [sx, sz]));
+      coverage.set(retailJunction, count);
+    });
+    if (retail.length) edges.set(raw, retail);
+  }
+  return {edges, coverage};
+}
+
 // Coordinates and dimensions use metres in the same XZ plane as the road network.
+export function unpackRetail(data) {
+  const {fronts, coverage} = data.retail;
+  const edges = new Map(fronts.map(([i, faces])=>[data.buildings[i], faces]));
+  return {edges, coverage:new Map(coverage)};
+}
+
 export function buildCity(scene, buildings, roads = [], options = {}) {
-  const material = cityMaterial();
+  const artwork = makeRetailArtwork();
+  const material = cityMaterial(artwork);
   const findRoad = roadIndex(roads);
+  const retail = options.retail ?? planCityRetail(buildings, roads, options.signals, options.records || [], findRoad);
+  for (const edges of retail.edges.values()) {
+    for (const [, bays] of edges) for (const shop of bays) artwork.sign(shop);
+  }
+  for (const edges of retail.edges.values()) {
+    for (const [, bays] of edges) for (const shop of bays) if (shop.blade && !shop.return) artwork.sign(shop, true);
+  }
   const tiles=new Map, active=new Map, group=new THREE.Group();
+  group.userData.retail=retail.coverage;
   const size=150;
   for (const b of buildings) {
     let x=0,z=0;
@@ -1018,11 +1151,15 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     while(queue.length&&(budget-->0||queue[0].d<240)){
       const {t,d,key}=queue.shift()
       const record=active.get(key)||{x:t.x,z:t.z}
-      const blocks=t.blocks.map(b=>prepareBuilding(b,findRoad)).filter(Boolean)
+      const blocks=t.blocks.map(b=>{
+        const block = prepareBuilding(b,findRoad);
+        if (block) retail.edges.get(b)?.forEach(([i, bays]) => { block.edges[i].retail = bays; });
+        return block;
+      }).filter(Boolean)
       for(const detail of [false,true]){
         if(detail?d>245:active.has(key))continue;
         const batch=new Batch(t.x,t.z)
-        for(const b of blocks)drawBuilding(batch,b,detail)
+        for(const b of blocks)drawBuilding(batch,b,detail,artwork)
         if(batch.tiles.length){let mesh=batch.mesh(material);group.add(mesh);record[detail?'detail':'base']=mesh}
         if(detail)record.detailed=true
       }

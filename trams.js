@@ -1,6 +1,7 @@
 import {fixture,bindRange,bindObject} from './breakaway.js'
 import {height as terrain} from './elevation.js'
 import {drapeTriangles,drapeLines} from './drape.js'
+import {eastPointCrossingActive} from './people.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -827,7 +828,7 @@ export function trams(scene, data, net) {
       let distance = servicePosition(car.service, time)
       if (distance !== null) {
         const span=sample(car.trail,distance,point)
-        if(Math.abs(point.z-3307)<8 && Math.abs(point.x-1510)<44 && (timeSeconds%32<16||timeSeconds%32>30)){
+        if(Math.abs(point.z-3307)<8 && Math.abs(point.x-1510)<44 && eastPointCrossingActive(timeSeconds)){
           const gap=span.dx>0?1494-point.x:point.x-1527
           if(gap>=-2 && gap<10){
             const elapsed=timeSeconds-(car.lastTime??timeSeconds)

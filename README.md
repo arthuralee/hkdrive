@@ -12,6 +12,16 @@ WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies t
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
 
+## Storefronts and skyline
+
+Open `?review=shops` to see nine live street views or choose an intersection from the menu. Select a view and press the accelerator to resume the chase camera. The skyline gallery at `?review=skyline` covers Two IFC, the Bank of China Tower and Central Plaza. The pause menu switches between daylight, sunset and night, with an independent rain toggle. URL options include `?view=ifc&time=sunset` and `?view=wan-chai&time=night&weather=rain`.
+
+The build selects 228 junctions from road geometry, signal locations and the surrounding concentration of mapped businesses. The resulting 8,872 frontage bays include 363 corner returns. The matcher assigns 1,709 named OpenStreetMap records to plausible street-facing units within 14 m, each record at most once. It fills remaining frontage with simulated trades and uses category labels for missing translations. Locations, trade names, interiors, lettering and current occupancy are approximate. To update the extract, run `python tools/shops.py` with pyosmium installed and a Hong Kong OSM extract named `hk.pbf` in the working directory. Then run `npm run build`.
+
+The three landmarks use dedicated geometry, architectural lighting and angle-dependent glass. Reflected buildings come from three depth bands sampled from nearby footprints and heights. Rain changes sky, asphalt sheen, tyre noise, braking and cornering. The effects are simulated. The game uses no live weather feed.
+
+Run `npm run test:city` to check building dimensions, wet-road handling, shop matching, atlas capacity, packing, scenic start clearance and every junction approach. These geometry tests cannot determine whether a particular storefront resembles its real-world counterpart.
+
 ## Harbour route regression tests
 
 Open **Harbour drives** from the pause menu or use `?review=1`. Choose a route to start with GPS guidance. For a direct link, use `?journey=8` for Kennedy Town to Mong Kok or replace 8 with any number from 1 through 20.
@@ -46,7 +56,7 @@ The build copies the seven PCM samples from `sfx/`. The optional audio regressio
 
 You can drive across open sidewalks, grass and low dividers. The tyres sample map heights and cast rays against nearby meshes, with four suspension patches for lift, pitch and roll. The car body tests for contact against the triangles of solid scenery at increments of at most 14 cm. Low objects can clear the bumper. Structural walls and bridge barriers block motion. Light poles, signs, roadside fences and similar fixtures fall away on impact, consuming some momentum. Tree contact uses the same trunk geometry as the visible model. The tunnel has a separate collision layer. Water recovery returns the vehicle to a lane. GPS and normal traffic follow the directed graph.
 
-Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. A body mesh intersection triggers vehicle impacts. The impulse response uses approximate weights and rectangular footprints in the horizontal plane. There is no body deformation.
+Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. A body mesh intersection triggers vehicle impacts. The impulse response uses approximate weights and rectangular footprints in the horizontal plane. Player bodywork deforms on impact and can be restored in the garage.
 
 Run `node contact-check.mjs`, `node median-check.mjs`, `node impacts-check.mjs` and `node traffic-check.mjs` for surface, impulse, and traffic integration checks.
 

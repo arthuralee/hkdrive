@@ -1,3 +1,4 @@
+import {towers,buildTower} from './towers.js'
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { height as terrainHeight } from './elevation.js';
@@ -307,74 +308,6 @@ function peninsula(scene, building, tower) {
   m.finish();
 }
 
-function bankOfChina(scene, building) {
-  const m = makeModel(scene, 'Bank of China Tower, Garden Road', terrainHeight(...center(building.p)));
-  const p = building.p;
-  const steel = 0xc5d7da, podium = 0xb6bbb9, tint = [0x52778d, 0x416176, 0x698e9e, 0x35576d];
-  m.mass(p, sidewalk, 19, podium);
-  for (const face of edges(p)) {
-    windows(m, face, 2, 17, 6.2, 4.85, steel, [0x223039, 0x303b45], .75, .83);
-    m.panel(face, 0, 18.5, face.length, 1.6, .42, steel);
-  }
-  const [x, z] = center(p);
-  const base = 19;
-  const inner = footprint(p, .985);
-  function strut(a, b, ya, yb, width) {
-    m.beam([a[0], ya, a[1]], [b[0], yb, b[1]], width, steel);
-  }
-  function climb(a, b, ah, bh, color) {
-    const startA = [a[0], base, a[1]], startB = [b[0], base, b[1]];
-    const topA = [a[0], ah, a[1]], topB = [b[0], bh, b[1]];
-    m.surface([startA, startB, topA, startB, topB, topA], color);
-    strut(a, a, base, ah, 1.20);
-    strut(b, b, base, bh, 1.20);
-    strut(a, b, ah, bh, 1.05);
-    const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    for (let j = 1; j < span / 1.9; j++) {
-      const f = j / Math.round(span / 1.9);
-      if (f >= 1) break;
-      const pane = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      m.beam([pane[0], base, pane[1]], [pane[0], ah + (bh - ah) * f, pane[1]], .078, 0x9fb5bc);
-    }
-    for (let y = base + 3.7; y < Math.max(ah, bh); y += 3.7) {
-      const f = Math.max(0, Math.min(1, (y - ah) / (bh - ah)));
-      const pane = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-      const low = y <= Math.min(ah, bh);
-      const rowA = low || ah > bh ? a : pane;
-      const rowB = low || ah < bh ? b : pane;
-      m.beam([rowA[0], y, rowA[1]], [rowB[0], y, rowB[1]], .09, 0x9fb5bc);
-    }
-  }
-
-  // The prism roofs step up around the tower and slope toward the structural spine.
-  const top = [[165, 119, 183], [211, 169, 231], [270, 227, 267], [315, 283, 315]];
-  const apex = [x, z];
-  for (let i = 0; i < 4; i++) {
-    const a = inner[i], b = inner[(i + 1) % 4], [ah, bh, ch] = top[i];
-    climb(a, b, ah, bh, tint[i]);
-    climb(b, apex, bh, ch, tint[(i + 1) % 4]);
-    climb(apex, a, ch, ah, tint[(i + 2) % 4]);
-    m.surface([[a[0], ah, a[1]], [b[0], bh, b[1]], [x, ch, z]], 0x8f9fa3);
-    const maxBand = Math.min(ah, bh);
-    for (let y = base; y + 35 < maxBand; y += 61) {
-      const high = Math.min(y + 61, maxBand);
-      strut(a, b, y, high, .94);
-      strut(b, a, y, high, .94);
-    }
-  }
-
-  // Braces continue across the tall exposed slices and frame the two aerials.
-  for (const point of [inner[3], apex]) {
-    m.mesh(new THREE.CylinderGeometry(.15, .32, 47, 8), steel, point[0], 338.50, point[1]);
-    m.mesh(new THREE.CylinderGeometry(.12, .13, 5, 8), steel, point[0], 364.50, point[1]);
-  }
-  for (const [a, b, low, high] of [[inner[3], apex, 240, 298], [inner[0], apex, 242, 305], [inner[2], apex, 190, 246]]) {
-    strut(a, b, low, high, .90);
-    strut(b, a, low, high, .90);
-  }
-  m.finish();
-}
-
 function hsbc(scene, building) {
   const m = makeModel(scene, 'HSBC Main Building, Queen’s Road Central',
     terrainHeight(...framePoint(faceToward(building.p, 0, -1), 0)));
@@ -645,6 +578,10 @@ function nathanPodium(scene){
 export function landmarks(scene, data) {
   nathanPodium(scene);
   const omit = new Set();
+  for(const b of data.buildings)if(towers.has(b.name)){
+    buildTower(scene,data,b)
+    omit.add(b)
+  }
   function named(name) {
     return data.buildings.find(building => building.name === name);
   }
@@ -659,7 +596,6 @@ export function landmarks(scene, data) {
   for (const [name, render, replace] of [
     ['Tsim Sha Tsui Clock Tower', clockTower, true],
     ['Chungking Mansions', chungking, false],
-    ['Bank of China Tower', bankOfChina, true],
     ['HSBC Main Building', hsbc, true],
     ['The Court of Final Appeal', court, true],
     ['East Point Centre', sogo, true],

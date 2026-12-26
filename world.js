@@ -1,3 +1,5 @@
+import {roadSurface} from './road-surface.js'
+import {sunset,wetness} from './weather.js'
 import {eastContext} from './east-context.js'
 export const nightFactor={value:0}
 import {bridge} from './bridge.js'
@@ -27,9 +29,9 @@ export function environment(scene,world,data){
  });env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=1.12;
  scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00048)
  const sky=new T.Mesh(new T.SphereGeometry(5900,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
- uniforms:{night:nightFactor},
+ uniforms:{night:nightFactor,sunset,wetness},
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform float night;varying vec3 v;
+ fragmentShader:`uniform float night,sunset,wetness;varying vec3 v;
  float hash(vec2 p){return fract(sin(dot(mod(p,330.),vec2(52.31,92.21)))*4225.8);}
  float n(vec2 p){vec2 f=fract(p);f=f*f*(3.-2.*f);vec2 i=floor(p);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -40,6 +42,10 @@ export function environment(scene,world,data){
  color=mix(color,vec3(1.,.985,.966),smoothstep(.53,.84,cloud)*.82*smoothstep(.02,.22,alt));
  float sun=max(0.,dot(d,normalize(vec3(.47,.97,.36))));
  color+=vec3(1.,.8,.59)*(.19*pow(sun,9.)+.78*pow(sun,160.));
+ vec3 dusk=mix(vec3(1.,.45,.19),vec3(.12,.17,.37),pow(alt,.47));
+ dusk+=pow(max(0.,dot(d,normalize(vec3(-1.,.14,.24)))),18.)*vec3(.75,.46,.18);
+ color=mix(color,dusk*(.73+.52*cloud),sunset);
+ color=mix(color,vec3(.35,.405,.47)*(.72+.53*cloud),wetness*.89);
  color=mix(color,mix(vec3(.056,.086,.15),vec3(.002,.005,.018),pow(alt,.36)),night);
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
@@ -57,11 +63,13 @@ export function environment(scene,world,data){
  sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
  return (camera,player,renderer,night=false)=>{
-  nightFactor.value=night?1:0
-  hemi.intensity=night?.36:2.08
-  sun.color.setHex(night?0x6a94c8:0xfff5e8);sun.intensity=night?.16:2.62
-  scene.environmentIntensity=night?.20:1.12
-  scene.fog.color.setHex(night?0x212d45:0xbfccda)
+  const dusk=!!player.sunset,rain=!!player.rain
+  nightFactor.value=night?1:dusk?.46:0
+  hemi.intensity=night?.36:dusk?1.05:rain?1.59:2.08
+  sun.color.setHex(night?0x6a94c8:dusk?0xffad6a:0xfff5e8);sun.intensity=night?.16:rain?.49:dusk?1.79:2.62
+  scene.environmentIntensity=night?.20:dusk?.72:rain?.83:1.12
+  scene.fog.color.setHex(night?0x212d45:rain?0x8b9baa:dusk?0xdeb29d:0xbfccda)
+  scene.fog.density=rain?.00086:.000415
   for(const [i,l] of lamps.entries()){
    l.intensity=night?32:0
    if(night){
@@ -71,8 +79,9 @@ export function environment(scene,world,data){
   }
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
-  if((anchor.x-x)**2+(anchor.z-z)**2>16){
-   anchor.set(x,height(x,z),z);sun.position.set(x+72,anchor.y+161,z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
+  if((anchor.x-x)**2+(anchor.z-z)**2>16||anchor.dusk!==dusk){
+   anchor.dusk=dusk
+   anchor.set(x,height(x,z),z);sun.position.set(x+(dusk?-142:72),anchor.y+(dusk?53:161),z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
   }
  }
 }
@@ -118,6 +127,7 @@ function portalOpenings(materials,portals){
 
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
+ roadSurface(mats[0])
  const east=eastContext(scene)
  hills(data,mats[1],mats[2].map)
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))

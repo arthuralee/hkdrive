@@ -1,3 +1,4 @@
+import {towers} from './towers.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 
@@ -27,7 +28,7 @@ export function horizon(world,data){
  const step=30,n=30,size=step*n
  const blocks=new Map()
  for(const b of data.buildings){
-  if(b.h<13)continue
+  if(b.h<13||towers.has(b.name))continue
   const [x,z]=b.p[0],key=Math.floor((x+5800)/size)+100*Math.floor((z+3000)/size)
   if(!blocks.has(key))blocks.set(key,[])
   blocks.get(key).push(b)

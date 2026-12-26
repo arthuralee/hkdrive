@@ -22,11 +22,13 @@ import {landmarks} from './landmarks.js'
 import {junctions} from './junctions.js'
 import {trams} from './trams.js'
 import {streetTiles} from './streets.js'
-import {buildCity} from './buildings.js'
+import {shopRecords} from './shop-records.js'
+import {buildCity,unpackRetail} from './buildings.js'
 import {crossing} from './tunnel.js'
 import {makeVehicle,makePlayerVehicle} from './vehicles.js'
 
-const data=JSON.parse(readFileSync('data.json'))
+const packed=process.argv.includes('--packed')
+const data=JSON.parse(packed?gunzipSync(readFileSync('dist/kowloon.bin')):readFileSync('data.json'))
 const grid=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
 const net=network(data),stops=photoStops(net)
@@ -56,10 +58,12 @@ const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tr
 const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
-const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
+const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),packed?{retail:unpackRetail(data)}:{signals:data.signals,records:shopRecords})
 const cross=crossing(scene,data),hero=process.argv.includes('--taxi')?makePlayerVehicle('taxi'):makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 let total=0,blocked=[],worst=0
-const samples=process.argv.includes('--portals')?tunnelStarts(net):process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
+import {cityViews,junctionViews} from './city-views.js'
+const views=cityViews(net)
+const samples=process.argv.includes('--junctions')?junctionViews(net,city.userData.retail):process.argv.includes('--city')?[...views.shops,...views.skyline]:process.argv.includes('--portals')?tunnelStarts(net):process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
 for(const n of samples){
  const {e,t}=n
  const p={e,spec:process.argv.includes('--taxi')?fleet[0]:undefined,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}

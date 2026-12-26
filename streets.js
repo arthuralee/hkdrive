@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
 import {drapePolygon} from './drape.js';
 import {profileFor} from './photo-roads.js';
+import {roadFurniture,wornPaint} from './road-surface.js';
 
 const CELL = 16;
 const TILE = 112;
@@ -194,14 +195,21 @@ function makeGeometryBatches(group, clip) {
   let prop=null;
   const colors = new Map();
   const paint = new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+  wornPaint(paint);
   const fixture = new THREE.MeshLambertMaterial({vertexColors: true});
+  roadFurniture(fixture);
+  const repairs = new THREE.MeshBasicMaterial({
+    vertexColors: true, blending: THREE.MultiplyBlending, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, toneMapped:false,
+  });
+  repairs.userData.groundPaint = true;
   const glows = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, toneMapped: false});
   const getColor = (hex) => {
     if (!colors.has(hex)) colors.set(hex, new THREE.Color(hex));
     return colors.get(hex);
   };
 
-  function face(material, points, hex = 0xffffff, uv, normal, indices) {
+  function face(material, points, hex = 0xffffff, uv, normal, indices, finish = 0) {
     const centerX = points.reduce((sum, p) => sum + p[0], 0) / points.length;
     const centerZ = points.reduce((sum, p) => sum + p[2], 0) / points.length;
     if(clip&&!clip(prop?.x??centerX,prop?.z??centerZ))return;
@@ -210,7 +218,7 @@ function makeGeometryBatches(group, clip) {
     const id = `${tileX}:${tileZ}:${material.id}`;
     let batch = batches.get(id);
     if (!batch) {
-      batch = {material, tileX, tileZ, pos: [], col: [], idx: [], uv: [], norm: []};
+      batch = {material, tileX, tileZ, pos: [], col: [], idx: [], uv: [], norm: [], finish: []};
       batches.set(id, batch);
     }
 
@@ -224,10 +232,10 @@ function makeGeometryBatches(group, clip) {
       }
       return;
     }
-    append(batch, points, color, uv, normal, indices);
+    append(batch, points, color, uv, normal, indices, finish);
   }
 
-  function append(batch, points, color, uv, normal, indices) {
+  function append(batch, points, color, uv, normal, indices, finish = 0) {
     const {tileX, tileZ} = batch;
     if (!normal) {
       const a = points[0];
@@ -249,6 +257,7 @@ function makeGeometryBatches(group, clip) {
       batch.pos.push(p[0] - tileX, p[1], p[2] - tileZ);
       const n = Array.isArray(normal[0]) ? normal[i] : normal;
       batch.norm.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127));
+      if (batch.material === fixture) batch.finish.push(finish);
       if (color) batch.col.push(Math.round(color.r * 255), Math.round(color.g * 255), Math.round(color.b * 255));
       if (uv) batch.uv.push(...uv[i]);
       if (!indices && i >= 2) batch.idx.push(first, first + i - 1, first + i);
@@ -263,10 +272,11 @@ function makeGeometryBatches(group, clip) {
 
   function flush() {
     for (const batch of batches.values()) {
-      const {material, tileX, tileZ, pos, idx, norm, col, uv} = batch;
+      const {material, tileX, tileZ, pos, idx, norm, col, uv, finish} = batch;
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       geometry.setAttribute('normal', new THREE.Int8BufferAttribute(norm, 3, true));
+      if (finish.length) geometry.setAttribute('finish', new THREE.Uint8BufferAttribute(finish, 1));
       if (col.length) geometry.setAttribute('color', new THREE.Uint8BufferAttribute(col, 3, true));
       if (uv.length) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       geometry.setIndex(idx);
@@ -277,22 +287,22 @@ function makeGeometryBatches(group, clip) {
       mesh.receiveShadow = material !== glows;
       mesh.castShadow = material === fixture;
       if (material === fixture) mesh.userData.solid = true;
-      if (material === paint || material.userData.groundPaint) mesh.renderOrder = 1;
+      if (material === paint || material.userData.groundPaint) mesh.renderOrder = material === repairs ? 0 : 1;
       group.add(mesh);
     }
     batches.clear();
   }
 
-  return {face, paint, fixture, glows, flush, mark(item){prop=item}};
+  return {face, paint, fixture, glows, repairs, flush, mark(item){prop=item}};
 }
 
 function makeIllustrator(draw) {
-  const {face, paint, fixture, glows} = draw;
-  function flat(points, color, y = 0.024) {
+  const {face, paint, fixture, glows, repairs} = draw;
+  function flat(points, color, y = 0.024, material = paint) {
     let verts = points.map(p => point(p.x, p.z, y));
     const [a, b, c] = verts;
     if ((b[2]-a[2])*(c[0]-a[0]) - (b[0]-a[0])*(c[2]-a[2]) < 0) verts = verts.reverse();
-    face(paint, verts, color);
+    face(material, verts, color);
   }
 
   function stripe(a, b, width, color, y) {
@@ -314,7 +324,7 @@ function makeIllustrator(draw) {
     }
   }
 
-  function box(p, y, length, width, height, color, grade) {
+  function box(p, y, length, width, height, color, grade, finish = 0) {
     const corners = [
       move(p, -length/2, -width/2), move(p, -length/2, width/2),
       move(p, length/2, width/2), move(p, length/2, -width/2),
@@ -322,11 +332,11 @@ function makeIllustrator(draw) {
     const material = fixture;
     const a = corners.map(c => point(c.x, c.z, y + (grade ? grade(c) : 0)));
     const b = a.map(([x, base, z]) => point(x, z, base + height));
-    face(material, b, color);
-    face(material, a.slice().reverse(), color);
+    face(material, b, color, undefined, undefined, undefined, finish);
+    face(material, a.slice().reverse(), color, undefined, undefined, undefined, finish);
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
-      face(material, [a[i], a[j], b[j], b[i]], color);
+      face(material, [a[i], a[j], b[j], b[i]], color, undefined, undefined, undefined, finish);
     }
   }
 
@@ -365,7 +375,11 @@ function makeIllustrator(draw) {
     face(glows, points, color);
   }
 
-  return {flat, stripe, roadStripe, box, rod, lens, mark:draw.mark};
+  function repair(corners, color) {
+    flat(corners, color, .009, repairs);
+  }
+
+  return {flat, stripe, roadStripe, repair, box, rod, lens, mark:draw.mark};
 }
 
 function drawRoads(net, art) {
@@ -407,6 +421,33 @@ function drawRoads(net, art) {
           const from = Math.max(n, start), to = Math.min(end, n + dash);
           if (to - from > 0.5) art.roadStripe(road, from, to, offset, offset === 0 ? 0.14 : 0.115, white);
         }
+      }
+    }
+  }
+}
+
+function surfaceRepairs(net, art) {
+  for (const road of net.roads) {
+    if (road.half < 2.8 || road.length < 24) continue;
+    for (let s = 7 + hash(road.dataId) * 18; s < road.length - 8; s += 27) {
+      const p = at(road, s);
+      const pattern = coordHash(p.x, p.z, 1127);
+      const length = 1.15 + pattern * 2.8;
+      if (pattern < .20 || p.end < s + length + 1) continue;
+      const side = pattern < .55 ? -1 : 1;
+      const lane = side * (road.half * (.34 + pattern * .28));
+      const width = Math.min(1.38, road.half * .25 + pattern * .26);
+      // Utility reinstatement and the irregular bitumen seal around its perimeter.
+      const a = move(p, .09, lane - width);
+      const b = move(p, length, lane - width + .12);
+      const c = move(p, length + .11, lane + width);
+      const d = move(p, 0, lane + width - .16);
+      art.repair([a, b, c, d], pattern < .46 ? 0xe5e7e7 : 0xeceeee);
+      for (const [q, r] of [[a,b], [b,c], [c,d], [d,a]]) {
+        const direction = normalize(r.x - q.x, r.z - q.z);
+        const n = {dx: direction.x, dz: direction.z};
+        art.repair([move(q, 0, -.018, n), move(r, 0, -.018, n),
+          move(r, 0, .026, n), move(q, 0, .026, n)], 0xd0d4d4);
       }
     }
   }
@@ -510,6 +551,7 @@ function paintText(draw) {
     map, roughness: 0.88, alphaTest: 0.38, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
   });
   material.userData.groundPaint = true;
+  wornPaint(material);
   return p => {
     const verts = [move(p, -2.15, -1.15), move(p, -2.15, 1.15), move(p, 2.15, 1.15), move(p, 2.15, -1.15)];
     draw.face(material, verts.map(v => point(v.x, v.z, 0.03)), undefined, [[0, 0], [1, 0], [1, 1], [0, 1]]);
@@ -863,8 +905,8 @@ function profileStreetscape(net, art, furniture, clip) {
 
           if (wall) roadsideRun(net, road, s, next, offset, .52, (p, span, grade) => {
             const height = Math.min(2.65, rise * .88 + .62);
-            art.box(p, -.09, span, .50, height, masonry, grade);
-            art.box(p, height - .13, span + .015, .61, .13, coping, grade);
+            art.box(p, -.09, span, .50, height, masonry, grade, stone ? 2 : 1);
+            art.box(p, height - .13, span + .015, .61, .13, coping, grade, 1);
             if ((near||climb) && stone) {
               const face = {...move(p, 0, -side * .254), dx: p.dx, dz: p.dz};
               for(let y=.37;y<height-.14;y+=.37)art.box(face, y, span, .019, .023, coping, grade);
@@ -873,19 +915,19 @@ function profileStreetscape(net, art, furniture, clip) {
           if (rim) roadsideRun(net, road, s, next, edge, barrier || outerWall ? .64 : .10, (p, span, grade) => {
             if (barrier || outerWall) {
               const height = barrier ? .79 : .69;
-              art.box(p, -.045, span, barrier ? .55 : .47, height, masonry, grade);
-              art.box(p, height - .08, span, barrier ? .36 : .56, .11, coping, grade);
+              art.box(p, -.045, span, barrier ? .55 : .47, height, masonry, grade, outerWall && stone ? 2 : 1);
+              art.box(p, height - .08, span, barrier ? .36 : .56, .11, coping, grade, 1);
               return;
             }
-            art.box(p, 1.08, span, .055, .055, metal, grade);
-            art.box(p, .49, span, .044, .045, metal, grade);
+            art.box(p, 1.08, span, .055, .055, metal, grade, 3);
+            art.box(p, .49, span, .044, .045, metal, grade, 3);
             const spacing = near ? .37 : .61;
             for (let t = -span / 2 + .07; t < span / 2; t += spacing) {
               const post = {...move(p, t, 0), dx: p.dx, dz: p.dz};
               const support = t < -.5 * span + .17;
               const width = support ? .065 : .031;
               const y = support ? .03 : .50;
-              art.box(post, y, width, width, 1.09 - y, metal, grade);
+              art.box(post, y, width, width, 1.09 - y, metal, grade, 3);
             }
           });
           if (hedge && !wall) roadsideRun(net, road, s, next, edge + side * 1.26, .72, (p, span, grade) => {
@@ -917,6 +959,7 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
   net.markings=markings;
   for(let [white,pts] of markings)art.flat(pts.map(([x,z])=>({x,z})),white?WHITE:0xffc537,.04)
   drawRoads(net, art);
+  surfaceRepairs(net, art);
   decorateJunctions(net, art, furniture, paintText(draw), streetSigns(draw, art));
   const signalNodes=new Set(signals.map(p=>p.join(',')));
   for(const r of net.roads)for(let i=0;i<r.pts.length;i++){
