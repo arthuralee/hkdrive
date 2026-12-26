@@ -1,0 +1,2094 @@
+[
+  {
+    "id": 1,
+    "road": "Nathan Road",
+    "spot": "T.O.P, Mong Kok",
+    "file": "images/01-nathan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Nathan_Road_near_Argyle_Street_September_2021_SS2_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/18/HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Nathan_Road_near_Argyle_Street_September_2021_SS2_02.jpg",
+    "credit": "Moaurpoe Tusiwm",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "2f1fcce30be0687a024fa16556907573571a254373ebb5084b10014b6072dc08",
+    "view": {
+      "x": -87.1,
+      "z": -1118.3,
+      "heading": 37,
+      "pitch": 19
+    },
+    "note": "Blue curtain-wall glazing rises over a red, rust and cream tiled retail podium with a large black display and a clipped median hedge."
+  },
+  {
+    "id": 2,
+    "road": "Waterloo Road",
+    "spot": "Yau Ma Tei Fruit Market",
+    "file": "images/02-waterloo-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Waterloo_Road_(Hong_Kong).JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/84/Waterloo_Road_(Hong_Kong).JPG",
+    "credit": "Mk2010",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2618,
+    "height": 3493,
+    "sha256": "38b6420a311edf19efdca44f9493ade2ca27d8fd635940065c4785d22d8a201a",
+    "view": {
+      "x": -226.3,
+      "z": -282.6,
+      "heading": 80
+    },
+    "note": "Low red-roofed market sheds run alongside older flats crowded with air conditioners, with tall blue-grey apartment slabs beyond."
+  },
+  {
+    "id": 3,
+    "road": "Hung Hom Bypass",
+    "spot": "Tsim Sha Tsui East footway",
+    "file": "images/03-hung-hom-bypass.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Hung_Hom_Bypass_pedestrian_walkway_(Hong_Kong).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/22/Hung_Hom_Bypass_pedestrian_walkway_(Hong_Kong).jpg",
+    "credit": "Mk2010",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1869,
+    "height": 2635,
+    "sha256": "6458efc27976eec9910903877750e17637810f3522d45de59f4af53253af73a4",
+    "view": {
+      "x": 988.9,
+      "z": 1268.1,
+      "heading": 248
+    },
+    "note": "The footway curves along teal railings above the road, facing blue direction boards and bronze-framed hotel façades."
+  },
+  {
+    "id": 4,
+    "road": "Argyle Street",
+    "spot": "Mong Kok Commercial Centre at Nathan Road",
+    "file": "images/04-argyle-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Argyle_Street_near_Nathan_Road_November_2020_SS2_05.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/ce/HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Argyle_Street_near_Nathan_Road_November_2020_SS2_05.jpg",
+    "credit": "Dosmzim0018",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "cb7aa6a1ef43d2d99f2f21b1bdbad0d6b7430014cd1bbd0847c08516e0913634",
+    "view": {
+      "x": -92.6,
+      "z": -1024.9,
+      "heading": 109
+    },
+    "note": "A cantilevered canopy covers stacked white bilingual tenant boards, a wine-red vertical shop sign and a beige stone entrance."
+  },
+  {
+    "id": 5,
+    "road": "Princess Margaret Road",
+    "spot": "Hong Kong Metropolitan University",
+    "file": "images/05-princess-margaret-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Princess_Margaret_Road_2023.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/c0/Princess_Margaret_Road_2023.jpg",
+    "credit": "ThirdThink",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "8aad56729930bcbacae88f50a5a3cb9d98c32d970ceb0b2964597879e26cf845",
+    "view": {
+      "x": 876.1,
+      "z": -842.6,
+      "heading": 24
+    },
+    "note": "A divided concrete road bends between red-brown residential towers and a tree-covered slope above a stone retaining wall."
+  },
+  {
+    "id": 6,
+    "road": "Prince Edward Road West",
+    "spot": "Flower Market shophouses at Yuen Ngai Street",
+    "file": "images/06-prince-edward-road-west.jpg",
+    "source": "https://www.discoverhongkong.com/ru/interactive-map/prince-edward-road-west.html",
+    "image": "https://www.discoverhongkong.com/content/dam/dhk/intl/explore/neighbourhoods/interactive-map/attractions/prince-edward-road-east-640x480.jpg",
+    "credit": "Hong Kong Tourism Board",
+    "licenses": [],
+    "type": "Published image",
+    "width": 640,
+    "height": 480,
+    "sha256": "614d8781e05571749246ab41b397460f972cf5b2ef5d637ceed1baff1af7958f",
+    "view": {
+      "x": 190.3,
+      "z": -1628.3,
+      "heading": 63
+    },
+    "note": "Long white floor bands wrap the rounded four-storey shophouse corners, above recessed shopfronts and enclosed verandahs."
+  },
+  {
+    "id": 7,
+    "road": "Cross-Harbour Tunnel",
+    "spot": "Hung Hom portal",
+    "file": "images/07-cross-harbour-tunnel.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_Hung_Hom_%E5%BA%B7%E8%8E%8A%E9%81%93_Hong_Chong_Road_tunnel_bus_view_%E9%A6%99%E6%B8%AF%E6%B5%B7%E5%BA%95%E9%9A%A7%E9%81%93_Cross-Harbour_Tunnel_name_sign_Mar-2013.JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/81/HK_Hung_Hom_%E5%BA%B7%E8%8E%8A%E9%81%93_Hong_Chong_Road_tunnel_bus_view_%E9%A6%99%E6%B8%AF%E6%B5%B7%E5%BA%95%E9%9A%A7%E9%81%93_Cross-Harbour_Tunnel_name_sign_Mar-2013.JPG",
+    "credit": "Foaukmaod",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2048,
+    "height": 1536,
+    "sha256": "ca38d51e9d48b920a9b320b0d77612a86055944b8d753819333683981930c34f",
+    "view": {
+      "x": 1082,
+      "z": 1030,
+      "heading": 172
+    },
+    "note": "A lettered concrete crossbeam spans the portal, with glazed canopy panels, suspended signal boxes and a tall billboard beside the retaining wall."
+  },
+  {
+    "id": 8,
+    "road": "Ferry Street",
+    "spot": "Ferry Point near Austin Road",
+    "file": "images/08-ferry-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E4%BD%90%E6%95%A6_Jordan_%E6%B8%A1%E8%88%B9%E8%A1%97_Ferry_Street_near_%E6%9F%AF%E5%A3%AB%E7%94%B8%E9%81%93_Austin_Road_March_2020_SS2_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/54/HK_%E4%BD%90%E6%95%A6_Jordan_%E6%B8%A1%E8%88%B9%E8%A1%97_Ferry_Street_near_%E6%9F%AF%E5%A3%AB%E7%94%B8%E9%81%93_Austin_Road_March_2020_SS2_02.jpg",
+    "credit": "Tweme Rum Lnsolwi",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "9b8250df8ff23aeabe71a18517ecfaac07335d57385d9b50a2a7f66bb0d5194a",
+    "view": {
+      "x": -304.9,
+      "z": 440.3,
+      "heading": 15
+    },
+    "note": "A white projecting sign hangs below grey apartment balconies, with a tall orange vertical banner further along the tree-lined road."
+  },
+  {
+    "id": 9,
+    "road": "Salisbury Road",
+    "spot": "The Peninsula opposite the Cultural Centre",
+    "file": "images/09-salisbury-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_TST_Salisbury_Road_Peninsula_Hotel_facade_KMB_bus_stop_sign_HKCC_%E9%A6%99%E6%B8%AF%E6%96%87%E5%8C%96%E4%B8%AD%E5%BF%83_Cultural_Centre.JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/0e/HK_TST_Salisbury_Road_Peninsula_Hotel_facade_KMB_bus_stop_sign_HKCC_%E9%A6%99%E6%B8%AF%E6%96%87%E5%8C%96%E4%B8%AD%E5%BF%83_Cultural_Centre.JPG",
+    "credit": "Uafechusi",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2048,
+    "height": 1536,
+    "sha256": "f016f22767cb449f2d6aa6f9944f4ec43d37d5ac3328f7fe66982bf7c6c996ba",
+    "view": {
+      "x": 200.3,
+      "z": 1704.3,
+      "heading": 315
+    },
+    "note": "The pale stone hotel has deep rectangular windows, an arched ground floor and blue-green entrance canopies behind the roadside bus stop."
+  },
+  {
+    "id": 10,
+    "road": "Lin Cheung Road",
+    "spot": "West Kowloon Station west entrance",
+    "file": "images/10-lin-cheung-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Hong_Kong_West_Kowloon_Station_exterior%EF%BC%88West%EF%BC%892021_08_part2.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Hong_Kong_West_Kowloon_Station_exterior%EF%BC%88West%EF%BC%892021_08_part2.jpg",
+    "credit": "Qwer132477",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "f2216ee3d86a1cbed7c13598432c1c7fdaf0fdd8975eebd5f8666fe4b99610c1",
+    "view": {
+      "x": -607,
+      "z": 542.4,
+      "heading": 140
+    },
+    "note": "A sloping silver roof meets a pale glass entrance canopy beside broad stone stairs and a granite plaza with low planting beds."
+  },
+  {
+    "id": 11,
+    "road": "Canton Road",
+    "spot": "Harbour City near Haiphong Road",
+    "file": "images/11-canton-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_TST_%E5%B0%96%E6%B2%99%E5%92%80_Tsim_Sha_Tsui_%E5%BB%A3%E6%9D%B1%E9%81%93_Canton_Road_bus_stop_signs_near_%E6%B5%B7%E6%B8%AF%E5%9F%8E_Harbour_City_%E4%B8%AD%E5%BF%83_Centre_March_2020_SS2_08.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/d7/HK_TST_%E5%B0%96%E6%B2%99%E5%92%80_Tsim_Sha_Tsui_%E5%BB%A3%E6%9D%B1%E9%81%93_Canton_Road_bus_stop_signs_near_%E6%B5%B7%E6%B8%AF%E5%9F%8E_Harbour_City_%E4%B8%AD%E5%BF%83_Centre_March_2020_SS2_08.jpg",
+    "credit": "Daivewoi Huongs",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "93b3d3d19ea24b17c22a10c531ab09e4a3b3b34b4ab259e71b842c99bceba15d",
+    "view": {
+      "x": -114.4,
+      "z": 1360.3,
+      "heading": 348
+    },
+    "note": "Gold cladding, perforated brown panels and pale stone form a continuous luxury storefront beneath deep horizontal upper floors."
+  },
+  {
+    "id": 12,
+    "road": "Boundary Street",
+    "spot": "Western terminus near Tung Chau Street",
+    "file": "images/12-boundary-street.jpg",
+    "source": "https://zolimacitymag.com/boundary-street-hong-kongs-invisible-frontier/",
+    "image": "https://zolimacitymag.com/wp-content/uploads/2016/09/1400900.Boundary-Street-near-its-western-terminus.jpg",
+    "credit": "Christopher DeWolf / Zolima CityMag",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1400,
+    "height": 900,
+    "sha256": "dfe74750c23ba237bd565271ab1270065a761165a811e62ae49a60f21eef69dc",
+    "view": {
+      "x": -959,
+      "z": -1801.1,
+      "heading": 90
+    },
+    "note": "A slim green-tiled block with red trim stands between rounded buff tenements at the entrance to a street of older shopfronts."
+  },
+  {
+    "id": 13,
+    "road": "Jordan Road",
+    "spot": "Nathan Road at New Lucky House",
+    "file": "images/13-jordan-road.jpg",
+    "source": "https://www.nomadicnotes.com/daxiong-hotel-hong-kong/",
+    "image": "https://photos.nomadicnotes.com/img/s/v-10/p3403134669-4.jpg",
+    "credit": "James Clark / Nomadic Notes",
+    "licenses": [],
+    "type": "Published image",
+    "width": 800,
+    "height": 600,
+    "sha256": "e2f5eed28f21f5dc5b5cfde5f549d200ba8ee4707d938d283e09133c22821756",
+    "view": {
+      "x": 143,
+      "z": 516.3,
+      "heading": 66
+    },
+    "note": "Green triangular panels alternate under enclosed windows around a rounded concrete corner crowded with air conditioners."
+  },
+  {
+    "id": 14,
+    "road": "Ma Tau Wai Road",
+    "spot": "To Kwa Wan Station Exit A at Lok Shan Road",
+    "file": "images/14-ma-tau-wai-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_TKW_To_Kwa_Wan_MTR_Station_A_exit_and_entrance_Ma_Tau_Wai_Road_n_Lok_Shan_Road_March_2025_R12S.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/04/HK_TKW_To_Kwa_Wan_MTR_Station_A_exit_and_entrance_Ma_Tau_Wai_Road_n_Lok_Shan_Road_March_2025_R12S.jpg",
+    "credit": "SAMYUELau Tze Meam",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "ae0c221b6ae3a0069f188b8a6c8c42864e927217e37576031bb1e8c5ebfc457f",
+    "view": {
+      "x": 1805.1,
+      "z": -874,
+      "heading": 350
+    },
+    "note": "A boxy pale stone station canopy sits below pastel towers and a green-netted construction site, facing a blue mid-rise across the corner."
+  },
+  {
+    "id": 15,
+    "road": "Chatham Road South",
+    "spot": "Granville Road near the former Ramada",
+    "file": "images/15-chatham-road-south.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Chatham_Road_South_near_Ramada_Hotel_Kowloon.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/42/Chatham_Road_South_near_Ramada_Hotel_Kowloon.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "9c76a5831b2570818a742b4bac3b2b07b6c1d2ea70fc1c15467058721e93a609",
+    "view": {
+      "x": 639.7,
+      "z": 1069.9,
+      "heading": 198
+    },
+    "note": "A green median with tall black lamps separates bus lanes, with trees on one side and gridded hotel walls and hanging shop signs on the other."
+  },
+  {
+    "id": 16,
+    "road": "Chatham Road North",
+    "spot": "Below Fat Kwong Street bridge at Chatham Gate",
+    "file": "images/16-chatham-road-north.jpg",
+    "source": "https://www.explorest.com/places/hong-kong/hung-hom/fat-kwong-st-view-of-chatham-rd-north-chatham-gate",
+    "image": "https://photostorage.explorest.com/asia/hong-kong/isychan-fat-compressed.jpg",
+    "credit": "@irwinsychan / Explorest",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1242,
+    "height": 1656,
+    "sha256": "a28d3c5f40d4e3c79f9aeb245be372c3cc1c38477d45824526ec8d605080b677",
+    "view": {
+      "x": 1535,
+      "z": -0.9,
+      "heading": 43
+    },
+    "note": "Blue overhead lane boards frame a wide divided road and tall grey residential slabs with a central open slot."
+  },
+  {
+    "id": 17,
+    "road": "King's Road",
+    "spot": "Fortress Hill tram stop",
+    "file": "images/17-kings-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_North_Point_King%27s_Road_night_tram_stop_visitors_May-2014.JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/d5/HK_North_Point_King's_Road_night_tram_stop_visitors_May-2014.JPG",
+    "credit": "Hotimyelaoams",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2048,
+    "height": 1536,
+    "sha256": "baaf230be070a010b231d879e4f50dab2b71222c5eb591d9f5afdd017599f464",
+    "view": {
+      "x": 2495.43,
+      "z": 2307.8,
+      "heading": 38
+    },
+    "note": "A rounded blue-lit tram shelter and red shop signs reflect in wet rails below tightly packed flats."
+  },
+  {
+    "id": 18,
+    "road": "Chai Wan Road",
+    "spot": "Yee Tai Street footbridge",
+    "file": "images/18-chai-wan-road.jpg",
+    "source": "https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1295",
+    "image": "https://fpf.ccidahk.gov.hk/common/images/location/01295/01295d.jpg",
+    "credit": "Film Promotion and Facilitation Section, Hong Kong",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1600,
+    "height": 1200,
+    "sha256": "ce412c73b1086e83f3c04f262551b6b95c5e42b2b2d976aad0fd6398f3c408d6",
+    "view": {
+      "x": 7137.97,
+      "z": 5158.7,
+      "heading": 63
+    },
+    "note": "Green footbridge beams frame a wet dual carriageway, with a clipped median and pink apartment slabs behind thick roadside trees."
+  },
+  {
+    "id": 19,
+    "road": "Gloucester Road",
+    "spot": "Wan Chai office corridor near Fleming Road",
+    "file": "images/19-gloucester-road.jpg",
+    "source": "https://fpf.ccidahk.gov.hk/en/location/detail.php?id=110",
+    "image": "https://fpf.ccidahk.gov.hk/common/images/location/00110/00110c.jpg",
+    "credit": "Film Promotion and Facilitation Section, Hong Kong",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1920,
+    "height": 1280,
+    "sha256": "4fab42b97d25139cdf86c724816bffeb501de23d99f96e775bd6b2991d01bb7c",
+    "view": {
+      "x": 411.13,
+      "z": 3380.5,
+      "heading": 84
+    },
+    "note": "A broad traffic channel runs between heavy tree cover and blue office glass, with a row of palms screening the service lanes."
+  },
+  {
+    "id": 20,
+    "road": "Connaught Road West",
+    "spot": "Queen Street bus island",
+    "file": "images/20-connaught-road-west.jpg",
+    "source": "https://the-sun.on.cc/cnt/news/20130805/00410_030.html",
+    "image": "https://the-sun.on.cc/cnt/news/20130805/photo/0805-00410-030b1.jpg",
+    "credit": "The Sun / on.cc",
+    "licenses": [],
+    "type": "Published image",
+    "width": 600,
+    "height": 398,
+    "sha256": "63b663964898371d18ad4b07bac23cf0cdfc95cf0f6b19832ad036e30c598733",
+    "view": {
+      "x": -2339.28,
+      "z": 2387.71,
+      "heading": 85
+    },
+    "note": "A deep concrete flyover shades the bus island, with sloped barriers and a narrow raised planter between the traffic lanes."
+  },
+  {
+    "id": 21,
+    "road": "Hennessy Road",
+    "spot": "Canal Road Flyover at Bowrington",
+    "file": "images/21-hennessy-road.jpg",
+    "source": "https://www.travphotos.cn/travel/detail.jsp?id=52269233&kind=1964",
+    "image": "https://www.travphotos.cn/picpath/photo/image/2023/03/07/hk_c_1678175691427098307.jpg",
+    "credit": "羅定明 / 旅拍網",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1800,
+    "height": 1200,
+    "sha256": "e3e3871eb901970a09c6c0be00339ed89d9ee3d98123fcefdeee635798a472d7",
+    "view": {
+      "x": 1169.59,
+      "z": 3394.8,
+      "heading": 247
+    },
+    "note": "A white arrow-shaped street sign points along the tram corridor beneath the ribbed concrete deck of the flyover."
+  },
+  {
+    "id": 22,
+    "road": "Des Voeux Road West",
+    "spot": "Eco Tree Hotel and Eastern Street tram stop",
+    "file": "images/22-des-voeux-road-west.jpg",
+    "source": "https://en.dayuse.com.hk/hotels/hong-kong/eco-tree-hotel",
+    "image": "https://static.dayuse.com/hotels/9867/856b66bd0dd1bbb35a12c9c30ceb08f5-eco-tree-hotel.jpeg",
+    "credit": "Eco Tree Hotel / Dayuse",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1498,
+    "height": 1000,
+    "sha256": "08ad419ff9865ce3d4b03d7b24ef918d0c4168f7fd1bf530d03686e65067722d",
+    "view": {
+      "x": -2702.45,
+      "z": 2454.43,
+      "heading": 270
+    },
+    "note": "A green-and-white tram passes a black hotel sign, sharply angled glass over the entrance and an orange shop block packed with window units."
+  },
+  {
+    "id": 23,
+    "road": "Connaught Road Central",
+    "spot": "Central underpass near Pedder Street",
+    "file": "images/23-connaught-road-central.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Connaught_Road_C_-_Central_(7318769180).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7e/Connaught_Road_C_-_Central_(7318769180).jpg",
+    "credit": "Edwin Leong",
+    "licenses": [
+      {
+        "name": "CC BY-SA 2.0",
+        "url": "https://creativecommons.org/licenses/by-sa/2.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3942,
+    "height": 2956,
+    "sha256": "be45624b12ab68a6cd66c542f8cb0c1fd8f855305cfcac26e4fae04f58b92f5b",
+    "view": {
+      "x": -1211.6,
+      "z": 2969.9,
+      "heading": 125
+    },
+    "note": "Headlight trails follow the divided road around an amber-lit underpass, with a rounded glass tower and the Bank of China Tower behind."
+  },
+  {
+    "id": 24,
+    "road": "Lung Wo Road",
+    "spot": "West approach to the Tamar Park underpass",
+    "file": "images/24-lung-wo-road.jpg",
+    "source": "https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1902",
+    "image": "https://fpf.ccidahk.gov.hk/common/images/location/01902/01902a.jpg",
+    "credit": "Film Promotion and Facilitation Section, Hong Kong",
+    "licenses": [],
+    "type": "Published image",
+    "width": 692,
+    "height": 520,
+    "sha256": "e18d8299b7fa2b522abd3559446d04d2ccac2bfcbaf00fd936f3539b33e75f2f",
+    "view": {
+      "x": -482,
+      "z": 3049.3,
+      "heading": 96
+    },
+    "note": "Low grass and hedges top the twin underpass portals, while pale retaining walls lead down toward the opening."
+  },
+  {
+    "id": 25,
+    "road": "Shau Kei Wan Road",
+    "spot": "Bend at Nam On Lane",
+    "file": "images/25-shau-kei-wan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shau_Kei_Wan_Road_towards_Nam_On_Lane.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Shau_Kei_Wan_Road_towards_Nam_On_Lane.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3920,
+    "height": 2940,
+    "sha256": "3b06edf48ebc6ec5b7f882bd9a7c1d2867e1824583cd17fd280ac1c86f0bf915",
+    "view": {
+      "x": 5866.82,
+      "z": 3585.05,
+      "heading": 141
+    },
+    "note": "Tram rails lead into a bend squeezed between pink tiled apartments and older flats with balconies and projecting air conditioners."
+  },
+  {
+    "id": 26,
+    "road": "Harcourt Road",
+    "spot": "Admiralty footbridges near Tim Mei Avenue",
+    "file": "images/26-harcourt-road.jpg",
+    "source": "https://arthistory.hku.hk/HKinTransition/image_detail.php?id=17926",
+    "image": "https://arthistory.hku.hk/HKinTransition/files/photo/v3/1440w/201412/201412721.JPG",
+    "credit": "David Clarke / Hong Kong in Transition, HKU",
+    "licenses": [],
+    "type": "Published image",
+    "width": 1440,
+    "height": 960,
+    "sha256": "5e8e08d4d0f781ed4c73936ebdfb2b6354e8d70952be55ec788f22b8653dba67",
+    "view": {
+      "x": -417.62,
+      "z": 3365.58,
+      "heading": 278
+    },
+    "note": "Amber streetlights trace a sweeping bend beneath stacked pedestrian walkways, with dark towers beyond."
+  },
+  {
+    "id": 27,
+    "road": "Des Voeux Road Central",
+    "spot": "Morrison Street and Western Market terminus",
+    "file": "images/27-des-voeux-road-central.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Des_Voeux_Road_Central_at_Morrison_Street_(Hong_Kong).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/41/Des_Voeux_Road_Central_at_Morrison_Street_(Hong_Kong).jpg",
+    "credit": "Mk2010",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3400,
+    "height": 2549,
+    "sha256": "cc5e475efbd5703ac17dcd005f97527b82b3c69beccb2924057119c91d73d4bf",
+    "view": {
+      "x": -2009.77,
+      "z": 2548.54,
+      "heading": 104
+    },
+    "note": "Curving tram rails cross a yellow box junction beside tall masonry arches and a narrow vertical shop sign."
+  },
+  {
+    "id": 28,
+    "road": "Johnston Road",
+    "spot": "O'Brien Road tram stop",
+    "file": "images/28-johnston-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E7%81%A3%E4%BB%94_Wan_Chai_%E8%8E%8A%E5%A3%AB%E6%95%A6%E9%81%93_Johnston_Road_56W_%E6%9F%AF%E5%B8%83%E9%80%A3%E9%81%93_O%27Brien_Road_tram_stop_sign_Dec-2013_black_78_tram_body_ads_No18_On_Lan_Street.JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/81/HK_%E7%81%A3%E4%BB%94_Wan_Chai_%E8%8E%8A%E5%A3%AB%E6%95%A6%E9%81%93_Johnston_Road_56W_%E6%9F%AF%E5%B8%83%E9%80%A3%E9%81%93_O'Brien_Road_tram_stop_sign_Dec-2013_black_78_tram_body_ads_No18_On_Lan_Street.JPG",
+    "credit": "Fongs Gomyeal 260",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2048,
+    "height": 1536,
+    "sha256": "861697f8b3ace995cec30c9ed1db3d487a63331a52cdb611f380f1f0e9bf549b",
+    "view": {
+      "x": 355.87,
+      "z": 3693.73,
+      "heading": 83
+    },
+    "note": "A black double-decker tram fills the near lane beside green shelter posts, crowded pavements and green construction netting."
+  },
+  {
+    "id": 29,
+    "road": "Queensway",
+    "spot": "Admiralty tram stop at United Centre",
+    "file": "images/29-queensway.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Queensway_200908.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Queensway_200908.jpg",
+    "credit": "WiNG",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1592,
+    "height": 1183,
+    "sha256": "3d2eabeadbc1625dfd1fa0cb4af6b54d17e97fab9a59051b770056e90364070e",
+    "view": {
+      "x": -500.53,
+      "z": 3512.22,
+      "heading": 284
+    },
+    "note": "The Bank of China Tower's white diagonals rise behind a footbridge, with trams using their own channels at the edge of the six-lane road."
+  },
+  {
+    "id": 30,
+    "road": "Queen's Road Central",
+    "spot": "Sheung Wan near number 290",
+    "file": "images/30-queens-road-central.jpg",
+    "source": "https://www.pic2map.com/cynozz.html",
+    "image": "https://www.pic2map.com/photos/cynozz.jpg",
+    "credit": "Pic2Map, cynozz",
+    "licenses": [],
+    "type": "Published image",
+    "width": 900,
+    "height": 597,
+    "sha256": "aa61f3294ce262ab824f7cac59f36f087e5ebac1664c706d03af870935b287f7",
+    "view": {
+      "x": -2000.13,
+      "z": 2791.99,
+      "heading": 123
+    },
+    "note": "A green corner storefront and small hanging signs sit beneath concrete balcony grids, with glass towers rising along the sightline."
+  },
+  {
+    "id": 31,
+    "road": "Queen's Road East",
+    "spot": "Wu Chung House frontage",
+    "file": "images/31-queens-road-east.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Queen%27s_Road_East_near_Wu_Chung_House_in_June_2025.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e0/Queen's_Road_East_near_Wu_Chung_House_in_June_2025.jpg",
+    "credit": "姒姓賢寧",
+    "licenses": [
+      {
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "88e8708175b5988b9773b5302670833008dc939b91ef1f15b8a563a562209e56",
+    "view": {
+      "x": 282.47,
+      "z": 3920.44,
+      "heading": 106
+    },
+    "note": "A long view of the narrow road is framed by tall podium walls, with a dark billboard above a crowded bus stop."
+  },
+  {
+    "id": 32,
+    "road": "Chater Road",
+    "spot": "Pedder Street crossing at Chater House",
+    "file": "images/32-chater-road.jpg",
+    "source": "https://www.360cities.net/image/chater-road-pedestrian-precinct-central-hong-kong",
+    "image": "https://cdn1.360cities.net/pano/wolfgang-lin/00153304_Central_Chater_Road.jpg/cube/front/5.jpg",
+    "credit": "Wolfgang Lin / 360Cities",
+    "licenses": [],
+    "type": "Panorama front view",
+    "width": 384,
+    "height": 384,
+    "sha256": "6ccf9f9acdb42217fd1f72a1ae115a977fb763977606187686f0814b42076635",
+    "view": {
+      "x": -1254.1,
+      "z": 3097.05,
+      "heading": 109
+    },
+    "note": "Bright yellow crossing stripes run between flush shop glass and a stone colonnade, with a thin enclosed skybridge spanning the road."
+  },
+  {
+    "id": 33,
+    "road": "Tai Tam Road",
+    "spot": "Tai Tam Tuk dam approach",
+    "file": "images/33-tai-tam-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tai_Tam_Road_near_Tai_Tam_Tuk_Reservoir.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Tai_Tam_Road_near_Tai_Tam_Tuk_Reservoir.jpg",
+    "credit": "Prosperity Horizons",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1618,
+    "height": 1000,
+    "sha256": "6783ebf9a690b5fe7540a56c437d3011b11d5812ad2c2cebe38f71e0f0ab0783",
+    "view": {
+      "x": 5265.29,
+      "z": 7222.25,
+      "heading": 157
+    },
+    "note": "Dense foliage frames the narrow dam crossing, with low stone sides, a blue roadside board and a pointed hill in the distance."
+  },
+  {
+    "id": 34,
+    "road": "Pok Fu Lam Road",
+    "spot": "Below Chi Fu Fa Yuen",
+    "file": "images/34-pok-fu-lam-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_Pokfulam_Road_%E8%96%84%E6%89%B6%E6%9E%97%E9%81%93_Pok_Fu_Lam_Road_view_Chi_Fu_Fa_Yuen_March-2012.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/6/67/HK_Pokfulam_Road_%E8%96%84%E6%89%B6%E6%9E%97%E9%81%93_Pok_Fu_Lam_Road_view_Chi_Fu_Fa_Yuen_March-2012.jpg",
+    "credit": "Tonyhoi Tsai",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2592,
+    "height": 1936,
+    "sha256": "d2508a94424b77a9506c4f8b502248714c3a23f5b6688f845ab3cd6db4119845",
+    "view": {
+      "x": -3265.81,
+      "z": 6129.68,
+      "heading": 44,
+      "pitch": 18
+    },
+    "note": "Pale slab towers rise above a densely wooded slope, with closely spaced dark balcony openings and strong white vertical divisions."
+  },
+  {
+    "id": 35,
+    "road": "Shek O Road",
+    "spot": "Cape D’Aguilar Road turnoff",
+    "file": "images/35-shek-o-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shek_O_Road_driving_-_Jan_31_2006.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/97/Shek_O_Road_driving_-_Jan_31_2006.jpg",
+    "credit": "Nesnad",
+    "licenses": [
+      {
+        "name": "GFDL",
+        "url": "http://www.gnu.org/copyleft/fdl.html"
+      },
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 2048,
+    "height": 1536,
+    "sha256": "cfd69293ef8e605f12ffb4984d8d11b35d299b128b0d7ae70f24daeaffa5934c",
+    "view": {
+      "x": 7551.75,
+      "z": 9472.15,
+      "heading": 67
+    },
+    "note": "The two-lane road curves past exposed russet rock, twin-head lamps and a blue turnoff sign, with a glimpse of the sea ahead."
+  },
+  {
+    "id": 36,
+    "road": "Victoria Road",
+    "spot": "Consort Rise junction",
+    "file": "images/36-victoria-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Consort_Rise_at_Victoria_Road_-_Mapillary_(606253230318929).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/5c/Consort_Rise_at_Victoria_Road_-_Mapillary_(606253230318929).jpg",
+    "credit": "raymond2828520 @ Mapillary",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "9eb6ef0796e301d81b805280fe965e4c006356694870b65aee4da0d82ebb4af6",
+    "view": {
+      "x": -4436.45,
+      "z": 4288.43,
+      "heading": 61
+    },
+    "note": "Green fence panels and mature trees edge a tight bend beside a pale building with a dense grid of green-blue windows."
+  },
+  {
+    "id": 37,
+    "road": "Repulse Bay Road",
+    "spot": "Above the beach at The Repulse Bay",
+    "file": "images/37-repulse-bay-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Repulse_Bay_Road_2015.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/16/Repulse_Bay_Road_2015.jpg",
+    "credit": "Wpcpey",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1508,
+    "height": 1005,
+    "sha256": "1eb40e1defd028d57669a055dbc1cfaf489b06f33c3801b3363e652c34432d2e",
+    "view": {
+      "x": 2591.25,
+      "z": 7908.87,
+      "heading": 281
+    },
+    "note": "The road drops past a long bus shelter and lush palms, with turquoise water and white terraced apartment blocks beyond."
+  },
+  {
+    "id": 38,
+    "road": "Stubbs Road",
+    "spot": "Tung Shan Terrace stop",
+    "file": "images/38-stubbs-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tung_Shan_Terrace_bus_stop_19-03-2022.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/3/3a/Tung_Shan_Terrace_bus_stop_19-03-2022.jpg",
+    "credit": "LN9267",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "9dfc9a9ae2262178ed6f6a24f2e7c3cb6ee7073ef914693eff204ca7bd468d6d",
+    "view": {
+      "x": 1221.17,
+      "z": 4600.03,
+      "heading": 145
+    },
+    "note": "Grey rails follow the narrow bus-stop sidewalk above dense foliage, with a yellow route board and a green timetable box at the bend."
+  },
+  {
+    "id": 39,
+    "road": "Wong Chuk Hang Road",
+    "spot": "Ocean Park Road flyover",
+    "file": "images/39-wong-chuk-hang-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Wong_Chuk_Hang_Road_towards_Island_Road.JPG",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/07/Wong_Chuk_Hang_Road_towards_Island_Road.JPG",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "76480548e32cd27b9eab1a86dc4a8ed3ecb9a537e8fab433d40e7b7cb5359ea3",
+    "view": {
+      "x": 522.5,
+      "z": 6719.6,
+      "heading": 129
+    },
+    "note": "A vivid green flyover cuts across the view above the carriageway. Palms, sparse street trees and orange-white barriers line the edges."
+  },
+  {
+    "id": 40,
+    "road": "Peak Road",
+    "spot": "Magazine Gap junction from Peak Road",
+    "file": "images/40-peak-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Peak_Road_near_Magazine_Gap_Road_in_2018.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/88/Peak_Road_near_Magazine_Gap_Road_in_2018.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4736,
+    "height": 3552,
+    "sha256": "c178c97b45e6a890f23976cc4182d9b48ba7d480160c206f9d574dce1e0c6b72",
+    "view": {
+      "x": -470.76,
+      "z": 4532.3,
+      "heading": 35
+    },
+    "note": "The climb opens onto a junction framed by a low stone wall, curved double-head lamps, dense trees and a cream apartment block."
+  },
+  {
+    "id": 41,
+    "road": "Tai Hang Road",
+    "spot": "Trafalgar Court",
+    "file": "images/41-tai-hang-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_CWB_Mid-Levels_%E5%A4%A7%E5%9D%91%E9%81%93_Tai_Hang_Road_1655pm_March_2021_SS2_32.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a6/HK_CWB_Mid-Levels_%E5%A4%A7%E5%9D%91%E9%81%93_Tai_Hang_Road_1655pm_March_2021_SS2_32.jpg",
+    "credit": "Foang ZHCHU Minsam",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "978b69b550da12f689fa88f5cd34ae7f2661e068625d821586732443ced89ab7",
+    "view": {
+      "x": 2248.83,
+      "z": 3676.88,
+      "heading": 214
+    },
+    "note": "Speckled stone, a small scalloped taupe awning, pointed black fencing and a round potted shrub frame the entrance."
+  },
+  {
+    "id": 42,
+    "road": "Aberdeen Praya Road",
+    "spot": "Aberdeen Centre footbridges",
+    "file": "images/42-aberdeen-praya-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Aberdeen_Praya_Road_-_Mapillary_(545153983145286).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2c/Aberdeen_Praya_Road_-_Mapillary_(545153983145286).jpg",
+    "credit": "kaartcam @ Mapillary",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1920,
+    "height": 1080,
+    "sha256": "672caa90df9bb54e1bea1b80956f31ab2191524f0bda05837719a567975bb9a9",
+    "view": {
+      "x": -2190.44,
+      "z": 6797.32,
+      "heading": 103
+    },
+    "note": "Enclosed pedestrian bridges cross and follow the wide divided road beside rose-brown residential towers."
+  },
+  {
+    "id": 43,
+    "road": "Ap Lei Chau Bridge Road",
+    "spot": "Ap Lei Chau Drive footbridge",
+    "file": "images/43-ap-lei-chau-bridge-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Ap_Lei_Chau_Bridge_Road_near_Ap_Lei_Chau_Drive_viewed_from_East.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a5/Ap_Lei_Chau_Bridge_Road_near_Ap_Lei_Chau_Drive_viewed_from_East.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 5520,
+    "height": 4140,
+    "sha256": "13f2a96d158d9026ec0a665fff1c6d1c0ad1bf62e4cd01fc9fa7ed21f5de4bb3",
+    "view": {
+      "x": -1244.75,
+      "z": 7281.36,
+      "heading": 235
+    },
+    "note": "A pale pedestrian bridge rounds the divided road above long concrete barriers, with tower walls on both sides and a green slope behind."
+  },
+  {
+    "id": 44,
+    "road": "Deep Water Bay Road",
+    "spot": "Black’s Link junction",
+    "file": "images/44-deep-water-bay-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Black%27s_Link_near_Deep_Water_Bay_Road.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Black's_Link_near_Deep_Water_Bay_Road.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "https://creativecommons.org/licenses/by-sa/3.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3264,
+    "height": 2448,
+    "sha256": "5af4beaf4e205e6b0a6af41d3d31c9c7ba418d68185c75ffcb16b7abe32f4c05",
+    "view": {
+      "x": 2274.11,
+      "z": 5844.37,
+      "heading": 73
+    },
+    "note": "The wooded junction has a low block retaining wall and a large tree with exposed roots spreading across the corner."
+  },
+  {
+    "id": 45,
+    "road": "Wong Nai Chung Road",
+    "spot": "Racecourse edge by Sing Woo Road",
+    "file": "images/45-wong-nai-chung-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_HV_Happy_Valley_Wong_Nai_Chung_Road.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/6/6e/HK_HV_Happy_Valley_Wong_Nai_Chung_Road.jpg",
+    "credit": "BEVERLYSHEN",
+    "licenses": [
+      {
+        "name": "GFDL",
+        "url": "http://www.gnu.org/copyleft/fdl.html"
+      },
+      {
+        "name": "CC BY-SA 3.0",
+        "url": "http://creativecommons.org/licenses/by-sa/3.0/"
+      }
+    ],
+    "type": "Commons original",
+    "width": 1280,
+    "height": 960,
+    "sha256": "5e672d98c47d59eea8f6df6790919da0af68198fb2ac7cb9fb5901788fccb54c",
+    "view": {
+      "x": 1500.74,
+      "z": 4405.62,
+      "heading": 216
+    },
+    "note": "Tram rails and wires follow the bend between white apartment balconies and the low, tree-lined racecourse wall."
+  },
+  {
+    "id": 46,
+    "road": "Magazine Gap Road",
+    "spot": "May Road bend",
+    "file": "images/46-magazine-gap-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Magazine_Gap_Road_near_May_Road.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/42/Magazine_Gap_Road_near_May_Road.jpg",
+    "credit": "Ceeseven",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4736,
+    "height": 3552,
+    "sha256": "2adf8521ffb636503deede1ce13ac09765ef59cf95cd4c6f2911e29abc04484b",
+    "view": {
+      "x": -1204.39,
+      "z": 4059.32,
+      "heading": 261
+    },
+    "note": "A yellow-box junction wraps tightly around the wooded cut, with an uphill stone retaining wall and a low parapet at the drop."
+  },
+  {
+    "id": 47,
+    "road": "Robinson Road",
+    "spot": "Glenealy flyover",
+    "file": "images/47-robinson-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Glenealy_Flyover_and_Robinson_Road.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/06/Glenealy_Flyover_and_Robinson_Road.jpg",
+    "credit": "Asatsuyu2022",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "f63c242345184ccf681c544971cdd5d374aeaf752542b083eecba54cfaf24ad9",
+    "view": {
+      "x": -1773.22,
+      "z": 3582.44,
+      "heading": 84
+    },
+    "note": "Foliage frames stacked concrete road decks and a narrow turning lane curling around a rough stone retaining wall."
+  },
+  {
+    "id": 48,
+    "road": "Shek Pai Wan Road",
+    "spot": "Shek Pai Wan Road near Aberdeen Main Road",
+    "file": "images/48-shek-pai-wan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shek_Pai_Wan_Road_202108.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/ec/Shek_Pai_Wan_Road_202108.jpg",
+    "credit": "Wpcpey",
+    "licenses": [
+      {
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "76f36a5f8c8e1cc142ad1476887cbd20f23250eeb9666059d2fae8f7c030b2cd",
+    "view": {
+      "x": -2185.78,
+      "z": 6740.45,
+      "heading": 159,
+      "pitch": 9
+    },
+    "note": "A rust-banded corner tenement hooks around the junction, with close-set windows, projecting air conditioners and shuttered shops over the curb rails."
+  },
+  {
+    "id": 49,
+    "road": "Siu Sai Wan Road",
+    "spot": "Harmony Road footbridge",
+    "file": "images/49-siu-sai-wan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_Siu_Sai_Wan_Road_n_Harmony_Raod_n_footbridge_November_2026_N13P_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/c6/HK_Siu_Sai_Wan_Road_n_Harmony_Raod_n_footbridge_November_2026_N13P_02.jpg",
+    "credit": "WowLi04ew MANEO",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4080,
+    "height": 3060,
+    "sha256": "f27eed43d7a74c7b42d88d6c3e79b69c8f48167fb611514913c45afa9d3b969b",
+    "view": {
+      "x": 8099.708807999235,
+      "z": 5078.093439999669,
+      "heading": 143,
+      "latitude": 22.264144,
+      "longitude": 114.248612
+    },
+    "note": "Pale housing towers and a covered footbridge overlook paving edged by low silver railings and green planters."
+  },
+  {
+    "id": 50,
+    "road": "Shau Kei Wan Main Street East",
+    "spot": "Tram terminus shops",
+    "file": "images/50-shau-kei-wan-main-street-east.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_SKW_%E7%AD%B2%E7%AE%95%E7%81%A3_Shau_Kei_Wan_%E7%AD%B2%E7%AE%95%E7%81%A3%E6%9D%B1%E5%A4%A7%E8%A1%97_Main_Street_East_October_2021_SS2_067.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/46/HK_SKW_%E7%AD%B2%E7%AE%95%E7%81%A3_Shau_Kei_Wan_%E7%AD%B2%E7%AE%95%E7%81%A3%E6%9D%B1%E5%A4%A7%E8%A1%97_Main_Street_East_October_2021_SS2_067.jpg",
+    "credit": "Linguaing Yauwimop",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "52e9fa34c3701c053da8788b520e8710fd4bf540505c8aa96f663761fe624907",
+    "view": {
+      "x": 6192.549468000056,
+      "z": 3395.2883999997193,
+      "heading": 200,
+      "latitude": 22.27934,
+      "longitude": 114.230102
+    },
+    "note": "Window units sit just above a continuous strip of bright shopfronts and narrow red awnings."
+  },
+  {
+    "id": 51,
+    "road": "Cheung Sha Wan Road",
+    "spot": "Sham Shui Po, near Pei Ho Street",
+    "file": "images/51-cheung-sha-wan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E9%95%B7%E6%B2%99%E7%81%A3%E9%81%93_Cheung_Sha_Wan_Road_March_2021_SS2_07.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1f/HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E9%95%B7%E6%B2%99%E7%81%A3%E9%81%93_Cheung_Sha_Wan_Road_March_2021_SS2_07.jpg",
+    "credit": "Keun PAgosau LVHSOVH",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "84c2e4b24c927ba63028379c535cde6aa474089414e6131805e64bd7210dffaa",
+    "view": {
+      "x": -795.8346159995948,
+      "z": -2298.1872200002977,
+      "heading": 130,
+      "latitude": 22.330753,
+      "longitude": 114.162276
+    },
+    "note": "Long concrete floor bands and close-set window grilles rise above the bus corridor and its planted concrete divider."
+  },
+  {
+    "id": 52,
+    "road": "Apliu Street",
+    "spot": "Electronics market at Nam Cheong Street",
+    "file": "images/52-apliu-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E9%B4%A8%E5%AF%AE%E8%A1%97_Apliu_Street_July_2023_Px3_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b8/HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E9%B4%A8%E5%AF%AE%E8%A1%97_Apliu_Street_July_2023_Px3_02.jpg",
+    "credit": "Sunglajsp Kunggong",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "352fc1693e1651661ec6d2c822b6ece93f5831a34a215cda572dcc1ab5719330",
+    "view": {
+      "x": -712.7892119998835,
+      "z": -2128.9765000002512,
+      "heading": 129,
+      "latitude": 22.329225,
+      "longitude": 114.163082
+    },
+    "note": "Blue and green awnings shelter market stalls below rounded pink shop-house corners and older brick-red flats."
+  },
+  {
+    "id": 53,
+    "road": "Tai Nan Street",
+    "spot": "Leather and craft storefronts",
+    "file": "images/53-tai-nan-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E5%A4%A7%E5%8D%97%E8%A1%97_Tai_Nan_Street_July_2023_Px3_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/20/HK_SSP_%E6%B7%B1%E6%B0%B4%E5%9F%97_Sham_Shui_Po_%E5%A4%A7%E5%8D%97%E8%A1%97_Tai_Nan_Street_July_2023_Px3_02.jpg",
+    "credit": "Sunglajsp Kunggong",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "15588996ad6c40f91314fe6feb813fe832297eb5e4f830ebe6a90cf3a3068721",
+    "view": {
+      "x": -680.333501999831,
+      "z": -1889.0029200002477,
+      "heading": 129,
+      "latitude": 22.327058,
+      "longitude": 114.163397
+    },
+    "note": "Corrugated steel shop shutters and narrow upright signs face the sidewalk."
+  },
+  {
+    "id": 54,
+    "road": "Lok Shan Road",
+    "spot": "To Kwa Wan Market at Kowloon City Road",
+    "file": "images/54-lok-shan-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_TKW_To_Kwa_Wan_Market_Ma_Tau_Wai_Road_Government_Offices_Lok_Shan_Road_March_2025_R12S.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e8/HK_TKW_To_Kwa_Wan_Market_Ma_Tau_Wai_Road_Government_Offices_Lok_Shan_Road_March_2025_R12S.jpg",
+    "credit": "SAMYUELau Tze Meam",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "c96266eca22bd7fb30c059c4325aebae967b31b2a3bda1815e038b9ff7ef12e3",
+    "view": {
+      "x": 1896.7529059990973,
+      "z": -827.6707600002192,
+      "heading": 307,
+      "latitude": 22.317474,
+      "longitude": 114.188409
+    },
+    "note": "White market walls carry dark-green horizontal louvers, concrete bands and a narrow entrance canopy."
+  },
+  {
+    "id": 55,
+    "road": "Shanghai Street",
+    "spot": "Gascoigne Road junction",
+    "file": "images/55-shanghai-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shanghai_Street_in_Hong_Kong%2C_2012_(6821300163).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/80/Shanghai_Street_in_Hong_Kong,_2012_(6821300163).jpg",
+    "credit": "Michael Elleray from England, United Kingdom",
+    "licenses": [
+      {
+        "name": "CC BY 2.0",
+        "url": "https://creativecommons.org/licenses/by/2.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3832,
+    "height": 2555,
+    "sha256": "e364d876d5bfad6a78d715d21e0ded222e65d00134883e950afb1782fb5c8e0b",
+    "view": {
+      "x": 14.012623999762354,
+      "z": 87.26312000000121,
+      "heading": 349,
+      "latitude": 22.309212,
+      "longitude": 114.170136
+    },
+    "note": "Rows of projecting Chinese signboards span the view of tightly packed stores and upper-floor flats."
+  },
+  {
+    "id": 56,
+    "road": "Aberdeen Reservoir Road",
+    "spot": "Yue Fai Road junction",
+    "file": "images/56-aberdeen-reservoir-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Aberdeen_Reservoir_Road_2025.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/08/Aberdeen_Reservoir_Road_2025.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "78ca79688a468efce922a25b2f9e566812ba4c08e0244811b2cc50261bb6b229",
+    "view": {
+      "x": -1437.9425040007632,
+      "z": 6655.473999999833,
+      "heading": 28,
+      "latitude": 22.2499,
+      "longitude": 114.156044
+    },
+    "note": "A sloping divided road runs beside green-white podium bands, black rails and tall pale housing."
+  },
+  {
+    "id": 57,
+    "road": "Aberdeen Main Road",
+    "spot": "Aberdeen Main Road east shops",
+    "file": "images/57-aberdeen-main-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E5%8D%97%E5%8D%80_Southern_District_%E9%A6%99%E6%B8%AF%E4%BB%94%E5%A4%A7%E9%81%93_Aberdeen_Main_Road_March_2022_Px3_18.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/de/HK_%E5%8D%97%E5%8D%80_Southern_District_%E9%A6%99%E6%B8%AF%E4%BB%94%E5%A4%A7%E9%81%93_Aberdeen_Main_Road_March_2022_Px3_18.jpg",
+    "credit": "PeterShing Sam SooTakalizeo",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "c57a98056e59efde76d7972fdd92f3c66476dd5bf1f44cd5f81253aa2102810b",
+    "view": {
+      "x": -1139.9681760004767,
+      "z": 6894.893880000053,
+      "heading": 86,
+      "latitude": 22.247738,
+      "longitude": 114.158936
+    },
+    "note": "Beige tiled storefronts sit under a lime-green floor band, with projecting green street plates and Chinese signs."
+  },
+  {
+    "id": 58,
+    "road": "Stanley Main Street",
+    "spot": "Stanley Market Road junction",
+    "file": "images/58-stanley-main-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Stanley_Main_Street_near_Stanley_Market_Road.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/9/91/Stanley_Main_Street_near_Stanley_Market_Road.jpg",
+    "credit": "Asatsuyu2022",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "9dc7c449bbcd2d5f38f9ef98ad2e7b30bf43721fd86c9f635a1e4ba8e810031f",
+    "view": {
+      "x": 4288.7902499996135,
+      "z": 10145.002140000037,
+      "heading": 335.64,
+      "latitude": 22.218389,
+      "longitude": 114.211625
+    },
+    "note": "Low yellow shopfronts with broad awnings share the waterfront with pale apartment blocks and shade trees."
+  },
+  {
+    "id": 59,
+    "road": "Main Street, Ap Lei Chau",
+    "spot": "Hung Shing Street approach",
+    "file": "images/59-main-street-ap-lei-chau.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_ALC_%E9%B4%A8%E8%84%B7%E6%B4%B2_Ap_Lei_Chau_%E5%A4%A7%E8%A1%97_Main_Street_January_2021_SS2_041.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/5/59/HK_ALC_%E9%B4%A8%E8%84%B7%E6%B4%B2_Ap_Lei_Chau_%E5%A4%A7%E8%A1%97_Main_Street_January_2021_SS2_041.jpg",
+    "credit": "Hoypiwoo Summ",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "67c8496fc94e6311c1f2291318926038bf8d25e495fb667d08342889647b11f1",
+    "view": {
+      "x": -1449.379277999708,
+      "z": 7298.873399999868,
+      "heading": 70,
+      "latitude": 22.24409,
+      "longitude": 114.155933
+    },
+    "note": "A low red-brown podium and green construction netting face a narrow street with dark shopfronts."
+  },
+  {
+    "id": 60,
+    "road": "Wing Tai Road",
+    "spot": "Chai Wan industrial waterfront",
+    "file": "images/60-wing-tai-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E6%9F%B4%E7%81%A3_Chai_Wan_%E6%B0%B8%E6%B3%B0%E8%B7%AF_Wing_Tai_Road_October_2025_N13P_20.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/ad/HK_%E6%9F%B4%E7%81%A3_Chai_Wan_%E6%B0%B8%E6%B3%B0%E8%B7%AF_Wing_Tai_Road_October_2025_N13P_20.jpg",
+    "credit": "RENSOMM 500 5910 OWDNNSL",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4080,
+    "height": 3060,
+    "sha256": "cf7a9a01ccf66f006f27f775e5d0b12afddbb807fc10eac7bcecbf904f578af8",
+    "view": {
+      "x": 7289.2433639999745,
+      "z": 4559.1657999997215,
+      "heading": 116,
+      "latitude": 22.26883,
+      "longitude": 114.240746
+    },
+    "note": "Broad blue window strips and pale industrial floors stand behind trees beside the flyover."
+  },
+  {
+    "id": 61,
+    "road": "Lai Chi Kok Road",
+    "spot": "Prince Edward bus stop",
+    "file": "images/61-lai-chi-kok-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_YTM_%E5%A4%AA%E5%AD%90_Prince_Edward_Lai_Chi_Kok_Road_KMBus_stop_n_visitors_near_Metropark_Hotel_Mongkok_February_2023_Px3.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2e/HK_YTM_%E5%A4%AA%E5%AD%90_Prince_Edward_Lai_Chi_Kok_Road_KMBus_stop_n_visitors_near_Metropark_Hotel_Mongkok_February_2023_Px3.jpg",
+    "credit": "CW HADIC M223 KSUM",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "7c44931c6e33648700bf6694e7d090c4ff7a457de8865c276fb8ee5036836db1",
+    "view": {
+      "x": -209.3650879999806,
+      "z": -1441.5025800001538,
+      "heading": 126,
+      "latitude": 22.323017,
+      "longitude": 114.167968
+    },
+    "note": "Double-deck buses pull up beside compact, pale apartment blocks and deep shelter canopies."
+  },
+  {
+    "id": 62,
+    "road": "Bonham Road",
+    "spot": "Western Street junction",
+    "file": "images/62-bonham-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_ML_%E8%A5%BF%E5%8D%8A%E5%B1%B1_Mid-Levels_West_%E8%88%AC%E5%92%B8%E9%81%93_Bonham_Road_8th_January_2021_SS2_20.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/f/fb/HK_ML_%E8%A5%BF%E5%8D%8A%E5%B1%B1_Mid-Levels_West_%E8%88%AC%E5%92%B8%E9%81%93_Bonham_Road_8th_January_2021_SS2_20.jpg",
+    "credit": "Jimlimktageo Tungfomz",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "3ec16f075d772f627487921b04b21e1f5d98322f404d27fda6f6d212008d7249",
+    "view": {
+      "x": -3010.4474120000195,
+      "z": 2847.568359999682,
+      "heading": 237,
+      "pitch": 17,
+      "latitude": 22.284286,
+      "longitude": 114.140782
+    },
+    "note": "Brown-gray apartment slabs have vertically stacked air conditioners, pinkish infill and open concrete bays at the junction."
+  },
+  {
+    "id": 63,
+    "road": "Shing Tai Road",
+    "spot": "Heng Fa Chuen estate curve",
+    "file": "images/63-shing-tai-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Shing_Tai_Road_2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/89/Shing_Tai_Road_2026.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "09967f446825433ccb697ad2e1d86375851f44af77f57aff6a32ef81d02ddb86",
+    "view": {
+      "x": 7301.092273999343,
+      "z": 3771.3614399999606,
+      "heading": 322,
+      "latitude": 22.275944,
+      "longitude": 114.240861
+    },
+    "note": "White gridded estate towers edge a smooth bend above metal pedestrian rails and yellow curb lines."
+  },
+  {
+    "id": 64,
+    "road": "Mong Kok Road",
+    "spot": "West Mong Kok road junction",
+    "file": "images/64-mong-kok-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Mong_Kok_Road_2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/0c/Mong_Kok_Road_2026.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4096,
+    "height": 3072,
+    "sha256": "da8f41903db000d316afdbf0776e8e602a1940b7d68743df6f81f013eb97c39b",
+    "view": {
+      "x": -381.7409699996411,
+      "z": -1148.3738000001956,
+      "heading": 79,
+      "latitude": 22.32037,
+      "longitude": 114.166295
+    },
+    "note": "Metal median rails divide the road, with green scaffold netting above colorful storefront awnings."
+  },
+  {
+    "id": 65,
+    "road": "Belcher's Street",
+    "spot": "Kennedy Town near Holland Street",
+    "file": "images/65-belchers-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_KT_%E5%A0%85%E5%B0%BC%E5%9C%B0%E5%9F%8E_Kennedy_Town_%E5%8D%91%E8%B7%AF%E4%B9%8D%E8%A1%97_Belcher's_Street_March_2024_R12S_204.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/0f/HK_KT_%E5%A0%85%E5%B0%BC%E5%9C%B0%E5%9F%8E_Kennedy_Town_%E5%8D%91%E8%B7%AF%E4%B9%8D%E8%A1%97_Belcher's_Street_March_2024_R12S_204.jpg",
+    "credit": "AP3hamz KONG",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "26c964b65f48571ae703c8fea305535d2c9375f05a2c037d1f5cd0dd844a7b7e",
+    "view": {
+      "x": -3978.245774000315,
+      "z": 2830.0714399997937,
+      "heading": 227,
+      "latitude": 22.284444,
+      "longitude": 114.131389
+    },
+    "note": "Striped stair gates and roller shutters sit inside brown stone surrounds, tucked beneath bright bilingual signs."
+  },
+  {
+    "id": 66,
+    "road": "Smithfield",
+    "spot": "Forbes Street crossing",
+    "file": "images/66-smithfield.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E5%A0%85%E5%B0%BC%E5%9C%B0%E5%9F%8E_Kennedy_Town_%E5%A3%AB%E7%BE%8E%E8%8F%B2%E8%B7%AF_Smithfield_near_%E7%A7%91%E5%A3%AB%E8%A1%97_Forbes_Street_December_2020_SS2_13.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b9/HK_%E5%A0%85%E5%B0%BC%E5%9C%B0%E5%9F%8E_Kennedy_Town_%E5%A3%AB%E7%BE%8E%E8%8F%B2%E8%B7%AF_Smithfield_near_%E7%A7%91%E5%A3%AB%E8%A1%97_Forbes_Street_December_2020_SS2_13.jpg",
+    "credit": "Biegea Teuim Wang",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "c2e3ea17b15c2e6fc1ff921b09e719201285a05c2df54b575e4bcfbc747105d8",
+    "view": {
+      "x": -4299.608820000119,
+      "z": 3167.717699999876,
+      "heading": 335,
+      "latitude": 22.281395,
+      "longitude": 114.12827
+    },
+    "note": "Stone-white towers with salmon panels and rows of window units rise above green podium canopies and pedestrian rails."
+  },
+  {
+    "id": 67,
+    "road": "Wing Lok Street",
+    "spot": "Sheung Wan shopfronts",
+    "file": "images/67-wing-lok-street.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_SW_Sheung_Wan_Wing_Lok_Street_October_2021_SS2_14.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1c/HK_SW_Sheung_Wan_Wing_Lok_Street_October_2021_SS2_14.jpg",
+    "credit": "Weizshaum KIAMZOU 300",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "ceeace081d267048bec76913d7a1893c4da840e7ef3f662e5924891d17b24479",
+    "view": {
+      "x": -1824.113935999468,
+      "z": 2649.786719999773,
+      "heading": 286,
+      "latitude": 22.286072,
+      "longitude": 114.152296
+    },
+    "note": "Broad warm wood-colored storefront bands face the red sidewalk below gridded office windows and green bilingual boards."
+  },
+  {
+    "id": 68,
+    "road": "Java Road",
+    "spot": "Java Commercial Centre at Shu Kuk Street",
+    "file": "images/68-java-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E5%8C%97%E8%A7%92_North_Point_%E6%B8%A3%E8%8F%AF%E9%81%93_124-132_Java_Road_%E6%B8%A3%E8%8F%AF%E5%95%86%E6%A5%AD%E4%B8%AD%E5%BF%83_Java_Commercial_Centre_view_Shu_Kuk_Street_May_2022_Px3.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8e/HK_%E5%8C%97%E8%A7%92_North_Point_%E6%B8%A3%E8%8F%AF%E9%81%93_124-132_Java_Road_%E6%B8%A3%E8%8F%AF%E5%95%86%E6%A5%AD%E4%B8%AD%E5%BF%83_Java_Commercial_Centre_view_Shu_Kuk_Street_May_2022_Px3.jpg",
+    "credit": "HruhaMinz YUEA",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "fc1e8905d48e4852a0b75fe24fae7f336c8363074ae28b55bcce8418fcbab888",
+    "view": {
+      "x": 3161.8043580000362,
+      "z": 1945.2588399998492,
+      "heading": 77,
+      "latitude": 22.292434,
+      "longitude": 114.200687
+    },
+    "note": "Continual shop canopies, bright signs and roller shutters face a blue-banded commercial block."
+  },
+  {
+    "id": 69,
+    "road": "Taikoo Shing Road",
+    "spot": "EAST hotel footbridge",
+    "file": "images/69-taikoo-shing-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_QB_%E9%B0%82%E9%AD%9A%E6%B6%8C_Quarry_Bay_%E5%A4%AA%E5%8F%A4%E5%9F%8E%E9%81%93_Taikoo_Shing_Road_East_Hotel_footbridge_evening_April_2023_Px3.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8c/HK_QB_%E9%B0%82%E9%AD%9A%E6%B6%8C_Quarry_Bay_%E5%A4%AA%E5%8F%A4%E5%9F%8E%E9%81%93_Taikoo_Shing_Road_East_Hotel_footbridge_evening_April_2023_Px3.jpg",
+    "credit": "Hangfunzpnui",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "d8103e17e248e9abe297d20d273669b854c486b2d5a759bf2323c76251e6f411",
+    "view": {
+      "x": 4787.989979999933,
+      "z": 2649.011539999763,
+      "heading": 271,
+      "latitude": 22.286079,
+      "longitude": 114.21647
+    },
+    "note": "Glazed footbridge walls face pale gridded towers and low planting, with dark bronze trim and warm lighting indoors."
+  },
+  {
+    "id": 70,
+    "road": "Island Eastern Corridor",
+    "spot": "Victoria Park to North Point approach",
+    "file": "images/70-island-eastern-corridor.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_CityBus_788_tour_view_%E6%9D%B1%E5%8D%80%E8%B5%B0%E5%BB%8A_Island_Eastern_Corridor_North_Point_July_2020_SS2_37.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7f/HK_CityBus_788_tour_view_%E6%9D%B1%E5%8D%80%E8%B5%B0%E5%BB%8A_Island_Eastern_Corridor_North_Point_July_2020_SS2_37.jpg",
+    "credit": "SAKAM GUIPMO Losv",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "37de9366d37a94232e713292886ec86b1135af56a41a0f36571b1d0aea417dbd",
+    "view": {
+      "x": 1997.8292600001391,
+      "z": 2534.2848999998573,
+      "heading": 17,
+      "latitude": 22.287115,
+      "longitude": 114.18939
+    },
+    "note": "Silver guardrails, tall lamps and low pale dividers frame elevated lanes between high-rise buildings."
+  },
+  {
+    "id": 71,
+    "road": "Cyberport Road",
+    "spot": "Telegraph Bay campus",
+    "file": "images/71-cyberport-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E9%A6%99%E6%B8%AF%E5%8D%97%E5%8D%80_Southern_District_%E9%8B%BC%E7%B6%AB%E7%81%A3_Telegraph_Bay_%E6%95%B8%E7%A2%BC%E6%B8%AF%E9%81%93_Cyberport_Road_December_2022_Px3_01.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1c/HK_%E9%A6%99%E6%B8%AF%E5%8D%97%E5%8D%80_Southern_District_%E9%8B%BC%E7%B6%AB%E7%81%A3_Telegraph_Bay_%E6%95%B8%E7%A2%BC%E6%B8%AF%E9%81%93_Cyberport_Road_December_2022_Px3_01.jpg",
+    "credit": "DAOLUWOI WXUROXCHN",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "4410d7aeabe5a656e025bb1cdcee617d2d2f0c0bda2000a79ec944c035974efa",
+    "view": {
+      "x": -4131.045195999619,
+      "z": 5367.678539999919,
+      "heading": 99,
+      "latitude": 22.261529,
+      "longitude": 114.129906
+    },
+    "note": "Tree-lined concrete sidewalks pass ribbed stone buildings and a glazed blue link with diagonal structural braces."
+  },
+  {
+    "id": 72,
+    "road": "Stanley Village Road",
+    "spot": "Stanley New Street sitting-out area",
+    "file": "images/72-stanley-village-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Stanley_New_Street_Stanley_Village_Road_Sitting-out_Area_2024.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/3/30/Stanley_New_Street_Stanley_Village_Road_Sitting-out_Area_2024.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4032,
+    "height": 3024,
+    "sha256": "b52e1a897dd9b757ffa0c12be2c0530ebe5a61896071141d1390155d53ed40b1",
+    "view": {
+      "x": 4427.886149999838,
+      "z": 10080.108499999818,
+      "heading": 171,
+      "latitude": 22.218975,
+      "longitude": 114.212975
+    },
+    "note": "Low cast-concrete retaining walls hold dense planting by green globe lamps, railings and sand-colored flats."
+  },
+  {
+    "id": 73,
+    "road": "Big Wave Bay Road",
+    "spot": "Shek O Road turnoff",
+    "file": "images/73-big-wave-bay-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Big_Wave_Bay_Road_09-11-2026(1).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2a/Big_Wave_Bay_Road_09-11-2026(1).jpg",
+    "credit": "LN9267",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 5712,
+    "height": 4284,
+    "sha256": "99d9ef466d1fbf78d5559ec867f6a8df3be8b1a25753e6c94dd2f1f404c61c88",
+    "view": {
+      "x": 8115.369975999228,
+      "z": 8048.6939399999255,
+      "heading": 350.434,
+      "latitude": 22.237319,
+      "longitude": 114.248764
+    },
+    "note": "The hillside junction has exposed gray rock, narrow steel rails and a blue road diagram beside the trees."
+  },
+  {
+    "id": 74,
+    "road": "Chun Fai Road",
+    "spot": "Jardine’s Lookout residential bend",
+    "file": "images/74-chun-fai-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_CWB_Mid-Levels_%E5%A4%A7%E5%9D%91_Tai_Hang_%E6%B8%A3%E7%94%B8%E5%B1%B1_Jardine's_Lookout_%E6%98%A5%E6%9A%89%E9%81%93_Chun_Fai_Road_1715pm_March_2021_SS2_19.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/2/2f/HK_CWB_Mid-Levels_%E5%A4%A7%E5%9D%91_Tai_Hang_%E6%B8%A3%E7%94%B8%E5%B1%B1_Jardine's_Lookout_%E6%98%A5%E6%9A%89%E9%81%93_Chun_Fai_Road_1715pm_March_2021_SS2_19.jpg",
+    "credit": "Foang ZHCHU Minsam",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "8f91cb16ed04179c3ef6f74866a11e2e08c3623e7d10f91fadc72124cb93be3f",
+    "view": {
+      "x": 2390.1827319993417,
+      "z": 4058.5102599996726,
+      "heading": 286,
+      "latitude": 22.273351,
+      "longitude": 114.193198
+    },
+    "note": "A weathered rock wall divides closely spaced pale flats with protruding balconies above a tight bend."
+  },
+  {
+    "id": 75,
+    "road": "Caine Road",
+    "spot": "Mid-Levels residential podium",
+    "file": "images/75-caine-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_%E5%8D%8A%E5%B1%B1%E5%8D%80_Mid-levels_%E5%A0%85%E9%81%93_Caine_Road_January_2025_R12S_08.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7d/HK_%E5%8D%8A%E5%B1%B1%E5%8D%80_Mid-levels_%E5%A0%85%E9%81%93_Caine_Road_January_2025_R12S_08.jpg",
+    "credit": "ZEWIA dumlwp TELEAM",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 3000,
+    "height": 4000,
+    "sha256": "c9e0a136a60040cc6dc0ccd32a27a944c4f130f7504f7ddc7a32d127a884e401",
+    "view": {
+      "x": -1867.8003520004495,
+      "z": 3167.1639999997005,
+      "heading": 88,
+      "latitude": 22.2814,
+      "longitude": 114.151872
+    },
+    "note": "Dark stone pilasters surround deep bronze-colored window frames and teal glazing above the sloping sidewalk."
+  },
+  {
+    "id": 76,
+    "road": "Kwun Tong Road",
+    "spot": "Central Kwun Tong under the MTR",
+    "file": "images/76-kwun-tong-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Kwun_Tong_Road_name_board_25-09-2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/85/Kwun_Tong_Road_name_board_25-09-2026.jpg",
+    "credit": "LN9267",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 8064,
+    "height": 6048,
+    "sha256": "f8e57f233aea4d6c0fd3e44224fdf4ee2848a2fe34b261cb33892c11df04e0c6",
+    "view": {
+      "x": 5761.043076000139,
+      "z": -245.17836000023905,
+      "heading": 309,
+      "latitude": 22.312214,
+      "longitude": 114.225914
+    },
+    "note": "A concrete railway deck shades the carriageway and narrow silver pedestrian rails, beside a glazed crossing above street level."
+  },
+  {
+    "id": 77,
+    "road": "Lei Yue Mun Road",
+    "spot": "Lam Tin police station frontage",
+    "file": "images/77-lei-yue-mun-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_KTD_Kwun_Tong_Line_MTR_train_window_view_Lei_Yue_Mun_Road_Police_Station_August_2021_SS2.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/7b/HK_KTD_Kwun_Tong_Line_MTR_train_window_view_Lei_Yue_Mun_Road_Police_Station_August_2021_SS2.jpg",
+    "credit": "WOLOAWSZI Dimmar",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4128,
+    "height": 3096,
+    "sha256": "75da9a9f65973fae08e4c35bdbedad6df1b2baabbda45c384ca3b2a62fec73a8",
+    "view": {
+      "x": 6152.881377999179,
+      "z": 12.292140000046103,
+      "heading": 304,
+      "latitude": 22.309889,
+      "longitude": 114.229717
+    },
+    "note": "Dense horizontal window strips and pale concrete frames rise behind mature road trees and the elevated railway."
+  },
+  {
+    "id": 78,
+    "road": "Cape Collinson Road",
+    "spot": "Shek O Road hill junction",
+    "file": "images/78-cape-collinson-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Cape_Collinson_Road_14-09-2026(1).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/4/43/Cape_Collinson_Road_14-09-2026(1).jpg",
+    "credit": "LN9267",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 8064,
+    "height": 6048,
+    "sha256": "b719c36c4cfd2d34eddb34be818096d15ff57774a9b6fb50ad79730b64be5ff5",
+    "view": {
+      "x": 6203.780173999521,
+      "z": 5934.99956000004,
+      "heading": 59,
+      "latitude": 22.256406,
+      "longitude": 114.230211
+    },
+    "note": "The junction opens beside a moss-dark retaining slope, short white rails and dense trees on both sides of the bend."
+  },
+  {
+    "id": 79,
+    "road": "South Bay Road",
+    "spot": "South Bay Road Garden",
+    "file": "images/79-south-bay-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:South_Bay_Road_Garden_2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a8/South_Bay_Road_Garden_2026.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 5712,
+    "height": 4284,
+    "sha256": "e498dd290cc62cb68cbe59a66f63210c0026a0bf5e4d19059f7e7d0517af02ea",
+    "view": {
+      "x": 2904.3223920000105,
+      "z": 8106.167999999992,
+      "heading": 326,
+      "latitude": 22.2368,
+      "longitude": 114.198188
+    },
+    "note": "Green fence panels border a shaded garden path against an ivy-covered retaining wall."
+  },
+  {
+    "id": 80,
+    "road": "Hung Luen Road",
+    "spot": "Whampoa Garden footbridge",
+    "file": "images/80-hung-luen-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_KCD_%E7%B4%85%E7%A3%A1_Hung_Hom_%E7%B4%85%E9%B7%A5%E9%81%93_Hung_Luen_Road_%E9%BB%83%E5%9F%94%E8%8A%B1%E5%9C%92_Whampoa_Garden_%E8%88%B9%E6%99%AF%E8%A1%97_Shung_King_Street_footbridge_May_2026_R12S_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/be/HK_KCD_%E7%B4%85%E7%A3%A1_Hung_Hom_%E7%B4%85%E9%B7%A5%E9%81%93_Hung_Luen_Road_%E9%BB%83%E5%9F%94%E8%8A%B1%E5%9C%92_Whampoa_Garden_%E8%88%B9%E6%99%AF%E8%A1%97_Shung_King_Street_footbridge_May_2026_R12S_02.jpg",
+    "credit": "WMboeOO PPYEE",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4000,
+    "height": 3000,
+    "sha256": "8b00080eafc25d9f0bc6e463cc3fbe9bf5f3e7ea5e40426c14ae6a03bd8d5320",
+    "view": {
+      "x": 1897.8862799991641,
+      "z": 747.0520399999664,
+      "heading": 121,
+      "latitude": 22.303254,
+      "longitude": 114.18842
+    },
+    "note": "Pale residential towers sit above a green-trimmed footbridge and a low stone edge with palms."
+  },
+  {
+    "id": 81,
+    "road": "Sung Wong Toi Road",
+    "spot": "To Kwa Wan approach to Kai Tak",
+    "file": "images/81-sung-wong-toi-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Sung_Wong_Toi_Road_2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/f/fb/Sung_Wong_Toi_Road_2026.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4096,
+    "height": 3072,
+    "sha256": "a1529a4d7a824a5508cd4d8df9e71e216f72512042b47b111a9f4700e2daee18",
+    "view": {
+      "x": 2046.0491719999243,
+      "z": -1566.4173000003034,
+      "heading": 296,
+      "latitude": 22.324145,
+      "longitude": 114.189858
+    },
+    "note": "A broad road runs from deep commercial canopies toward tree cover and midrise buildings in green scaffold netting."
+  },
+  {
+    "id": 82,
+    "road": "Hoi Wang Road",
+    "spot": "Olympian City footbridge",
+    "file": "images/82-hoi-wang-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Hoi_Wang_Road_2026.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/df/Hoi_Wang_Road_2026.jpg",
+    "credit": "Tombus20032000",
+    "licenses": [
+      {
+        "name": "CC BY-SA 4.0",
+        "url": "https://creativecommons.org/licenses/by-sa/4.0"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4096,
+    "height": 3072,
+    "sha256": "47c2aee35fa03c8311810fd5a8e80c00a586aa9121faae2495076eb110952109",
+    "view": {
+      "x": -615.6281500006701,
+      "z": -583.2675799999901,
+      "heading": 168,
+      "latitude": 22.315267,
+      "longitude": 114.164025
+    },
+    "note": "A cream enclosed footbridge spans a divided street framed by clipped hedges and brown-blue apartment towers."
+  },
+  {
+    "id": 83,
+    "road": "Shing Kai Road",
+    "spot": "Kai Tak Sports Park frontage",
+    "file": "images/83-shing-kai-road.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:HK_KCD_Kai_Tak_Development_Shing_Kai_Road_n_Kai_Tak_Sports_Park_10am_October_2026_N13P_02.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e4/HK_KCD_Kai_Tak_Development_Shing_Kai_Road_n_Kai_Tak_Sports_Park_10am_October_2026_N13P_02.jpg",
+    "credit": "BUGEE TIANM",
+    "licenses": [
+      {
+        "name": "CC0",
+        "url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      }
+    ],
+    "type": "Commons original",
+    "width": 4080,
+    "height": 3060,
+    "sha256": "6f1584b546eedc085ea84d22e0cd153e84bc5925fd3a281532ce939d08cf951a",
+    "view": {
+      "x": 3148.3069040004375,
+      "z": -1695.9831000001193,
+      "heading": 67,
+      "latitude": 22.325315,
+      "longitude": 114.200556
+    },
+    "note": "Pale block paving lines the approach to the broad divided boulevard, with a lavender stadium shell behind trees."
+  }
+]

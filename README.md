@@ -86,6 +86,8 @@ To regenerate, finish the road, tunnel and eastern land passes first. Keep `raw.
 
 ## Visual references
 
+The [offline photo archive](references/roads/README.md) pairs each of the 83 road profiles with a local photo. Use it for visual reviews and run `node references/roads/check.mjs` to verify the files. The photos stay out of the deployed game.
+
 Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road from a nearby lane. Use the arrows to switch roads and the photo link to compare the source. Driving switches back to your normal camera. Direct links work by road name, for example `/?road=Nathan%20Road`.
 
 The 83 photo stops include 35 more geotagged Wikimedia Commons views. Each uses a representative view of a section or adjoining landmark. The profiles control facade treatments, signs, vegetation, roadside fixtures and selected structures. Views and buildings are approximate, and photos span different years. The complete reference list is in `dist/credits.txt`.
