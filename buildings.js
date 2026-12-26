@@ -1,7 +1,7 @@
 import {nightFactor} from './world.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
-import { profileFor } from './photo-roads.js';
+import { districtProfileAt, profileFor } from './photo-roads.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -561,6 +561,11 @@ function roadIndex(roads) {
         best = {clearance, profile: segment.profile, limitedAccess: segment.limitedAccess,deckMargin};
       }
     }
+    if (best && !best.profile && !best.limitedAccess && best.clearance < 18) {
+      const roadHeight = terrainHeight(x, z);
+      best.profile = districtProfileAt(x, z, profile =>
+        Math.abs(terrainHeight(profile.x, profile.z) - roadHeight) < 42);
+    }
     return best;
   };
 }
@@ -847,7 +852,9 @@ function drawBuilding(batch, building, details) {
   for (const edge of edges) {
     if (edge.length < .09) continue;
     const {road, columns, tile, storefront, profile, facade, floorCount, floorHeight} = edge;
-    const wall = profile?.wallColor ?? tint;
+    const wall = profile?.district
+      ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .64).getHex()
+      : profile?.wallColor ?? tint;
     const glazing = profile?.glassColor;
     const officeFacade = facade.relief === 'glass';
     if (!details) {
@@ -865,7 +872,7 @@ function drawBuilding(batch, building, details) {
       }
     }
     if (storefront) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
-    if (details && road && road.clearance < (profile ? 17 : 8.5)) {
+    if (details && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (height > 8 && area >= 35) {
         relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));

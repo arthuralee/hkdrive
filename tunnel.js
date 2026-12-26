@@ -35,9 +35,17 @@ export function crossing(scene,data){
    let m=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshBasicMaterial({color:0x4aff85,side:T.DoubleSide}));m.rotation.y=-a;m.position.set(X-.095*Math.sin(a),y+5.15,Z+.095*Math.cos(a));mouths.add(m)
   }
  }
- for(const r of data.roads.filter(r=>r.tunnel&&!r.bore)){
+ const harbour=data.roads.filter(r=>r.tunnel&&!r.bore),harbourJoins=new Map()
+ for(const r of harbour)for(const p of [r.p[0],r.p.at(-1)]){
+  harbourJoins.set(p.join(),Math.max(harbourJoins.get(p.join())||0,r.w))
+ }
+ for(const r of harbour){
   for(let i=1;i<r.p.length;i++){
-   let [x,z]=r.p[i-1],[X,Z]=r.p[i],len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,a=Math.atan2(dx,-dz),half=r.w/2+.43
+   let [x,z]=r.p[i-1],[X,Z]=r.p[i],len=Math.hypot(X-x,Z-z),dx=(X-x)/len,dz=(Z-z)/len,a=Math.atan2(dx,-dz)
+   const width=r.w,from=harbourJoins.get(r.p[0].join()),to=harbourJoins.get(r.p.at(-1).join())
+   const prior=r.p.slice(1,i).reduce((sum,p,j)=>sum+Math.hypot(p[0]-r.p[j][0],p[1]-r.p[j][1]),0)
+   const following=r.p.slice(i+1).reduce((sum,p,j)=>sum+Math.hypot(p[0]-r.p[i+j][0],p[1]-r.p[i+j][1]),0)
+   const halfAt=t=>.68+Math.max(width,width+(from-width)*Math.max(0,1-(prior+t)/48),width+(to-width)*Math.max(0,1-(following+len-t)/48))/2
    const floor=station=>boreHeight(x+dx*station,z+dz*station)-.155
    const elevations=new Map()
    function elevation(station){
@@ -51,6 +59,7 @@ export function crossing(scene,data){
    const n=Math.max(1,Math.ceil(len/12))
    for(let j=0;j<n;j++){
     let l=len/n,t=(j+.5)*l,base=0x605951
+    const half=Math.max(halfAt(t-l/2),halfAt(t+l/2))
     piece(0,.14,t,half*2,.12,l+.12,base)
     piece(0,5.76,t,half*2+.6,.36,l+.55,0x262727)
     for(let side of [-1,1]){
@@ -75,6 +84,7 @@ export function crossing(scene,data){
     piece(0,5.49,t,.23,.12,l*.96,0xf3fbff)
    }
    if(z<1100&&dz>0||z>2900&&dz<0){
+    const half=halfAt(0)
     banner(x-dx*20.54,z-dz*20.54,a,floor(-20.54))
     piece(0,6.52,-20,half*2+1.8,1.87,.95,0xc7c4b6,mouths)
     for(let side of [-1,1]){
@@ -97,11 +107,18 @@ export function crossing(scene,data){
  return (p,n,world,traffic)=>{
   const under=!!n?.e.r.tunnel
   const active=n?.e.r.bore
-  const core=under&&!active&&p.z>1119&&p.z<2891
+  const selected=hillside.get(active)
+  const core=selected?.restored?selected.portals.every(({x,z})=>Math.hypot(p.x-x,p.z-z)>16):
+   under&&!active&&p.z>1119&&p.z<2891
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
-  for(const [id,{tube,portals}] of hillside){
-   tube.visible=id===active||portals.some(({x,z})=>Math.hypot(p.x-x,p.z-z)<170)
+  for(const [id,{tube,mouths,portals,restored}] of hillside){
+   tube.visible=id===active||(!core&&portals.some(({x,z})=>Math.hypot(p.x-x,p.z-z)<(restored?85:170)))
+   mouths.visible=tube.visible
+   if(tube.visible){
+    for(const mesh of tube.children)if(mesh.userData.concealed)mesh.visible=id===active
+    for(const portal of mouths.children)for(const mesh of portal.children)if(mesh.userData.concealed)mesh.visible=id===active
+   }
   }
   for(let q of traffic.cars){
    q.model.visible=q.e.r.bore?hillside.get(q.e.r.bore).tube.visible:

@@ -1,3 +1,4 @@
+import {fixture as makeProp,bindRange} from './breakaway.js'
 import {phase} from './signals.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
@@ -190,6 +191,7 @@ function at(road, s, offset = 0) {
 
 function makeGeometryBatches(group, clip) {
   const batches = new Map();
+  let prop=null;
   const colors = new Map();
   const paint = new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
   const fixture = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -202,7 +204,7 @@ function makeGeometryBatches(group, clip) {
   function face(material, points, hex = 0xffffff, uv, normal, indices) {
     const centerX = points.reduce((sum, p) => sum + p[0], 0) / points.length;
     const centerZ = points.reduce((sum, p) => sum + p[2], 0) / points.length;
-    if(clip&&!clip(centerX,centerZ))return;
+    if(clip&&!clip(prop?.x??centerX,prop?.z??centerZ))return;
     const tileX = Math.floor(centerX / TILE) * TILE;
     const tileZ = Math.floor(centerZ / TILE) * TILE;
     const id = `${tileX}:${tileZ}:${material.id}`;
@@ -251,6 +253,11 @@ function makeGeometryBatches(group, clip) {
       if (uv) batch.uv.push(...uv[i]);
       if (!indices && i >= 2) batch.idx.push(first, first + i - 1, first + i);
     }
+    if(prop){
+      const spans=batch.spans??=[],prev=spans.at(-1)
+      if(prev?.item===prop&&prev.last===first)prev.last+=points.length
+      else spans.push({item:prop,first,last:first+points.length})
+    }
     if (indices) for (const index of indices) batch.idx.push(first + index);
   }
 
@@ -266,6 +273,7 @@ function makeGeometryBatches(group, clip) {
       geometry.computeBoundingSphere();
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(tileX, 0, tileZ);
+      for(const r of batch.spans||[])bindRange(mesh,r.item,r.first,r.last)
       mesh.receiveShadow = material !== glows;
       mesh.castShadow = material === fixture;
       if (material === fixture) mesh.userData.solid = true;
@@ -275,7 +283,7 @@ function makeGeometryBatches(group, clip) {
     batches.clear();
   }
 
-  return {face, paint, fixture, glows, flush};
+  return {face, paint, fixture, glows, flush, mark(item){prop=item}};
 }
 
 function makeIllustrator(draw) {
@@ -357,7 +365,7 @@ function makeIllustrator(draw) {
     face(glows, points, color);
   }
 
-  return {flat, stripe, roadStripe, box, rod, lens};
+  return {flat, stripe, roadStripe, box, rod, lens, mark:draw.mark};
 }
 
 function drawRoads(net, art) {
@@ -562,6 +570,7 @@ function streetSigns(draw, art) {
     const ground = terrainHeight(p.x, p.z);
     const level = ground + 2.25;
     const {material, uv} = artFor(road);
+    draw.mark(makeProp('sign',p,ground+SIDEWALK))
     art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, level + 0.16), 0.042, 0.041, POLE);
     art.box(p, level, 0.043, width, height, SIGNAL);
     for (const dir of [1, -1]) {
@@ -570,6 +579,7 @@ function streetSigns(draw, art) {
       draw.face(material, [point(left.x, left.z, level), point(right.x, right.z, level),
         point(right.x, right.z, level + height), point(left.x, left.z, level + height)], undefined, uv);
     }
+    draw.mark(null)
   };
 }
 
@@ -636,6 +646,7 @@ function makeFurniture(net, art) {
       const endHeight = terrainHeight(ends[1].x, ends[1].z);
       const grade = c => startHeight + (endHeight - startHeight) *
         ((c.x - ends[0].x) * d.x + (c.z - ends[0].z) * d.z) / l;
+      art.mark(makeProp('rail',middle,grade(middle)+SIDEWALK))
       art.box(base, 1.13, l, 0.045, 0.042, coat, grade);
       art.box(base, 0.46, l, 0.035, 0.034, coat, grade);
       for (let i = 0; i <= 12; ++i) {
@@ -649,6 +660,7 @@ function makeFurniture(net, art) {
           art.rod(point(column.x, column.z, ground + 0.48), point(column.x, column.z, ground + 1.135), 0.015, 0.015, coat, 4);
         }
       }
+      art.mark(null)
     }
   }
 
@@ -678,7 +690,14 @@ function makeFurniture(net, art) {
     art.box(face, y + 0.67, 0.015, 0.105, 0.08, 0xd2bc65);
   }
 
-  return {reserve, signal, railing, lamp, utility};
+  function wrap(fn,type){
+    return (p,...args)=>{
+      art.mark(makeProp(type,p,terrainHeight(p.x,p.z)+SIDEWALK))
+      fn(p,...args)
+      art.mark(null)
+    }
+  }
+  return {reserve, signal:wrap(signal,'signal'), railing, lamp:wrap(lamp,'lamp'), utility:wrap(utility,'cabinet')};
 }
 
 function decorateJunctions(net, art, furniture, slow, streetPlate) {

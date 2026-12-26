@@ -1,8 +1,9 @@
 import kowloon from './photos-kowloon.js'
 import island from './photos-island.js'
 import south from './photos-south.js'
+import surveys from './photos-survey.js'
 
-export const profiles=[...kowloon,...island,...south].map((p,index)=>({
+export const profiles=[...kowloon,...island,...south,...surveys].map((p,index)=>({
  ...p,index,
  has:name=>p.features.includes(name),
  wallColor:parseInt(p.wall.slice(1),16),
@@ -11,6 +12,38 @@ export const profiles=[...kowloon,...island,...south].map((p,index)=>({
 }))
 const lookup=new Map(profiles.map(p=>[p.road,p]))
 export const profileFor=name=>lookup.get(name)
+
+// The nearby streets share a palette and small facade details. Keep
+// photograph-specific structures and signs on their surveyed corridor.
+const districtDetails=new Set(['ac','awnings','balconies','bands','blades','fins','louvers','stone'])
+const districtCell=280
+const districts=new Map()
+for(const profile of profiles){
+ if(profile.style==='express'||profile.style==='industrial')continue
+ const terrain=profile.style==='mountain'||profile.style==='coastal'
+ const reach=profile.reach??(terrain?610:380)
+ const features=profile.features.filter(feature=>districtDetails.has(feature))
+ const district={...profile,features,has:name=>features.includes(name),reach,district:true}
+ for(let col=Math.floor((profile.x-reach)/districtCell);col<=Math.floor((profile.x+reach)/districtCell);col++){
+  for(let row=Math.floor((profile.z-reach)/districtCell);row<=Math.floor((profile.z+reach)/districtCell);row++){
+   const key=`${col},${row}`
+   if(!districts.has(key))districts.set(key,[])
+   districts.get(key).push(district)
+  }
+ }
+}
+
+export function districtProfileAt(x,z,accept){
+ const candidates=districts.get(`${Math.floor(x/districtCell)},${Math.floor(z/districtCell)}`)
+ let best=null,bestDistance=Infinity
+ for(const profile of candidates||[]){
+  const distance=(x-profile.x)**2+(z-profile.z)**2
+  if(distance>=profile.reach**2||distance>=bestDistance||accept&&!accept(profile))continue
+  best=profile
+  bestDistance=distance
+ }
+ return best
+}
 
 // Snap each reference to a legal lane on the named road. Opposite carriageways
 // can be metres apart and the photographer may have been on the pavement.

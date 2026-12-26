@@ -1,3 +1,4 @@
+import {fixture,bindObject} from './breakaway.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 
@@ -188,6 +189,8 @@ function roadSign(group, point, segments, profile, gantry) {
     drawBoard(sign, profile, 'gantry', Math.min(8.1, Math.max(4.6, point.width * .72)), 2.0, 0, underside + .67)
   } else {
     drawBoard(sign, profile, shop ? 'shop' : 'wayfinding', shop ? 3.6 : 3.1, 1.22, supports[0].offset, underside + .47)
+    const {x,z}=supports[0],item=fixture('sign',{x,z},height(x,z))
+    sign.traverse(m=>{if(m.isMesh)bindObject(m,item)})
   }
 }
 
@@ -237,10 +240,13 @@ export function roadside(world, data, stops) {
         const edge = shoulder(point, segments, 1, 1.6)
         if (!edge) continue
         const y = height(edge.x, edge.z)
+        const start=group.children.length
         part(group, metal, unitPole, [.32, 9.8, .32], [edge.x, y + 4.9, edge.z], true)
         const arm = part(group, metal, unitBox, [1.55, .15, .2], [edge.x, y + 9.65, edge.z])
         arm.rotation.y = Math.atan2(-point.dx, -point.dz)
         part(group, amber, unitBox, [.3, .08, .29], [edge.x + point.dz * .65, y + 9.56, edge.z - point.dx * .65])
+        const item=fixture('mast',edge,y)
+        for(const m of group.children.slice(start))bindObject(m,item)
       }
     }
   }

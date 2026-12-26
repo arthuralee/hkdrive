@@ -11,12 +11,13 @@ export function seat(model,p,under){
  const ground=under&&!p.e?boreHeight:floorFor(p.e)
  const dx=Math.cos(p.ang)*.86,dz=Math.sin(p.ang)*.86
  let camber=(ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/1.72
- let tilt=incline(p,ground,p.kind==='bus'?3.2:1.45)
+ const axle=p.spec?.wheelbase?p.spec.wheelbase/2:p.kind==='bus'?3.2:1.45
+ let tilt=incline(p,ground,axle)
  // The two axles can straddle a ramp seam. Use their support plane where
  // the lane rises away from a sag, preserving chassis clearance at a crest.
  let y=ground(p.x,p.z)+(under?.045:p.e?.r.deck?.035:0)
  if(!under){
-  const d=p.kind==='bus'?3.2:1.45,a=Math.sin(p.ang)*d,b=-Math.cos(p.ang)*d
+  const d=axle,a=Math.sin(p.ang)*d,b=-Math.cos(p.ang)*d
   // Evaluate all four contact patches, including diagonal grade changes
   // across the two terrain triangles under each axle.
   const fr=ground(p.x+a+dx,p.z+b+dz),fl=ground(p.x+a-dx,p.z+b-dz)

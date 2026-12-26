@@ -13,11 +13,12 @@ function alignment(road){
  let length=0
  const segments=road.p.slice(1).map(([x,z],i)=>{
   const [ax,az]=road.p[i],len=Math.hypot(x-ax,z-az)
-  const section={x:ax,z:az,dx:(x-ax)/len,dz:(z-az)/len,s:length,len}
+  const section={x:ax,z:az,dx:(x-ax)/len,dz:(z-az)/len,s:length,len,index:i}
   length+=len
   return section
  })
- const portals=road.portals.map(({approach,outside,deck},i)=>{
+ const portals=road.portals.map(({approach,outside,deck,end},i)=>{
+  i=end??i
   const [x,z]=i?road.p.at(-1):road.p[0]
   const e=i?segments.at(-1):segments[0],dir=i?-1:1
   const dx=e.dx*dir,dz=e.dz*dir
@@ -28,8 +29,13 @@ function alignment(road){
   return {x,z,dx,dz,y,slope,approach,entry:i===0,deck:!!deck}
  })
  const [start,end]=portals
- const grade=(end.y-start.y)/length,ease=140
- function elevation(s){
+ const grade=road.profile?0:(end.y-start.y)/length,ease=140
+ function elevation(s,section){
+  if(road.profile){
+   const e=section??segments.find(e=>s<=e.s+e.len)??segments.at(-1)
+   const i=e.index,t=(s-e.s)/e.len
+   return road.profile[i]+t*(road.profile[i+1]-road.profile[i])
+  }
   if(s<=0)return start.y+s*start.slope
   if(s>=length)return end.y+(length-s)*end.slope
   if(s<ease)return blend(start.y,start.y+grade*ease,start.slope,grade,s,ease)
@@ -41,15 +47,15 @@ function alignment(road){
   // southern approach, including crossfall under the front and rear axles.
   for(const mouth of portals){
    const inward=(x-mouth.x)*mouth.dx+(z-mouth.z)*mouth.dz
-   if(inward<0)return mouth.deck?mouth.y+inward*mouth.slope:height(x,z)
+   if(inward<0&&(!road.profile||Math.hypot(x-mouth.x,z-mouth.z)<14))return mouth.deck?mouth.y+inward*mouth.slope:height(x,z)
   }
-  let best=Infinity,s=0
+  let best=Infinity,s=0,section
   for(const e of segments){
    const t=limit((x-e.x)*e.dx+(z-e.z)*e.dz,0,e.len)
    const d=(e.x+t*e.dx-x)**2+(e.z+t*e.dz-z)**2
-   if(d<best){best=d;s=e.s+t}
+   if(d<best){best=d;s=e.s+t;section=e}
   }
-  return elevation(s)
+  return elevation(s,section)
  }
  const result={segments,portals,length,elevation,floor}
  cache.set(road,result)

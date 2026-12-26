@@ -12,6 +12,11 @@ export function driveState(){
 // Use hysteresis so the transmission doesn't hunt at a gear boundary.
 export function transmission(d,player,forward,reverse,hand,dt){
  const kph=Math.abs(player.v)*3.6,back=player.v<-.15
+ if(player.spec?.id==='ev'){
+  d.gear=player.gear=1;d.shift=0;d.rpm=900
+  d.load=lerp(d.load,Number(!!(!hand&&(back?reverse:forward))),1-Math.exp(-dt*8))
+  return false
+ }
  const throttle=!!(!hand&&(back?reverse:forward))
  d.lock=Math.max(0,d.lock-dt)
  d.shift=Math.max(0,d.shift-dt)
@@ -80,6 +85,8 @@ export function soundStage(ctx,assets){
    set(node.gain,level,tau);set(src.playbackRate,rate,.035)
   }
  }
+ const motor=ctx.createOscillator(),driveGain=gain(bus)
+ motor.type='sine';motor.connect(driveGain);motor.start()
  const buffers={},loops={}
  const exhaust=filter('lowpass',2800);exhaust.connect(bus)
  const ready=Promise.all(clips.map(async name=>{
@@ -177,11 +184,14 @@ export function soundStage(ctx,assets){
  }
  const quick=ticks(8),slow=ticks(1.2)
  function update(p,d,cars,trams,angle,under,view,brake,hand,dt,signals=[],time=0){
-  const speed=Math.abs(p.v),rpm=d.rpm,load=d.load,now=ctx.currentTime
+  const electric=p.spec?.id==='ev',heavy=p.spec?.len>6
+  const speed=Math.abs(p.v),rpm=d.rpm*(heavy?.68:1),load=electric?0:d.load,now=ctx.currentTime
+  set(motor.frequency,125+speed*29,.025)
+  set(driveGain.gain,electric?(.015+.035*d.load)*fade(speed/2):0)
   const low=fade((rpm-1040)/650),high=fade((rpm-2050)/1260)
   const cut=1-.64*fade(d.shift/.12)
   const level=(.29+.42*load)*cut*(view===1?.83:1)
-  loops.idle?.(Math.sqrt(1-low)*(.28+.13*load),clamp(rpm/1020,.75,1.66))
+  loops.idle?.(electric?0:Math.sqrt(1-low)*(.28+.13*load),clamp(rpm/1020,.75,1.66))
   loops.cruise?.(Math.sqrt(low*(1-high))*level,clamp(rpm/1490,.66,2.23))
   loops.power?.(Math.sqrt(high)*level*.88,clamp(rpm/4695,.43,1.5))
   set(exhaust.frequency,(view===1?.66:1)*(920+rpm*.38+load*3600),.07)

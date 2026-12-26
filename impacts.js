@@ -96,5 +96,9 @@ export function resolveImpact(p, q, touching) {
   const iz = nz * normalImpulse + tz * frictionImpulse;
   applyImpulse(p, -ix, -iz, px, pz, pMass, pInertia);
   applyImpulse(q, ix, iz, qx, qz, qMass, qInertia);
+  if(p.onImpact){
+    const s=Math.sin(p.ang),c=Math.cos(p.ang)
+    p.onImpact(Math.hypot(ix,iz)*pMass,{x:c*px+s*pz,y:.74,z:-s*px+c*pz},'vehicle')
+  }
   return closing;
 }

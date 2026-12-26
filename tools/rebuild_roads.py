@@ -8,5 +8,10 @@ for stage in [
     ["tools/bridge_links.py"],
     ["tools/flyover_vertical.py", "data.json", "terrain.bin", "data.json", "terrain.bin"],
     ["tools/aberdeen.py"], ["tools/approaches.py"], ["tools/kornhill.py"],
+    ["tools/tunnels.py"], ["tools/tunnel_fit.py"],
+    ["tools/tunnel_paving.py", "data.json", "terrain.bin", "paved.tmp.json"],
 ]:
     subprocess.run([sys.executable, *stage], check=True)
+
+from pathlib import Path
+Path("paved.tmp.json").replace("data.json")

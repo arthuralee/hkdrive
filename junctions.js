@@ -1,3 +1,4 @@
+import {fixture,bindRange} from './breakaway.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
 
@@ -300,6 +301,7 @@ function middleRoadFlag(add) {
 }
 
 function batches(group) {
+  let item=null
   const tiles = new Map();
   const solid = new THREE.MeshLambertMaterial();
   const glass = new THREE.MeshLambertMaterial({transparent: true, opacity: 0.39, depthWrite: false});
@@ -316,7 +318,7 @@ function batches(group) {
   function box(p, y, length, height, width, hex, transparent = false, roll = 0, pitch = 0) {
     const t = tile(p), material = transparent ? glass : solid;
     if (!t.boxes.has(material)) t.boxes.set(material, []);
-    t.boxes.get(material).push({p, y, length, height, width, hex, roll, pitch});
+    t.boxes.get(material).push({p, y, length, height, width, hex, roll, pitch,item});
   }
 
   function beam(a, y1, b, y2, thickness, hex, width = thickness) {
@@ -334,6 +336,7 @@ function batches(group) {
     const rise = (flip ? -1 : 1) * w / 2 * Math.tan(pitch);
     const left = [a.x, y - h / 2 - rise, a.z], right = [b.x, y - h / 2 + rise, b.z];
     const topLeft = [a.x, y + h / 2 - rise, a.z], topRight = [b.x, y + h / 2 + rise, b.z];
+    if(item)(t.faces.get(entry.material).spans??=[]).push([item,pos.length/3])
     pos.push(...left, ...right, ...topRight, ...left, ...topRight, ...topLeft);
     const {u, v, U, V} = entry;
     uv.push(u, v, U, v, U, V, u, v, U, V, u, V);
@@ -351,16 +354,19 @@ function batches(group) {
           dummy.scale.set(length, height, width);
           dummy.updateMatrix();
           mesh.setMatrixAt(i, dummy.matrix);
+          bindRange(mesh,parts[i].item,i,i+1)
           mesh.setColorAt(i, color.setHex(hex));
         }
         mesh.receiveShadow = material === solid;
         mesh.name="Transit";mesh.userData.solid=true;chunk.add(mesh);
       }
-      for (const [material, {pos, uv}] of t.faces) {
+      for (const [material, {pos, uv, spans}] of t.faces) {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-        chunk.add(new THREE.Mesh(geometry, material));
+        const face = new THREE.Mesh(geometry, material)
+        for(const [prop,i] of spans||[])bindRange(face,prop,i,i+6)
+        chunk.add(face);
       }
       t.boxes.clear();
       t.faces.clear();
@@ -377,7 +383,7 @@ function batches(group) {
       for (const t of tiles.values()) t.chunk.visible = Math.abs(x - t.x) < range && Math.abs(z - t.z) < range;
     };
   }
-  return {box, beam, sign, flush};
+  return {box, beam, sign, flush, mark(value){item=value}};
 }
 
 function stationFor(exit, stations) {
@@ -470,6 +476,7 @@ function entrance(art, atlas, map, exit, stations, registry) {
   }
   if (markerSite) {
     const p = markerSite;
+    art.mark(fixture("sign",p,grade(p)+SIDEWALK))
     const markerArt = atElevation(art, grade(p));
     markerArt.box(p, SIDEWALK + 1.39, 0.115, 2.78, 0.105, STEEL);
     markerArt.box(p, SIDEWALK + 0.065, 0.24, 0.13, 0.23, DARK_STEEL);
@@ -480,6 +487,7 @@ function entrance(art, atlas, map, exit, stations, registry) {
       markerArt.sign(at(p, 0, 0.052), 2.31, 1.15, 0.2875, plaque);
       markerArt.sign(at(p, 0, -0.052), 2.31, 1.15, 0.2875, plaque, true);
     }
+    art.mark(null)
   }
   if (!portal) return;
 
@@ -554,6 +562,7 @@ function busStop(art, atlas, map, stop, knownShelters, signs, shelters) {
   const circular = !citybus && stop.name === 'Middle Road Tsim Sha Tsui';
   const zh = stop.zh || (curb.edge.name && stop.name?.includes(curb.edge.name) ? curb.edge.zh : undefined);
   const flag = circular ? middleRoadFlag(atlas) : busSign(atlas, {...stop, zh}, citybus);
+  art.mark(fixture("stop",p,grade(p)+SIDEWALK))
   const stopArt = atElevation(art, grade(p));
   const w = circular ? 0.76 : 0.62, h = circular ? 0.95 : 0.827;
   stopArt.box(p, SIDEWALK + 1.03, 0.088, 2.06, 0.088, citybus ? 0x24456b : STEEL);
@@ -562,6 +571,7 @@ function busStop(art, atlas, map, stop, knownShelters, signs, shelters) {
   stopArt.sign(at(p, 0, 0.049), 2.17, w, h, flag);
   stopArt.sign(at(p, 0, -0.049), 2.17, w, h, flag, true);
 
+  art.mark(null)
   const hasShelter = stop.shelter === 'yes' || stop.shelter === true || nearby(knownShelters, p, 12);
   const majorStop = /Nathan Road|Salisbury Road|Hennessy Road|Des Voeux Road Central|Queensway|Gloucester Road/.test(curb.edge.name || '');
   if ((!hasShelter && (stop.shelter === 'no' || !majorStop || !stop.name)) || nearby(shelters, p, 22)) return;
@@ -604,14 +614,16 @@ function bridgeStyle(p, bridge) {
   const mong = p.z > -1400 && p.z < -1120 && p.x > -155 && p.x < 160;
   const wanchai = p.z > 3070 && p.z < 3730 && p.x > -550 && p.x < 1100;
   const central = p.z > 2710 && p.z < 3280 && p.x > -1750 && p.x < -570;
+  // Harmony Road footbridge seen from Siu Sai Wan Road in the photo guide.
+  const harmony = p.x > 8105 && p.x < 8178 && p.z > 5121 && p.z < 5205;
   const truss = tse;
   return {
     roofed: bridge.covered === 'yes' || bridge.covered === true || (bridge.covered !== 'no' && (tse || wanchai)),
-    roof: tse ? 0x547a68 : mong ? 0x3f6158 : central ? 0xb9bfba : 0xa9b0a8,
-    deck: central ? 0x929d9a : CONCRETE,
-    trim: truss ? 0xd7d9d4 : mong ? 0xb39b8e : wanchai ? 0xb8bdad : 0x9ea7a4,
-    handrail: central ? 0x93a5a8 : 0x717e78,
-    truss, glazed: tse || central,
+    roof: harmony ? 0xd0d0cb : tse ? 0x547a68 : mong ? 0x3f6158 : central ? 0xb9bfba : 0xa9b0a8,
+    deck: harmony ? 0x85898f : central ? 0x929d9a : CONCRETE,
+    trim: harmony ? 0xc1c2bc : truss ? 0xd7d9d4 : mong ? 0xb39b8e : wanchai ? 0xb8bdad : 0x9ea7a4,
+    handrail: harmony ? 0xd0d1ca : central ? 0x93a5a8 : 0x717e78,
+    truss, glazed: tse || central, horizontalRails: harmony,
   };
 }
 
@@ -674,7 +686,11 @@ function bridgeSpan(art, map, supports, span, width, clearance, style) {
       deckArt.box(edge, y - 0.03, deck, 0.20, 0.12, style.trim);
       deckArt.box(edge, y + 1.06, deck, 0.055, 0.066, style.handrail);
       deckArt.box(edge, y + 0.26, deck, 0.045, 0.046, style.handrail);
-      if (style.glazed) deckArt.box(edge, y + 0.62, deck - 0.04, 0.81, 0.042, 0x6f9590, true);
+      if (style.horizontalRails) {
+        deckArt.box(edge, y + 0.55, deck, 0.038, 0.042, style.handrail);
+        deckArt.box(edge, y + 0.80, deck, 0.038, 0.042, style.handrail);
+        deckArt.box(at(edge, 0, 0), y + 0.60, 0.045, 0.91, 0.045, style.handrail);
+      } else if (style.glazed) deckArt.box(edge, y + 0.62, deck - 0.04, 0.81, 0.042, 0x6f9590, true);
       else {
         deckArt.sign(at(edge, 0, 0.012), y + 0.65, interval, 0.80, style.rails);
         deckArt.sign(at(edge, 0, -0.012), y + 0.65, interval, 0.80, style.rails, true);

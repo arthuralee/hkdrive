@@ -1,3 +1,4 @@
+import {fell} from './breakaway.js'
 import * as T from 'three'
 import {MeshBVH,ExtendedTriangle} from 'three-mesh-bvh'
 import {height} from './elevation.js'
@@ -16,9 +17,13 @@ function tree(vertices,indirect=false){
  return new MeshBVH(g,{maxLeafTris:5,indirect})
 }
 const a=new T.Vector3(),b=a.clone(),c=a.clone(),matrix=new T.Matrix4(),instance=matrix.clone()
-function collect(mesh,output,transform,x,z,r,y,vehicle=false){
+function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId){
  const g=mesh.geometry,pos=g.attributes.position,ix=g.index
  const n=ix?ix.count:pos.count
+ const spans=mesh.userData?.fragile
+ const fixed=mesh.userData?.fragileItem||spans&&instanceId!=null&&spans.find(t=>t.first===instanceId)?.item
+ if(fixed?.broken)return
+ let j=0
  for(let i=0;i<n;i+=3){
   a.fromBufferAttribute(pos,ix?ix.getX(i):i).applyMatrix4(transform)
   b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1).applyMatrix4(transform)
@@ -28,6 +33,13 @@ function collect(mesh,output,transform,x,z,r,y,vehicle=false){
      Math.min(a.y,b.y,c.y)>y+r||Math.max(a.y,b.y,c.y)<y-r)continue
   // Rolling contact is resolved by the tyre solver, not a rigid rim.
   if(vehicle&&g.userData.rolling?.some(([start,end])=>i>=start&&i<end))continue
+  if(fragile&&(fixed||spans&&instanceId==null)){
+   const k=ix?ix.getX(i):i
+   while(spans&&j<spans.length&&spans[j].last<=k)j++
+   const item=fixed||(spans?.[j]?.first<=k&&spans[j].item)
+   if(item?.broken)continue
+   if(item)fragile.set(output.length/9,item)
+  }
   output.push(a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z)
  }
 }
@@ -43,7 +55,7 @@ function chassis(model){
 const neutral=new T.Object3D()
 const trunk=new T.CylinderGeometry(1,1,1,8)
 const m=new T.Matrix4(),sphere=new T.Sphere()
-function localScene(scene,x,z,y,r,under,sources){
+function localScene(scene,x,z,y,r,under,sources,fragile){
  const vertices=[]
  scene.traverseVisible(o=>{
   if(!o.isMesh||!(o.userData.solid||o.userData.trunks))return
@@ -67,12 +79,12 @@ function localScene(scene,x,z,y,r,under,sources){
     if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
     sphere.copy(o.geometry.boundingSphere).applyMatrix4(matrix)
     if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)continue
-    collect(o,vertices,matrix,x,z,r,y)
+    collect(o,vertices,matrix,x,z,r,y,false,fragile,i)
    }
-  }else collect(o,vertices,o.matrixWorld,x,z,r,y)
+  }else collect(o,vertices,o.matrixWorld,x,z,r,y,false,fragile)
   if(sources&&vertices.length/9>first)sources.push({first,mesh:o})
  })
- return tree(vertices,!!sources)
+ return tree(vertices,!!sources||fragile.size>0)
 }
 
 // Wheel positions and radius are shared with the coupe in vehicles.js.
@@ -80,9 +92,9 @@ function localScene(scene,x,z,y,r,under,sources){
 // reaches the vertical face. Curb energy loss is paid only on the way up.
 export function tyreContact(surface,p,under,dt,probe){
  const s=Math.sin(p.ang),c=Math.cos(p.ang)
- const bus=p.kind==='bus',radius=bus?.465:p.kind?.336:.351
- const half=bus?1.146:p.kind?.839:.863
- const front=bus?3.3:p.kind?1.49:1.46,rear=bus?-3.3:p.kind?-1.46:-1.43
+ const bus=p.kind==='bus',radius=p.spec?.radius??(bus?.465:p.kind?.336:.351)
+ const half=p.spec?.track??(bus?1.146:p.kind?.839:.863)
+ const front=p.spec?.front??(bus?3.3:p.kind?1.49:1.46),rear=p.spec?.rear??(bus?-3.3:p.kind?-1.46:-1.43)
  const patches=p.patches??=[0,0,0,0]
  let rise=0,grass=0,wet=0
  for(let i=0;i<4;i++){
@@ -114,7 +126,9 @@ export function tyreContact(surface,p,under,dt,probe){
  return patches
 }
 
-export function contactWorld(scene,hero,surface,{onContact}={}){
+export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
+ const fragile=new Map(),point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
+ let struck
  const sources=onContact?[]:null
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
@@ -124,7 +138,8 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
   if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&tube===lastTube)return
   lastX=x;lastZ=z;lastTube=tube
   if(sources)sources.length=0
-  world=localScene(scene,x,z,(edge?floorFor(edge):under?boreHeight:height)(x,z),35,tube,sources)
+  fragile.clear()
+  world=localScene(scene,x,z,(edge?floorFor(edge):under?boreHeight:height)(x,z),35,tube,sources,fragile)
  }
  // Transform only nearby triangles into the frame of the coachwork.
  // Large pavement triangles below the sill are rejected before a mesh walk.
@@ -137,6 +152,8 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
  const test={
   intersectsBounds:box=>bounds.intersectsBox(box),
   intersectsTriangle:(wall,index)=>{
+   const item=fragile.get(index)
+   if(item?.broken)return false
    local.a.copy(wall.a).applyMatrix4(inverse)
    local.b.copy(wall.b).applyMatrix4(inverse)
    local.c.copy(wall.c).applyMatrix4(inverse)
@@ -151,6 +168,8 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
     }
     onContact(sources[lo].mesh,[wall.a.toArray(),wall.b.toArray(),wall.c.toArray()],pose)
    }
+   struck=item
+   local.closestPointToPoint(origin,point)
    wall.getNormal(normal)
    return true
   }
@@ -176,7 +195,7 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
   if(!world)return false
   const body=coachwork(p)
   if(!body)return false
-  Object.assign(pose,{x,z,ang:angle,e:p.e,kind:p.kind,pitch:p.pitch,roll:p.roll,lift:p.lift})
+  Object.assign(pose,{x,z,ang:angle,e:p.e,kind:p.kind,spec:p.spec,pitch:p.pitch,roll:p.roll,lift:p.lift})
   seat(neutral,pose,under)
   neutral.updateMatrix()
   carTree=body
@@ -202,7 +221,16 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
   let x=from.x,z=from.z,ang=from.ang,impact=0
   for(let i=1;i<=steps;i++){
    const u=i/steps,tx=from.x+dx*u,tz=from.z+dz*u,ta=from.ang+da*u
-   if(!blocked(p,tx,tz,ta,under)){x=tx;z=tz;ang=ta;continue}
+   let obstruction=blocked(p,tx,tz,ta,under)
+   while(obstruction&&struck){
+    const item=struck
+    const loss=fell(item,p)
+    if(!item.broken)break
+    if(!p.kind)onStrike?.(loss,point,item.type)
+    obstruction=blocked(p,tx,tz,ta,under)
+   }
+   if(!obstruction){x=tx;z=tz;ang=ta;continue}
+   const where=point.clone()
    // Keep the last non-intersecting pose, slide along the actual face and
    // cancel only inward momentum. A steering input can still back out.
    let nx=normal.x,nz=normal.z
@@ -212,11 +240,21 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
    if(nx*dx+nz*dz<0){nx=-nx;nz=-nz}
    const along=(p.x-x)*nx+(p.z-z)*nz
    const sx=p.x-nx*along,sz=p.z-nz*along
-   if(!blocked(p,sx,sz,ang,under)){x=sx;z=sz}
+   const slide=Math.hypot(sx-x,sz-z)>1e-6&&!blocked(p,sx,sz,ang,under)
+   if(slide){x=sx;z=sz}
    const s=Math.sin(ang+(p.slip||0)),c=Math.cos(ang+(p.slip||0))
    let vx=p.kind?p.vx:s*p.v+c*p.side,vz=p.kind?p.vz:-c*p.v+s*p.side
    impact=Math.max(0,vx*nx+vz*nz)
-   vx-=nx*impact*1.08;vz-=nz*impact*1.08
+   // A rejected slide (corner or second wall) consumes all movement.
+   // A glancing hit keeps only velocity tangent to the actual surface.
+   const before=Math.hypot(vx,vz)
+   if(!slide){vx=vz=0;impact=before;p.spin=0;p.slip=0}
+   else{
+    vx-=nx*impact;vz-=nz*impact
+    const tangential=Math.hypot(vx,vz)
+    if(tangential<Math.max(.04,.055*before)){vx=vz=0;p.spin=0}
+   }
+   if(!p.kind)onStrike?.(impact,where,'solid')
    if(p.kind){p.vx=vx;p.vz=vz;p.v=Math.hypot(vx,vz)}
    else{p.v=vx*s-vz*c;p.side=vx*c+vz*s}
    p.spin*=.35
@@ -232,5 +270,6 @@ export function contactWorld(scene,hero,surface,{onContact}={}){
   const hit=world.raycastFirst(ray,T.DoubleSide,0,limit)
   return hit?Math.max(.55,hit.distance-.22):limit
  }
- return {refresh,move,blocked,touching,cameraDistance}
+ function setPlayer(model){bodies.set('player',chassis(model))}
+ return {refresh,move,blocked,touching,cameraDistance,setPlayer}
 }

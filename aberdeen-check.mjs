@@ -29,7 +29,7 @@ const terrain=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(terrain.buffer,terrain.byteOffset,terrain.length/2))
 const data=JSON.parse(readFileSync(process.argv[2]||'data.json'))
 const net=network(data)
-const roads=data.roads.filter(r=>r.bore)
+const roads=data.roads.filter(r=>r.bore?.startsWith('aberdeen-'))
 assert.equal(roads.length,2)
 
 const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get(t,k){return t[k]??(()=>{})}})

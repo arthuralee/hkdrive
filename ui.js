@@ -1,3 +1,4 @@
+import {tunnelStarts} from './tunnel-starts.js'
 import {height} from './elevation.js'
 import {deckStarts} from './deck-starts.js'
 import {places,locate,district} from './places.js'
@@ -173,7 +174,12 @@ export function createUI(data,net,player,warp,change,stops){
     select(s,true);$('target').textContent=label
    };results.append(b)
   }
-  if(region===2){
+  if(region===3){
+   for(const s of tunnelStarts(net)){
+    if(v&&!(s.label+' '+s.sub+' '+s.tube.r.zh).toLowerCase().includes(v))continue
+    button(s.label,s.sub,s)
+   }
+  }else if(region===2){
    for(const s of stops){
     const p=s.profile
     if(v&&!(p.road+' '+s.e.r.zh+' '+p.spot).toLowerCase().includes(v))continue
@@ -183,7 +189,7 @@ export function createUI(data,net,player,warp,change,stops){
    if(v?!p.join(' ').toLowerCase().includes(v):p[0]!=='Victoria Harbour'&&Number(p[4]<1930)!==region)continue
    button(p[0]+'  '+p[1],p[2]+(p[6]?' · '+p[6]:''),s)
   }
-  if(v&&region!==2)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
+  if(v&&region<2)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
    if(!(name+' '+es[0].r.zh).toLowerCase().includes(v))continue
    const e=es.reduce((a,b)=>a.len>b.len?a:b)
    let s=net.nearest((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,null,null,es)
@@ -192,6 +198,7 @@ export function createUI(data,net,player,warp,change,stops){
   }
   if(!results.childElementCount)results.textContent='No matching streets or districts'
   results.scrollTop=0
+  $('tunnelTab').classList.toggle('active',region===3)
   $('photoTab').classList.toggle('active',region===2)
   $('hkTab').classList.toggle('active',region===0&&!v);$('klTab').classList.toggle('active',region===1&&!v)
  }
@@ -222,6 +229,10 @@ export function createUI(data,net,player,warp,change,stops){
   select(stops[0],true)
   $('results').firstElementChild?.classList.add('chosen')
  }
+ $('tunnelTab').onclick=()=>{
+  region=3;$('search').value='';search()
+  $('results').firstElementChild?.click()
+ }
  $('photoTab').onclick=photos
  $('hkTab').onclick=()=>regionView(0);$('klTab').onclick=()=>regionView(1)
  $('search').oninput=search
@@ -248,7 +259,10 @@ export function createUI(data,net,player,warp,change,stops){
   if(Math.abs(player.v)>1.5&&!$('reference').hidden)$('reference').hidden=true
   near=n;let v=Math.round(Math.abs(player.v)*3.6)
   if(km!==v){km=v;$('speed').textContent=v;speedometer(v)}
-  $('gear').textContent=player.v<-.2?'R':v?'D'+(player.gear||1):'N'
+  $('gear').textContent=player.v<-.2?'R':v?(player.spec?.id==='ev'?'D':'D'+(player.gear||1)):'N'
+  const condition=$('condition')
+  condition.hidden=!player.damage
+  if(player.damage)condition.textContent=player.damage+'% damage · Repair'
   $('trip').textContent=(player.trip/1000).toFixed(2)+' KM'
   const grade=Math.round((player.grade||0)*100)
   const reading=(player.e?.r.deck&&player.altitude-height(player.x,player.z)>2?"Elevated · ":"")+Math.round(player.altitude||0)+' m  ·  '+(grade>0?'↗ +':grade<0?'↘ ':'')+grade+'%'

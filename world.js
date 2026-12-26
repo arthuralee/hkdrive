@@ -89,39 +89,42 @@ function texture(type){
  })
 }
 // Remove the DTM only where it would cross the opening or the inside of the portal.
-function portalOpenings(materials,roads){
- const portals=roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63})))
- if(!portals.length)return
+function portalOpenings(materials,portals){
+ if(!portals.length)return materials
  const num=x=>x.toFixed(5)
- const openings=portals.map(({p,half})=>`
+ const openings=portals.map(({p,half,length})=>`
   {
    vec2 offset=portalPosition.xz-vec2(${num(p.x)},${num(p.z)});
    vec2 inward=vec2(${num(p.dx)},${num(p.dz)});
    float t=dot(offset,inward);
-   if(t>-.13&&t<52.&&abs(dot(offset,vec2(inward.y,-inward.x)))<${num(half+.025)}&&
+   if(t>-.13&&t<${num(length)}&&abs(dot(offset,vec2(inward.y,-inward.x)))<${num(half+.025)}&&
       portalPosition.y<${num(p.y+5.45)}+t*${num(p.slope)}) discard;
   }
  `).join('')
- for(const material of materials){
-  const compile=material.onBeforeCompile
+ return materials.map(original=>{
+  const material=original.clone()
   material.onBeforeCompile=function(shader,renderer){
-   compile.call(this,shader,renderer)
+   original.onBeforeCompile(shader,renderer)
    shader.vertexShader='varying vec3 portalPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
     '#include <begin_vertex>\nportalPosition=position;')
    shader.fragmentShader='varying vec3 portalPosition;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
     '#include <clipping_planes_fragment>\n'+openings)
   }
-  material.customProgramCacheKey=()=>compile.toString()+openings
- }
+  material.customProgramCacheKey=()=>original.customProgramCacheKey()+openings
+  return material
+ })
 }
 
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
  const woods=hills(data,mats[1],mats[2].map)
- portalOpenings([...mats,curb],data.roads)
+ const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z,s,a,gr]=chunk,g=new T.Group
+  const nearby=portals.filter(({p,length,half})=>p.x>x-length-half&&p.x<x+200+length+half&&p.z>z-length-half&&p.z<z+200+length+half)
+  const materials=portalOpenings([...mats,curb],nearby)
+  if(nearby.length)g.userData.portalMaterials=materials
   for(const [kind,list] of [a,s,gr].entries()){
    if(!list.length)continue
    let pos=[],uv=[],idx=[],edges=[]
@@ -163,8 +166,8 @@ export function surface(scene,data){
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
-   let mesh=new T.Mesh(geom,mats[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
-   if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,curb))}
+   let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
+   if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,materials[3]))}
   }
   scene.add(g);built.set(chunk,g);return g
  }
@@ -172,7 +175,7 @@ export function surface(scene,data){
   if(Math.hypot(x-lastX,z-lastZ)<12)return;lastX=x;lastZ=z
   for(let chunk of data.chunks){
    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
-   let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());built.delete(chunk)}}
+   let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());g.userData.portalMaterials?.forEach(m=>m.dispose());built.delete(chunk)}}
   }
  }
  update.woods=woods

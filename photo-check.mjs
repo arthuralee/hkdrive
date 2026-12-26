@@ -1,3 +1,5 @@
+import {tunnelStarts} from './tunnel-starts.js'
+import {fleet} from './fleet.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon,keepKowloonTree} from './match-kowloon.js'
 import {deckStarts} from './deck-starts.js'
@@ -22,22 +24,27 @@ import {trams} from './trams.js'
 import {streetTiles} from './streets.js'
 import {buildCity} from './buildings.js'
 import {crossing} from './tunnel.js'
-import {makeVehicle} from './vehicles.js'
+import {makeVehicle,makePlayerVehicle} from './vehicles.js'
 
 const data=JSON.parse(readFileSync('data.json'))
 const grid=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
 const net=network(data),stops=photoStops(net)
-assert.equal(stops.length,48)
-for(const field of ['road','url'])assert.equal(new Set(profiles.map(p=>p[field])).size,48)
+assert.equal(stops.length,profiles.length)
+for(const field of ['road','url'])assert.equal(new Set(profiles.map(p=>p[field])).size,profiles.length)
 for(const stop of stops){
  const p=stop.profile
  assert(stop.d<55&&stop.e.r.en===p.road,p.road)
  assert.equal(new URL(p.url).protocol,'https:')
  assert(p.features.length>=3&&p.note&&p.spot&&p.sign.length===2,p.road)
  for(const c of [p.wall,p.glass,p.accent])assert(/^#[\da-f]{6}$/i.test(c))
+ if(p.latitude!=null){
+  assert.equal(p.x,(p.longitude-114.17)*103034)
+  assert.equal(p.z,(22.31-p.latitude)*110740)
+  assert(stop.d<33,p.road+' camera position from the playable lane')
+ }
 }
-console.log('48 photo sources, road positions and scenery profiles checked')
+console.log(profiles.length+' photo sources, road positions and scenery profiles checked')
 if(!process.argv.includes('--scene'))process.exit(0)
 // Geometry smoke test without a GPU. No image assertions use this mock canvas.
 const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get(t,k){return t[k]??(()=>{})}})
@@ -50,20 +57,20 @@ const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
 const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
-const cross=crossing(scene,data),hero=makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
+const cross=crossing(scene,data),hero=process.argv.includes('--taxi')?makePlayerVehicle('taxi'):makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 let total=0,blocked=[],worst=0
-const samples=process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
+const samples=process.argv.includes('--portals')?tunnelStarts(net):process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
 for(const n of samples){
  const {e,t}=n
- const p={e,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
+ const p={e,spec:process.argv.includes('--taxi')?fleet[0]:undefined,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
  const {x,z}=p
  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
  const under=cross(p,n,world,{cars:[]})
  const start=performance.now()
- collisions.refresh(x,z,under,true)
+ collisions.refresh(x,z,under,true,e)
  const elapsed=performance.now()-start
  const init=collisions.blocked(p,x,z,p.ang,under)
- if(init)blocked.push(n.profile?.road||e.r.en)
+ if(init)blocked.push(n.key||n.profile?.road||e.r.en)
  const t0=performance.now()
  for(let j=0;j<30;j++){
   const prev={...p}

@@ -53,7 +53,7 @@ export function locate(net,p){
  return q&&q.d<closest.d+22?q:closest
 }
 export function district({x,z},r){
- if(r?.bore)return 'Aberdeen Tunnel · 香港仔隧道'
+ if(r?.bore)return r.zh?'Tunnel · 隧道':r.en||'Road underpass · 行車隧道'
  if(r?.tunnel)return 'Victoria Harbour · 維多利亞港'
  let side=z>1930||x>2000||x< -1200,best=Infinity,which
  for(let p of places){

@@ -1,3 +1,4 @@
+import {fixture,bindRange} from './breakaway.js'
 import {height as terrain} from './elevation.js'
 import {drapeTriangles,drapeLines} from './drape.js'
 import * as T from 'three'
@@ -42,6 +43,7 @@ function paintedGeometry(parts) {
 
 function painter() {
   const parts = []
+  let vertices=0
   const color = new T.Color()
   const matrix = new T.Matrix4()
   const pose = new T.Object3D()
@@ -60,11 +62,13 @@ function painter() {
       }
       geometry.setAttribute('color', new T.BufferAttribute(colors, 3))
     }
+    vertices+=geometry.attributes.position.count
     parts.push(geometry)
   }
 
   const pane = new T.PlaneGeometry(1, 1)
   return {
+    get count(){return vertices},
     box(x, y, z, width, height, depth, tint, yaw = 0) {
       pose.position.set(x, y, z)
       pose.rotation.set(0, yaw, 0)
@@ -391,8 +395,10 @@ function staticTrack(scene, tracks, stops, net) {
       if (!pole) continue
       const top = [pole[0], 6.32, pole[2]]
       const tip = [x - dz * (other + 0.25), 5.93, z + dx * (other + 0.25)]
+      const start=tile.props.count
       tile.props.rod(pole, top, 0.085, 0x63736b)
       tile.props.rod(pole, [pole[0], 0.62, pole[2]], 0.12, 0x55625b)
+      ;(tile.masts??=[]).push([fixture("mast",{x:pole[0],z:pole[2]},terrain(pole[0],pole[2])),start,tile.props.count])
       tile.wires.push(...top, ...tip, x, WIRE_HEIGHT + 0.42, z, x, WIRE_HEIGHT, z)
       if (other) tile.wires.push(...tip, tip[0], WIRE_HEIGHT, tip[2])
     }
@@ -463,6 +469,7 @@ function staticTrack(scene, tracks, stops, net) {
         vertices.setY(i,vertices.getY(i)+terrain(vertices.getX(i),vertices.getZ(i)))
       const mesh = new T.Mesh(props, solid)
       mesh.userData.solid=true
+      for(const span of tile.masts||[])bindRange(mesh,...span)
       mesh.receiveShadow = true
       group.add(mesh)
     }

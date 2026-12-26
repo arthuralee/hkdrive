@@ -1,6 +1,6 @@
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
 export function network(data){
- const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map;
+ const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
  for(const [a,b,r] of data.bans){
   if(!rules.has(a))rules.set(a,{no:new Set,only:new Set})
@@ -12,11 +12,17 @@ export function network(data){
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
  for(const r of data.roads){
-  if(r.bore)r.portals.forEach(({approach},i)=>{
+  if(r.bore)r.portals.forEach(({approach,end},i)=>{
+   i=end??i
    const [x,z]=i?r.p.at(-1):r.p[0],[nx,nz]=i?r.p.at(-2):r.p[1]
    const length=Math.hypot(nx-x,nz-z)
-   portals.set(approach,{bore:r.bore,x,z,dx:(nx-x)/length,dz:(nz-z)/length,half:r.w/2+1.8})
+   const portal={road:r,approach,x,z,dx:(nx-x)/length,dz:(nz-z)/length,half:r.w/2+1.2}
+   if(!portals.has(approach))portals.set(approach,[])
+   if(!exits.has(r.bore))exits.set(r.bore,[])
+   portals.get(approach).push(portal)
+   exits.get(r.bore).push(portal)
   })
+  if(r.deadEnd)node(r.deadEnd).deadEnd=true
   let a=node(r.p[0]),prior
   for(let i=1;i<r.p.length;i++){
    const p=r.p[i]
@@ -69,15 +75,12 @@ export function network(data){
   }
   const edges=around(x,z)
   if(from.r.bore){
-   const exit=from.r.portals.find(({approach})=>{
-    const p=portals.get(approach)
-    return inward(p)<0&&atPortal(p)
-   })
+   const exit=exits.get(from.r.bore).find(p=>p.road===from.r&&inward(p)<0&&atPortal(p))
    return exit?edges.filter(e=>e.r.id===exit.approach):edges.filter(e=>e.r.bore===from.r.bore)
   }
-  const entry=portals.get(from.r.id)
-  if(entry&&inward(entry)>=0&&atPortal(entry)){
-   const tube=edges.filter(e=>e.r.bore===entry.bore)
+  const entry=portals.get(from.r.id)?.find(p=>inward(p)>=0&&inward(p)<25&&atPortal(p))
+  if(entry){
+   const tube=edges.filter(e=>e.r.bore===entry.road.bore)
    if(tube.length)return tube
   }
   return edges.filter(e=>{
@@ -89,7 +92,10 @@ export function network(data){
  function options(e){
   if(e.options)return e.options
   let rule=rules.get(e.r.id)
-  let out=e.b.out.filter(q=>q.b!==e.a&&!rule?.no.has(q.r.id))
+  let out=e.b.out.filter(q=>(q.b!==e.a||e.b.deadEnd)&&!rule?.no.has(q.r.id))
+  // At the end of a two-way road facing only incoming one-way lanes,
+  // route back along the same street instead of sending cars against traffic.
+  if(!out.length&&e.b.out.length===1&&e.b.out[0].b===e.a&&e.b.out[0].r===e.r&&!e.r.one&&!rule?.no.has(e.r.id))out=[e.b.out[0]]
   if(rule?.only.size&&out.some(q=>rule.only.has(q.r.id)))out=out.filter(q=>rule.only.has(q.r.id))
   return e.options=out
  }
