@@ -3,6 +3,35 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 The adapted database is available in this directory as kowloon.bin (gzip compressed JSON).
 
+Storefront photography via Wikimedia Commons. Images converted to WebP and resized. Signs, shop windows and building finishes were cropped and perspective-corrected on 3D geometry. Adapted textures retain the source licenses below.
+Sogo Hong Kong, Causeway Bay (Hong Kong).jpg — Malcolm Koo · CC BY 4.0
+https://commons.wikimedia.org/wiki/File:Sogo_Hong_Kong%2C_Causeway_Bay_(Hong_Kong).jpg
+https://creativecommons.org/licenses/by/4.0/
+
+HK CWB 銅鑼灣 Causeway Bay 軒尼詩道 Hennessy Road East Point Centre SOGO Department Store entrance October 2021 SS2 01.jpg — AHAGO DAOSRM · CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:HK_CWB_%E9%8A%85%E9%91%BC%E7%81%A3_Causeway_Bay_%E8%BB%92%E5%B0%BC%E8%A9%A9%E9%81%93_Hennessy_Road_East_Point_Centre_SOGO_Department_Store_entrance_October_2021_SS2_01.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Causeway Bay Sogo Ground Floor.jpg — Exploringlife · CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:Causeway_Bay_Sogo_Ground_Floor.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+HK 中環 Central Queen's Road shop 畢打街 Pedder Street 中建大廈 Central Building October 2021 SS2.jpg — SZE SHEU gtm 001 · CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:HK_%E4%B8%AD%E7%92%B0_Central_Queen's_Road_shop_%E7%95%A2%E6%89%93%E8%A1%97_Pedder_Street_%E4%B8%AD%E5%BB%BA%E5%A4%A7%E5%BB%88_Central_Building_October_2021_SS2.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+HK 中環 Central 皇后大道中 Queen's Road Central Building shops Hugo Boss Audemars Piguet n Piaget December 2018 IX2 05.jpg — WOINGA Famoied ORBELELM · CC BY-SA 4.0
+https://commons.wikimedia.org/wiki/File:HK_%E4%B8%AD%E7%92%B0_Central_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E4%B8%AD_Queen's_Road_Central_Building_shops_Hugo_Boss_Audemars_Piguet_n_Piaget_December_2018_IX2_05.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Argyle Centre Phase1 view.jpg — WiNG · CC BY 3.0
+https://commons.wikimedia.org/wiki/File:Argyle_Centre_Phase1_view.jpg
+https://creativecommons.org/licenses/by/3.0/
+
+HK YTM 油尖旺 Yau Tsim Mong 旺角 Mong Kok 彌敦道 Nathan Road n Argyle Street Shanghai Commercial Bank crossingway yellow October 2025 N13P.jpg — FHSING MAgasdk · CC0
+https://commons.wikimedia.org/wiki/File:HK_YTM_%E6%B2%B9%E5%B0%96%E6%97%BA_Yau_Tsim_Mong_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_n_Argyle_Street_Shanghai_Commercial_Bank_crossingway_yellow_October_2025_N13P.jpg
+https://creativecommons.org/publicdomain/zero/1.0/
+
 Terrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.
 https://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html
 The smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.

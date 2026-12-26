@@ -132,7 +132,7 @@ export function retailPlanner(roads, signals, records) {
     if (ground < 2.75 || building.openBelow || !junctionAt(x, z, 150).length) return;
     for (const edge of edges) {
       const {road, profile, length} = edge;
-      if (!road || road.limitedAccess || edge.monumental || length < 3.4 || road.clearance < -.27 || road.clearance > 11) continue;
+      if (edge.photographed || !road || road.limitedAccess || edge.monumental || length < 3.4 || road.clearance < -.27 || road.clearance > 11) continue;
       const [mx, , mz] = edge.point(length / 2, 0);
       const junction = junctionAt(mx, mz, 49)
         .filter(j => j.names.includes(road.name) || Math.hypot(j.x - mx, j.z - mz) < 29).sort((a, b) => (a.x - mx) ** 2 + (a.z - mz) ** 2 - (b.x - mx) ** 2 - (b.z - mz) ** 2)[0];

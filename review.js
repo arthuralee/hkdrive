@@ -28,7 +28,7 @@ export async function review(net,capture,stops,initial,views){
  #review small{display:block;color:#adbdcb;margin-top:3px;font-size:12px}
  #review span{color:#ffca42;font-variant-numeric:tabular-nums}
  </style><header><h1>Harbour drives</h1><span></span><select aria-label="Camera checkpoints">
- <option>All 20 routes</option><option>Western · both directions</option><option>Cross-Harbour · both directions</option><option>Eastern · both directions</option><option>City approaches</option><option>Beyond the harbour</option><option>Street trees · highlights</option></select><a href="./">Free drive</a></header><section></section>`
+ <option>All 20 routes</option><option>Western · both directions</option><option>Cross-Harbour · both directions</option><option>Eastern · both directions</option><option>City approaches</option><option>Beyond the harbour</option><option>Street trees · highlights</option></select><a href="?review=fronts">Photo comparisons</a><a href="./">Free drive</a></header><section></section>`
  document.body.append(root)
  const select=root.querySelector('select'),grid=root.querySelector('section'),progress=root.querySelector('span')
  const pages=Math.ceil(stops.length/18)

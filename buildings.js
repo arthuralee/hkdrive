@@ -1004,6 +1004,7 @@ function prepareBuilding(building, findRoad) {
       columns: Math.max(1, Math.round(edge.length / facade.bay)),
       tile: facade.tiles[Math.floor(random() * facade.tiles.length)],
       storefront: retailAllowed && (height > 6 || commercial) && random() < retailChance,
+      photographed: building.name === "Central Building" && (i === 0 || i === 3),
       seed: Math.floor(random() * 4294967296),
     });
   });
@@ -1037,6 +1038,13 @@ function drawBuilding(batch, building, details, artwork) {
       ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .64).getHex()
       : profile?.wallColor ?? tint;
     const glazing = profile?.glassColor;
+    if(edge.photographed){
+      if(!details){
+        panel(batch,edge,0,edge.length,edge.minGrade-.5,base+ground,-.15,26,wall);
+        panel(batch,edge,0,edge.length,base+ground,base+height,-.02,tile,wall,columns,floorCount,glazing);
+      }
+      continue;
+    }
     const upgraded = edge.retail && !foundations;
     const officeFacade = facade.relief === 'glass';
     if (!details) {

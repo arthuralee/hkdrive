@@ -1,0 +1,20 @@
+const sa='CC BY-SA 4.0'
+export const licenses={
+ [sa]:'https://creativecommons.org/licenses/by-sa/4.0/',
+ 'CC BY 4.0':'https://creativecommons.org/licenses/by/4.0/',
+ 'CC BY 3.0':'https://creativecommons.org/licenses/by/3.0/',
+ 'CC0':'https://creativecommons.org/publicdomain/zero/1.0/'
+}
+function photo(title,author,license,size,year){
+ return {title,author,license,size,year,url:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(title.replaceAll(' ','_'))}
+}
+export const sources={
+ sogo:photo('Sogo Hong Kong, Causeway Bay (Hong Kong).jpg','Malcolm Koo','CC BY 4.0',[1280,853],2012),
+ entrance:photo('HK CWB 銅鑼灣 Causeway Bay 軒尼詩道 Hennessy Road East Point Centre SOGO Department Store entrance October 2021 SS2 01.jpg','AHAGO DAOSRM',sa,[640,480],2021),
+ interior:photo('Causeway Bay Sogo Ground Floor.jpg','Exploringlife',sa,[640,427],2017),
+ pedder:photo("HK 中環 Central Queen's Road shop 畢打街 Pedder Street 中建大廈 Central Building October 2021 SS2.jpg",'SZE SHEU gtm 001',sa,[900,675],2021),
+ queens:photo("HK 中環 Central 皇后大道中 Queen's Road Central Building shops Hugo Boss Audemars Piguet n Piaget December 2018 IX2 05.jpg",'WOINGA Famoied ORBELELM',sa,[960,640],2018),
+ newtown:photo('Argyle Centre Phase1 view.jpg','WiNG','CC BY 3.0',[640,480],2008),
+ bank:photo('HK YTM 油尖旺 Yau Tsim Mong 旺角 Mong Kok 彌敦道 Nathan Road n Argyle Street Shanghai Commercial Bank crossingway yellow October 2025 N13P.jpg','FHSING MAgasdk','CC0',[500,667],2025)
+}
+export const photoCredits=Object.values(sources).map(p=>p.title+' — '+p.author+' · '+p.license+'\n'+p.url+'\n'+licenses[p.license]).join('\n\n')

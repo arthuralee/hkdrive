@@ -3,7 +3,8 @@
 import * as T from 'three'
 import {height} from './elevation.js'
 import {aberdeenFloor} from './aberdeen.js'
-import {deckJoints,sections,deckOffset} from './deck-joins.js'
+import {deckJoints,sections,deckSpan} from './deck-joins.js'
+import {deckAbutments} from './deck-abutments.js'
 import {boreHeight} from './bore.js'
 
 export function roadY(e,x,z,extend=0){
@@ -67,31 +68,25 @@ export function atLevel(net,p,from,edges){
 
 export function carriageways(world,data,net,audit){
  const joints=deckJoints(net)
+ const abutments=deckAbutments(data,net,joints,roadY)
  const tiles=new Map(),C=new T.Color()
  function group(x,z){
   const k=Math.floor(x/185)+1000*Math.floor(z/185)
-  if(!tiles.has(k))tiles.set(k,[[],[],[]])
+  if(!tiles.has(k))tiles.set(k,[[],[],[],[]])
   return tiles.get(k)
  }
  const asphalt=0x575961,white=0xe0dfd6,yellow=0xe5b748,concrete=0xb8b6ae
  for(const r of data.roads){
   if(!r.deck)continue
   const pts=r.p,w=r.w/2
-  const {normals,widths,start,end}=sections(r,net,joints)
+  const section=sections(r,net,joints),{widths,start,end}=section
   let traveled=0
   for(let i=1;i<pts.length;i++){
    const [x,z]=pts[i-1],[X,Z]=pts[i],length=Math.hypot(X-x,Z-z)
    if(!length)continue
    const cx=(x+X)/2,cz=(z+Z)/2,cy=(r.y[i-1]+r.y[i])/2,clear=cy-height(cx,cz)
    const parts=group(cx,cz)
-   function pt(t,s,h){
-    const a=normals[i-1],b=normals[i]
-    // The short Cotton Tree connector fans back into three lanes.
-    // Carry the asphalt to the adjoining edges across the fork.
-    if(r.id===249578516)s*=1+1.49*((i-1+t)/(pts.length-1))**2
-    const left=deckOffset(s,w,widths[i-1])*(1-t),right=deckOffset(s,w,widths[i])*t
-    return [x+(X-x)*t+left*a[0]+right*b[0],r.y[i-1]+(r.y[i]-r.y[i-1])*t+h+.035,z+(Z-z)*t+left*a[1]+right*b[1]]
-   }
+   const pt=deckSpan(r,i,section)
    function quad(k,a,b,c,d,color){
     C.setHex(color)
     for(const p of [a,b,c,c,d,a])parts[k].push(...p,C.r,C.g,C.b)
@@ -100,6 +95,7 @@ export function carriageways(world,data,net,audit){
     quad(k,pt(t0,u,h),pt(t0,v,g),pt(t1,v,g),pt(t1,u,h),color)
    }
    const around=net.around(cx,cz)
+   abutments.span(r,i,pt,length,around,quad)
    const depth=Math.max(.12,Math.min(1.1,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
    // Only open a parapet where another drivable surface actually reaches
@@ -206,6 +202,7 @@ export function carriageways(world,data,net,audit){
    traveled+=length
   }
  }
+ abutments.finish()
  const meshes=[]
  const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
  for(const parts of tiles.values())for(let i=0;i<parts.length;i++){
@@ -216,7 +213,7 @@ export function carriageways(world,data,net,audit){
   geo.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
   geo.computeVertexNormals();geo.computeBoundingSphere()
   const m=new T.Mesh(geo,mat);m.receiveShadow=m.castShadow=true
-  m.name=['Surface','Soffit','Beam'][i];m.userData.solid=i!==0;m.userData.deck=true;m.visible=false
+  m.name=['Surface','Soffit','Beam','Abutment'][i];m.userData.solid=i!==0;m.userData.deck=true;m.visible=false
   world.add(m);meshes.push(m)
  }
  return (x,z)=>{for(const m of meshes){

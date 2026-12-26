@@ -1,3 +1,4 @@
+import {photoCredits} from './street-photos.js'
 import {setTerrain} from './elevation.js'
 import {planRetail,packRetail} from './retail-data.mjs'
 import {profiles} from './photo-roads.js'
@@ -6,6 +7,7 @@ import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
+fs.cpSync('shop-photos','dist/shop-photos',{recursive:true})
 fs.cpSync('climb','dist/climb',{recursive:true})
 fs.copyFileSync('tools/landsd.csv','dist/landsd.csv')
 fs.copyFileSync('terrain.bin','dist/terrain.bin')
@@ -23,6 +25,7 @@ import {createRequire} from 'node:module'
 import path from 'node:path'
 const req=createRequire(import.meta.url)
 let notices='Map data © OpenStreetMap contributors via Geofabrik. Adapted data under ODbL 1.0.\nhttps://www.openstreetmap.org/copyright\nhttps://opendatacommons.org/licenses/odbl/1-0/\nThe adapted database is available in this directory as kowloon.bin (gzip compressed JSON).\n'
+notices+='\nStorefront photography via Wikimedia Commons. Images converted to WebP and resized. Signs, shop windows and building finishes were cropped and perspective-corrected on 3D geometry. Adapted textures retain the source licenses below.\n'+photoCredits+'\n'
 notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
 notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
 notices+=`

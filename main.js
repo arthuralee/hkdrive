@@ -1,3 +1,5 @@
+import {comparisonViews,compare} from './comparisons.js'
+import {photosReady} from './photo-fronts.js'
 import {cityViews,junctionViews} from './city-views.js'
 import {atmosphere} from './weather.js'
 import {journeys,itinerary} from './journeys.js'
@@ -112,7 +114,7 @@ async function main(){
  const query=new URLSearchParams(location.search)
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
- const views=cityViews(net),viewStart=[...views.skyline,...views.shops].find(p=>p.key===query.get('view'))
+ const views={...cityViews(net),...comparisonViews(net)},viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===query.get('view'))
  const retail=unpackRetail(data)
  delete data.retail
  if(query.has('review')||query.get('view')?.startsWith('j')){
@@ -140,7 +142,8 @@ async function main(){
   driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
  const journeyIndex=Number(query.get('journey'))-1
  const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
- const spawn=trip?.start||viewStart||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
+ const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
+ const spawn=trip?.start||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
   locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
@@ -378,7 +381,11 @@ async function main(){
    camera.position.copy(eye).addScaledVector(direction,back)
    hero.visible=back>spec.len/2+.29
   }else hero.visible=photoAngle===null&&!large
-  if(scenic){
+  if(scenic?.eye){
+   hero.visible=false
+   camera.position.fromArray(scenic.eye)
+   target.fromArray(scenic.aim)
+  }else if(scenic){
    hero.visible=false
    const theta=scenic.heading==null?Math.atan2(scenic.tx-p.x,p.z-scenic.tz):scenic.heading*Math.PI/180
    camera.position.set(p.x,p.altitude+2.06,p.z)
@@ -408,18 +415,21 @@ async function main(){
   }
   requestAnimationFrame(frame)
  }
+ await photosReady()
  if(query.has('review')){
   removeEventListener('resize',resize)
   renderer.setPixelRatio(1);renderer.setSize(480,270,false)
   camera.aspect=16/9;camera.updateProjectionMatrix()
   $('cover').hidden=true
-  return review(net,(p,canvas)=>{
+  const capture=(p,canvas)=>{
    if(renderer.domElement.width!==canvas.width||renderer.domElement.height!==canvas.height){
     renderer.setSize(canvas.width,canvas.height,false)
     camera.aspect=canvas.width/canvas.height;camera.updateProjectionMatrix()
    }
    warp(p);render(0);return renderer.domElement
-  },stops,query.get('review'),views)
+  }
+  if(compareMode)return compare(views[compareMode],capture,compareMode==='landings')
+  return review(net,capture,stops,query.get('review'),views)
  }
  await step('Starting engine…');render(0);$('cover').hidden=true;previous=performance.now();requestAnimationFrame(frame)
  if(query.has('tunnels')){ui.open();$('tunnelTab').click()}

@@ -63,3 +63,41 @@ export function sections(r,net,joints){
 export function deckOffset(offset,half,width){
  return Math.abs(offset)>=half?offset+Math.sign(offset)*(width-half):offset*width/half
 }
+
+export function deckSpan(r,i,{normals,widths}){
+ const [x,z]=r.p[i-1],[X,Z]=r.p[i],w=r.w/2
+ const a=normals[i-1],b=normals[i],y=r.y[i-1],slope=r.y[i]-y
+ return (t,s,h=0)=>{
+  // The short Cotton Tree connector fans back into three lanes.
+  if(r.id===249578516)s*=1+1.49*((i-1+t)/(r.p.length-1))**2
+  const left=deckOffset(s,w,widths[i-1])*(1-t),right=deckOffset(s,w,widths[i])*t
+  return [x+(X-x)*t+left*a[0]+right*b[0],y+slope*t+h+.035,z+(Z-z)*t+left*a[1]+right*b[1]]
+ }
+}
+
+export const approachLength=44
+
+// Extend the grade join through way splits, but stop before the open spans.
+export function approachDistances({legs}){
+ const distances=new Map()
+ let front=[]
+ for(const node of legs.keys()){
+  if(!node.atGrade)continue
+  front.push(node)
+  distances.set(node,0)
+ }
+ while(front.length){
+  const next=[]
+  for(const node of front){
+   for(const {e} of legs.get(node)){
+    const other=e.a===node?e.b:e.a
+    const distance=distances.get(node)+e.len
+    if(distance>approachLength||distance>=(distances.get(other)??Infinity))continue
+    distances.set(other,distance)
+    next.push(other)
+   }
+  }
+  front=next
+ }
+ return distances
+}

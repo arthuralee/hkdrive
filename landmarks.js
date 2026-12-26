@@ -1,3 +1,4 @@
+import {photoFronts} from './photo-fronts.js'
 import {towers,buildTower} from './towers.js'
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -430,6 +431,15 @@ function sogo(scene, building) {
   for (const face of edges(building.p)) {
     if (face.length < 2) continue;
     windows(m, face, 34, 74.5, 3.64, 2.6, 0x8e9296, [0x8da6b4, 0x53748e, 0x55728a, 0x6e899e], .91, .75);
+    if(face.nx>.8 || face.nz>.8 || face.length<4){
+      // Keep the secondary shop windows beyond the photographed corner.
+      const end=face.nx>.8?13.1:0, start=face.nz>.8?face.length-45:face.length;
+      for(let u=end;u+2.4<start;u+=2.4){
+        m.panel(face,u-face.length/2+1.2,2.5,2.36,5.3,.065,0x323d42,0,true)
+        m.panel(face,u-face.length/2+1.2,4.4,2.27,.8,.092,0x988a6e,0,true)
+      }
+      continue
+    }
     const count = Math.max(1, Math.round(face.length / 2.45));
     for (let y = 8; y < 33; y += 2.26) {
       for (let i = 0; i < count; i++) {
@@ -455,15 +465,8 @@ function sogo(scene, building) {
     m.panel(face, 0, 5.65, face.length + .25, .60, 1.60, cream);
     m.panel(face, 0, 74.7, face.length, 1.4, .28, silver);
   }
-  for (const [face, offset, width] of [[front, front.length / 2 - 7.2, 12.4], [side, -side.length / 2 + 6.3, 10.5]]) {
-    m.panel(face, offset, 7.85, width + 1, 4.35, .80, cream);
-    m.sign(face, offset, 7.92, width, 3.68, '#e1e0db', '#087caf', ['SOGO', '崇 光'], .84);
-  }
   m.surface(brightTile, 0xeff0e9);
   m.surface(dimTile, 0xd1d1c9);
-  const screenOffset = 25.8;
-  m.panel(front, screenOffset, 17.4, 16.5, 17.3, .53, 0x242934);
-  m.sign(front, screenOffset, 17.4, 16.05, 16.8, '#1d4449', '#f3d5b4', ['SOGO', 'CAUSEWAY BAY'], .56);
   m.finish();
 }
 
@@ -481,6 +484,7 @@ function argyle(scene, southern, northern, podiums) {
   }
   for (const building of podiums) {
     m.mass(building.p, sidewalk, 13.2, stone);
+    if(building===podiums[0]) continue;
     for (const face of edges(building.p)) {
       const count = Math.max(2, Math.round(face.length / 3.45));
       for (let i = 0; i < count; i++) {
@@ -576,6 +580,7 @@ function nathanPodium(scene){
 }
 
 export function landmarks(scene, data) {
+  photoFronts(scene);
   nathanPodium(scene);
   const omit = new Set();
   for(const b of data.buildings)if(towers.has(b.name)){

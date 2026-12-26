@@ -61,15 +61,64 @@ for(const b of omitKowloon(data,stops))omitted.add(b)
 const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),packed?{retail:unpackRetail(data)}:{signals:data.signals,records:shopRecords})
 const cross=crossing(scene,data),hero=process.argv.includes('--taxi')?makePlayerVehicle('taxi'):makeVehicle('player'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 let total=0,blocked=[],worst=0
+import {comparisonViews} from './comparisons.js'
 import {cityViews,junctionViews} from './city-views.js'
 const views=cityViews(net)
-const samples=process.argv.includes('--junctions')?junctionViews(net,city.userData.retail):process.argv.includes('--city')?[...views.shops,...views.skyline]:process.argv.includes('--portals')?tunnelStarts(net):process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
+import {sources} from './street-photos.js'
+if(process.argv.includes('--compare')){
+ const used=new Set()
+ world.traverse(mesh=>{
+  if(!mesh.userData.source)return
+  const key=mesh.userData.source
+  used.add(key)
+  const {sourceUV:uv,position}=mesh.geometry.attributes
+  assert.equal(uv.count,position.count)
+  for(let i=0;i<uv.count;i++){
+   const z=uv.getZ(i),x=uv.getX(i)/z,y=uv.getY(i)/z
+   assert(z>0&&x>=0&&x<=1&&y>=0&&y<=1,'Invalid projective crop for '+mesh.name)
+  }
+ })
+ assert.deepEqual(used,new Set(Object.keys(sources)))
+ for(const key of used){
+  const file='shop-photos/'+key+'.webp',bytes=readFileSync(file)
+  assert.equal(bytes.toString('ascii',8,12),'WEBP')
+  if(packed)assert(bytes.equals(readFileSync('dist/'+file)),file)
+ }
+}
+
+// Trace through the full streamed scenery. A correctly placed camera can
+// still land behind a shop wall, footbridge, tree or bus shelter.
+function inspectCamera({view:{eye,aim,fov},key}){
+ const source=sources[key],aspect=source?source.size[0]/source.size[1]:16/9
+ const cam=new T.PerspectiveCamera(fov,aspect,.16,150)
+ cam.position.fromArray(eye);cam.lookAt(...aim);cam.updateMatrixWorld()
+ world.updateMatrixWorld(true)
+ const meshes=[],sphere=new T.Sphere()
+ world.traverseVisible(o=>{
+  if(!o.isMesh)return
+  const g=o.isInstancedMesh?o:o.geometry
+  if(!g.boundingSphere)g.computeBoundingSphere()
+  sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
+  if(sphere.distanceToPoint(cam.position)<85)meshes.push(o)
+ })
+ const rc=new T.Raycaster()
+ let hits=0
+ for(let i=-3;i<=3;i++)for(const j of (source?[-2,-1,0,1,2]:[0])){
+  rc.setFromCamera({x:i*.25,y:j*.34},cam)
+  const subject=rc.intersectObjects(meshes,false)[0]?.object
+  if(source?subject?.userData.source===key:subject?.name==='Abutment')hits++
+ }
+ console.log(key,'visible samples',hits)
+ assert(hits>=(source?4:2),'Obscured comparison at '+key)
+}
+const samples=process.argv.includes('--compare')?Object.values(comparisonViews(net)).flat():process.argv.includes('--junctions')?junctionViews(net,city.userData.retail):process.argv.includes('--city')?[...views.shops,...views.skyline]:process.argv.includes('--portals')?tunnelStarts(net):process.argv.includes('--peak')?[]:process.argv.includes('--raised')?[]:process.argv.includes('--drive')?[]:process.argv.includes('--all')?[...stops,...deckStarts(net),...places.map(p=>locate(net,p))]:stops
 for(const n of samples){
  const {e,t}=n
  const p={e,spec:process.argv.includes('--taxi')?fleet[0]:undefined,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),v:5,len:4.63,side:0,spin:0}
  const {x,z}=p
  ground(x,z);green(x,z);streets(x,z,0);city.update(x,z,5);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)
  const under=cross(p,n,world,{cars:[]})
+ if(n.view?.eye)inspectCamera(n)
  const start=performance.now()
  collisions.refresh(x,z,under,true,e)
  const elapsed=performance.now()-start
