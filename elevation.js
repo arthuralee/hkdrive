@@ -1,9 +1,11 @@
 // Metres above HKPD. Match the same NW–SE split as the rendered terrain.
 let grid
+export let terrainVersion=0
 const width=1521, rows=1401
 export function setTerrain(samples){
  if(samples.length!==width*rows)throw new Error('Invalid Hong Kong elevation grid')
  grid=samples
+ terrainVersion++
  // Preserve the road at the Tim Wa and Legislative Council junctions.
  for(let x=-520;x<=-310;x+=10)for(let z=3020;z<=3100;z+=10){
   const distance=Math.abs(z-(3063+(x+415)*.104))

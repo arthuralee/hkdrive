@@ -1,0 +1,129 @@
+// Keep the shared part of a fork on the through street. Distances are
+// measured along deck links, independent of way direction and way splits.
+import {height,terrainVersion} from './elevation.js'
+
+const prepared=new WeakMap()
+export function fitRamps(net) {
+ if(!terrainVersion || prepared.get(net)===terrainVersion)return
+ prepared.set(net,terrainVersion)
+ const legs=new Map(), edges=[],queue=[]
+ function add(node,edge,other,sign){
+  if(!legs.has(node))legs.set(node,[])
+  legs.get(node).push({edge,other,sign})
+ }
+ for(const e of net.links){
+  if(!e.r.deck || !e.r.one&&!e.rev)continue
+  edges.push(e)
+  add(e.a,e,e.b,1);add(e.b,e,e.a,-1)
+  e.a.design=e.designA??=e.y0
+  e.b.design=e.designB??=e.y0+e.slope*e.len
+ }
+ for(const [n,list] of legs){
+  n.fitted=n.design; n.base=height(n.x,n.z)
+  n.seam=Infinity
+  n.apron=Infinity
+  if(!n.atGrade)continue
+  n.seam=0
+  // At a fork, a shoulder of one arm can reach several metres along
+  // the other. Keep their shared footprint at street level.
+  n.apron=0
+  for(const a of list)for(const b of list)if(a!==b){
+   const cross=Math.abs(a.edge.dx*b.edge.dz-a.edge.dz*b.edge.dx)
+   n.apron=Math.min(n.apron,-Math.min(5,(a.edge.r.w*.5+1.25)*cross))
+  }
+  const feeds=net.around(n.x,n.z).filter(e=>!e.r.deck&&!e.r.tunnel&&(e.a===n||e.b===n))
+  for(const {edge:e,sign} of list)for(const f of feeds){
+   // A crossing that ends at the foot of the ramp is not a parallel lane.
+   const dot=(e.dx*f.dx+e.dz*f.dz)*sign*(f.a===n?1:-1)
+   if(dot<.16||!feeds.some(g=>(e.dx*g.dx+e.dz*g.dz)*sign*(g.a===n?1:-1)<-.25))continue
+   const overlap=(f.r.w*.5+Math.min(2.1,e.r.w*.5))/Math.sqrt(Math.max(.001,1-dot*dot))
+   n.apron=Math.min(n.apron,-Math.min(26,overlap,f.len))
+  }
+  queue.push(n)
+ }
+ for(let i=0;i<queue.length;i++){
+  const n=queue[i]
+  for(const {edge,other} of legs.get(n)){
+   const d=n.apron+edge.len
+   const s=n.seam+edge.len
+   if((d>=other.apron||d>35)&&(s>=other.seam||s>12))continue
+   other.apron=Math.min(d,other.apron)
+   other.seam=Math.min(s,other.seam)
+   queue.push(other)
+  }
+ }
+ // Preserve overhead crossings. Only refit the low end of the approach,
+ // and propagate the grade constraint so the original deck is met gradually.
+ const lower=[]
+ for(const n of legs.keys()){
+  if(n.apron>5)continue
+  const h=n.base
+  if(n.design-h>2.4)continue
+  const t=Math.min(1,Math.max(0,(n.apron-2)/3))
+  n.fitted=h+Math.max(0,n.design-h)*t*t*(3-2*t)
+  if(n.fitted<n.design)lower.push(n)
+ }
+ for(let i=0;i<lower.length;i++){
+  const n=lower[i]
+  for(const {edge,other} of legs.get(n)){
+   if(other.atGrade)continue
+   const y=n.fitted+edge.len*.158
+   if(y<other.fitted-.00001){
+    other.fitted=y
+    lower.push(other)
+   }
+  }
+ }
+ // Work back from spans with overhead clearance. Never lower one of
+ // those spans to meet a proposed approach, even on a short connector.
+ const fixed=[]
+ for(const n of legs.keys())if(n.fitted<n.design&&n.design-n.base>=4.15){
+  n.fitted=n.design
+  fixed.push(n)
+ }
+ for(let i=0;i<fixed.length;i++){
+  const n=fixed[i]
+  for(const {edge,other} of legs.get(n)){
+   const y=Math.min(other.design,n.fitted-edge.len*.18)
+   if(!other.atGrade&&y>other.fitted+.00001){
+    other.fitted=y
+    fixed.push(other)
+   }
+  }
+ }
+ // Continue the wheel plane through name and width changes. A long
+ // wheelbase may already be on the next way while its centre is not.
+ function continuation(leg,node,direction){
+  let best,score=.4
+  for(const {edge,sign} of legs.get(node)){
+   if(edge===leg||edge.rev===leg)continue
+   const dot=(leg.dx*edge.dx+leg.dz*edge.dz)*sign*direction
+   if(dot>score){score=dot;best=edge}
+  }
+  return best
+ }
+ for(const e of edges){
+  for(const leg of e.rev?[e,e.rev]:[e]){
+   if(!leg.before&&!leg.a.atGrade)leg.supportBefore=continuation(leg,leg.a,-1)
+   if(!leg.after&&!leg.b.atGrade)leg.supportAfter=continuation(leg,leg.b,1)
+   leg.y0=leg.a.fitted
+   leg.slope=(leg.b.fitted-leg.a.fitted)/leg.len
+   leg.landing=Math.min(leg.a.apron,leg.b.apron)<16
+  }
+ }
+}
+
+// Blend out crossfall over the first exposed metres rather than placing a
+// horizontal slab on a sloping kerb. Rendering and wheel support share this.
+export function rampLevel(a,b,t,x,z,y){
+ const ground=height(x,z)
+
+ const along=Math.max(0,(1-t)*Math.min(36,a.apron)+t*Math.min(36,b.apron))
+ const d=Math.min(1,along/11)
+ const center=a.base+(b.base-a.base)*t
+ // Ease in the rise so staggered carriageways meet without a lip.
+ const seam=(1-t)*Math.min(14,a.seam)+t*Math.min(14,b.seam)
+ const rise=Math.max(0,y-center+(center-ground)*d*d*(3-2*d))
+ const blend=Math.min(1,Math.max(along,seam-3.5)/3.5)
+ return ground+rise-rise*(1-blend)**2
+}

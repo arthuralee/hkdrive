@@ -1,3 +1,5 @@
+import {drapePolygon} from './drape.js'
+import {rampLevel} from './ramp-grade.js'
 // Shared deck heights from tools/flyovers.py and tools/landsd_fit.py. Keep bridge
 // lanes separate from the street underneath even where they share an x/z.
 import * as T from 'three'
@@ -11,7 +13,8 @@ export function roadY(e,x,z,extend=0){
  if(e?.r.bore)return aberdeenFloor(e.r)(x,z)
  if(!e?.r.deck)return e?.r.tunnel?boreHeight(x,z):height(x,z)
  const t=Math.min(e.len+extend,Math.max(-extend,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz))
- return e.y0+t*e.slope
+ if(e.landing&&(t<0&&e.a.atGrade||t>e.len&&e.b.atGrade))return height(x,z)
+ return e.landing?rampLevel(e.a,e.b,t/e.len,x,z,e.y0+t*e.slope):e.y0+t*e.slope
 }
 export function floorFor(e){
  if(e?.r.bore)return aberdeenFloor(e.r)
@@ -21,14 +24,8 @@ export function floorFor(e){
   // extending a single tangent across changes of grade.
   const t=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz
   const h=height(x,z)
-  const section=t<0&&e.before||t>e.len&&e.after||e
+  const section=t<0&&(e.before||e.supportBefore)||t>e.len&&(e.after||e.supportAfter)||e
   let y=roadY(section,x,z,7)
-  const seam=Math.min(e.a.atGrade?t:Infinity,e.b.atGrade?e.len-t:Infinity)
-  // Generated approach ramps are already feathered into the terrain grid.
-  if(!e.r.ramp&&seam<3){
-   const side=Math.min(1,Math.abs((x-e.a.x)*e.dz-(z-e.a.z)*e.dx)/1.4)
-   y+=(h-y)*(1-Math.max(0,seam/3))*side
-  }
   return Math.max(h,y)
  }
 }
@@ -72,7 +69,7 @@ export function carriageways(world,data,net,audit){
  const tiles=new Map(),C=new T.Color()
  function group(x,z){
   const k=Math.floor(x/185)+1000*Math.floor(z/185)
-  if(!tiles.has(k))tiles.set(k,[[],[],[],[]])
+  if(!tiles.has(k))tiles.set(k,[[],[],[],[],[]])
   return tiles.get(k)
  }
  const asphalt=0x575961,white=0xe0dfd6,yellow=0xe5b748,concrete=0xb8b6ae
@@ -84,15 +81,43 @@ export function carriageways(world,data,net,audit){
   for(let i=1;i<pts.length;i++){
    const [x,z]=pts[i-1],[X,Z]=pts[i],length=Math.hypot(X-x,Z-z)
    if(!length)continue
-   const cx=(x+X)/2,cz=(z+Z)/2,cy=(r.y[i-1]+r.y[i])/2,clear=cy-height(cx,cz)
+   const cx=(x+X)/2,cz=(z+Z)/2
    const parts=group(cx,cz)
    const pt=deckSpan(r,i,section)
+   const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
+   const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
    function quad(k,a,b,c,d,color){
     C.setHex(color)
     for(const p of [a,b,c,c,d,a])parts[k].push(...p,C.r,C.g,C.b)
    }
    function band(k,u,v,h,g,color,t0=0,t1=1){
-    quad(k,pt(t0,u,h),pt(t0,v,g),pt(t1,v,g),pt(t1,u,h),color)
+    // Share a world-space asphalt material with the street. The paint is
+    // its own mesh, so wetness and aggregate never tint the lane lines.
+    if(k===0 && color!==asphalt)k=4
+    if(!landing||k!==0&&k!==4){
+     quad(k,pt(t0,u,h),pt(t0,v,g),pt(t1,v,g),pt(t1,u,h),color)
+     return
+    }
+    // Split at the same terrain triangle boundaries as the street below.
+    // A flat quad spanning multiple cells can hover even with perfect ends.
+    const A=section.nodes[i-1],B=section.nodes[i]
+    const steps=Math.ceil((t1-t0)*length/1.35)
+    function vertex(t,s,offset){
+     const [px,,pz]=pt(t,s)
+     return [px,0,pz,t,offset]
+    }
+    C.setHex(color)
+    for(let j=0;j<steps;j++){
+     const a=t0+(t1-t0)*j/steps,b=t0+(t1-t0)*(j+1)/steps
+     drapePolygon([vertex(a,u,h),vertex(a,v,g),vertex(b,v,g),vertex(b,u,h)],piece=>{
+      for(const p of piece){
+       const [px,,pz,t,offset]=p
+       p[1]=rampLevel(A,B,t,px,pz,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
+      }
+      for(let l=2;l<piece.length;l++)for(const p of [piece[0],piece[l-1],piece[l]])
+       parts[k].push(p[0],p[1],p[2],C.r,C.g,C.b)
+     })
+    }
    }
    const around=net.around(cx,cz)
    abutments.span(r,i,pt,length,around,quad)
@@ -147,10 +172,12 @@ export function carriageways(world,data,net,audit){
      if(j<count){
       const t=(j+.5)/count,[px,py,pz]=pt(t,u,0)
       const drop=py-height(px,pz)
-      const rise=r.y[i-1]+(r.y[i]-r.y[i-1])*t-height(x+(X-x)*t,z+(Z-z)*t)
+      const rise=pt(t,0)[1]-height(x+(X-x)*t,z+(Z-z)*t)
       const exposed=(drop>.42||rise>.44)&&(!r.easternTunnelLink||r.mappedBridge)
       const opening=conflict(px,pz,.54,false,py)
       state=opening?'merge':exposed?'rail':'grade'
+      if(landing && state==='grade' && !conflict(px,pz,.88,false,py))
+       band(0,s*(w-.19),s*(w-.08),.014,.014,r.one?white:yellow,j/count,(j+1)/count)
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
      }
      if(state==='rail'&&begin<0)begin=j
@@ -212,8 +239,17 @@ export function carriageways(world,data,net,audit){
   geo.setAttribute('position',new T.InterleavedBufferAttribute(v,3,0))
   geo.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
   geo.computeVertexNormals();geo.computeBoundingSphere()
-  const m=new T.Mesh(geo,mat);m.receiveShadow=m.castShadow=true
-  m.name=['Surface','Soffit','Beam','Abutment'][i];m.userData.solid=i!==0;m.userData.deck=true;m.visible=false
+  if(i===0){
+   const uv=new Float32Array(v.count*2)
+   for(let j=0;j<v.count;j++){
+    uv[2*j]=values[j*6]/7
+    uv[2*j+1]=values[j*6+2]/7
+   }
+   geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+  }
+  const m=new T.Mesh(geo,i===0&&world.userData.asphalt||mat)
+  m.receiveShadow=true;m.castShadow=i!==4
+  m.name=['Surface','Soffit','Beam','Abutment','Deck paint'][i];m.userData.solid=i!==0&&i!==4;m.userData.deck=true;m.visible=false
   world.add(m);meshes.push(m)
  }
  return (x,z)=>{for(const m of meshes){

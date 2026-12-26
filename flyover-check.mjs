@@ -44,6 +44,7 @@ const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
 const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),{signals:data.signals,records:shopRecords})
 const spec=fleet.find(v=>process.argv.includes('--vehicle='+v.id))
+const landings=process.argv.includes('--landings')
 const allRoads=process.argv.includes('--all-roads')
 const cross=crossing(scene,data),hero=spec?makePlayerVehicle(spec.id):makeVehicle('player'),surfaceAt=medianSurface(net,data)
 
@@ -138,6 +139,7 @@ for(const e of canonical){
 }
 for(const e of canonical){
  if(e.r.tunnel||(selected.size?!selected.has(e.r.id):!allRoads&&!isFlyover(e.r)))continue
+ if(landings&&(!e.r.deck||Math.min(e.a.apron,e.b.apron)>36))continue
  const kind=e.r.deck?'deck':isFlyover(e.r)?'flyover':'lower'
  queue(e,kind)
  if(e.rev)queue(e.rev,kind)
@@ -149,7 +151,7 @@ for(const e of canonical){
    const s=Math.max(0,Math.min(f.len,(x-f.a.x)*f.dx+(z-f.a.z)*f.dz))
    const px=f.a.x+s*f.dx,pz=f.a.z+s*f.dz
    const reach=(e.r.w+f.r.w)/2+2.5
-   if(Math.hypot(x-px,z-pz)>reach||roadY(e,x,z)-roadY(f,px,pz)<1.25)continue
+   if(Math.hypot(x-px,z-pz)>reach||!landings&&roadY(e,x,z)-roadY(f,px,pz)<1.25)continue
    // The swept lane width, including edge and skew crossings, extends past
    // the centreline intersection. Check the nearby approach and exit too.
    const a=Math.max(0,s-reach),b=Math.min(f.len,s+reach)
@@ -161,7 +163,7 @@ for(const e of canonical){
 }
 for(const [e,spans] of lowerSpans){
  // Deck ways are already driven for their entire length on every lane.
- if(ways.has(e.r.id)&&ways.get(e.r.id).kind!=='lower')continue
+ if((!landings||e.landing)&&ways.has(e.r.id)&&ways.get(e.r.id).kind!=='lower')continue
  spans.sort((a,b)=>a[0]-b[0])
  let [a,b]=spans[0]
  for(const [u,v] of spans.slice(1).concat([[Infinity,Infinity]])){

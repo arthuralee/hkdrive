@@ -1,3 +1,5 @@
+import {registerNetwork} from './ramp-openings.js'
+import {fitRamps} from './ramp-grade.js'
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
 export function network(data){
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
@@ -139,5 +141,8 @@ export function network(data){
  function pose(e,t,off=lane(e)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- return {nodes,links,around,driveable,nearest,options,route,pose,lane}
+ const net={nodes,links,around,driveable,nearest,options,route,pose,lane}
+ fitRamps(net)
+ registerNetwork(data,net)
+ return net
 }

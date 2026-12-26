@@ -1,3 +1,4 @@
+import {rampOpenings} from './ramp-openings.js'
 import {fixture as makeProp,bindRange} from './breakaway.js'
 import {phase} from './signals.js'
 import * as THREE from 'three';
@@ -57,7 +58,7 @@ function addTo(map, key, value) {
   values.push(value);
 }
 
-function* buildNetwork(input) {
+function* buildNetwork(input,openings) {
   const roads = [];
   const index = new Map();
   const nodes = new Map();
@@ -116,6 +117,7 @@ function* buildNetwork(input) {
   }
 
   function nearest(p, extra = 0, accept = null, overhang = 0) {
+    if (!accept && openings?.contains(p.x,p.z,extra+.18)) return -1;
     const cell = index.get(`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
     let depth = Infinity;
     if (cell) for (const {a, road, len} of cell) {
@@ -304,7 +306,7 @@ function makeGeometryBatches(group, clip) {
   return {face, paint, fixture, glows, repairs, flush, mark(item){prop=item}};
 }
 
-function makeIllustrator(draw) {
+function makeIllustrator(draw,openings) {
   const {face, paint, fixture, glows, repairs} = draw;
   function flat(points, color, y = 0.024, material = paint) {
     let verts = points.map(p => point(p.x, p.z, y));
@@ -320,15 +322,18 @@ function makeIllustrator(draw) {
       {x: b.x - x, z: b.z - z}, {x: a.x - x, z: a.z - z}], color, y);
   }
 
-  function* roadStripe(road, start, end, offset, width, color) {
+  function* roadStripe(road, start, end, offset, width, color, edge=false) {
     let s = start;
     while (s + 0.006 < end) {
       yield;
       const a = at(road, s, offset - width / 2);
       const t = Math.min(end, a.end);
       if (t <= s) break;
-      flat([a, at(road, t, offset - width / 2), at(road, t, offset + width / 2),
-        at(road, s, offset + width / 2)], color);
+      const quad=[a, at(road, t, offset - width / 2), at(road, t, offset + width / 2), at(road, s, offset + width / 2)];
+      if(edge && openings) openings.clip(quad.map(p=>[p.x,0,p.z]),piece=>{
+        for(let i=2;i<piece.length;i++)flat([piece[0],piece[i-1],piece[i]].map(([x,,z])=>({x,z})),color)
+      },.22);
+      else flat(quad,color);
       s = t;
     }
   }
@@ -406,11 +411,11 @@ function* drawRoads(net, art) {
     for (const [start, end] of spans) {
       if (end - start < 2) continue;
       if (edges) for (const side of [-1, 1]) {
-        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow);
-        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow);
+        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction), 0.105, yellow,true);
+        yield* art.roadStripe(road, start + 0.15, end - 0.15, side * (half - contraction - 0.235), 0.105, yellow,true);
       }
       if (road.auto && half >= 3) for (const side of [-1, 1]) {
-        yield* art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white);
+        yield* art.roadStripe(road, start, end, side * (half - 0.43), 0.13, white,true);
       }
       if (lanes < 2) continue;
       const driveHalf = half - (edges ? 0.65 : 0.28);
@@ -969,12 +974,12 @@ function* profileStreetscape(net, art, furniture, clip) {
   }
 }
 
-function* streetConstruction(roads, signals, clip, markings) {
+function* streetConstruction(roads, signals, clip, markings, openings) {
   const group = new THREE.Group();
   group.name = 'Kowloon road markings and street furniture';
-  const net = yield* buildNetwork(roads);
+  const net = yield* buildNetwork(roads,openings);
   const draw = makeGeometryBatches(group, clip);
-  const art = makeIllustrator(draw);
+  const art = makeIllustrator(draw,openings);
   const furniture = makeFurniture(net, art);
   net.markings=markings;
   for(const [white,pts] of markings){
@@ -1046,6 +1051,7 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
 // Partition by the source tile of each primitive. Adjacent ways are included for
 // testing intersection arms and sidewalks even when a road spans two tiles.
 export function streetTiles(scene,data){
+ const openings=rampOpenings(data)
  const size=TILE*3,cells=new Map(),active=new Map()
  function include(p,key,value,pad){
   let l=1e6,r=-1e6,t=1e6,b=-1e6
@@ -1088,7 +1094,7 @@ export function streetTiles(scene,data){
    const {tile,id,d}=queue[0]
    if(d>=100&&(workMs===undefined?completed:performance.now()>=deadline))break
    const clip=(x,z)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
-   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint)
+   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings)
    // Spawn and warp need collidable fixtures immediately on the current street.
    const group=finishStreetTile(scene,job,d<100?Infinity:deadline)
    if(!group){pending.set(id,job);break}

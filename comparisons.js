@@ -12,6 +12,8 @@ const locations=[
  ['bank','Mong Kok','Nathan Road','Argyle Street',[-83,7.9,-1012],[-49,29,-1059],74]
 ]
 const approaches=[
+ ['justice-in','Queensway · Justice Drive entrance',1206722411,[-393,11.5,3531.9],[-358,10.05,3530.7],49],
+ ['justice-out','Queensway · Justice Drive exit',242113667,[-354,13.2,3537],[-327.5,12.56,3529.3],49],
  ['arsenal','Arsenal Street Flyover',41501961,[53.7, 9.59, 3361.75],[62.02, 6.57, 3388.66]],
  ['gascoigne','Gascoigne Road Flyover',53470406,[840.34, 13.64, 432.48],[837.48, 12.12, 452.66]],
  ['hill','Hill Road Flyover',31846855,[-3358.85, 14.05, 2456.69],[-3351.2, 12.11, 2437.72]],
@@ -24,7 +26,7 @@ export function comparisonViews(net){
   if(!point)throw Error('No mapped start for '+key)
   return {...point,key,title,road,cross,id,view:{eye,aim,fov,heading:angle*180/Math.PI,pitch:0,time:'day'}}
  }
- return {fronts:locations.map(row=>shot(...row)),landings:approaches.map(([key,name,id,eye,aim])=>shot(key,name,name,'',eye,aim,36,id))}
+ return {fronts:locations.map(row=>shot(...row)),landings:approaches.map(([key,name,id,eye,aim,fov=36])=>shot(key,name,name,'',eye,aim,fov,id))}
 }
 export async function compare(rows,capture,landing){
  const root=document.createElement('main')
@@ -73,7 +75,7 @@ export async function compare(rows,capture,landing){
   article.innerHTML=`<h2>${landing?p.title:'<em>'+p.title+'</em>'+p.road+' × '+p.cross}</h2><div class="pair">
    ${source?`<a href="${source.url}" target="_blank" rel="noopener"><img src="shop-photos/${p.key}.webp" width="${source.size[0]}" height="${source.size[1]}" alt="${p.title} street photograph"><span>Photo · ${source.year}</span></a>`:''}
    <a href="${driver}"><canvas aria-label="In-game view at ${p.title}"></canvas><span>In game · Drive ↗</span></a></div>
-   <small>${source?`<a href="${source.url}" target="_blank" rel="noopener">${source.author} · Wikimedia Commons</a> · <a href="${licenses[source.license]}">${source.license}</a> · Perspective-corrected textures on modelled surfaces.${p.key==='sogo'?[sources.entrance,sources.interior].map(q=>' <a href="'+q.url+'">'+q.author+' · '+q.license+' ↗</a>').join(' · '):''}`:'Side view · Select the image to drive the approach.'}</small>`
+   <small>${source?`<a href="${source.url}" target="_blank" rel="noopener">${source.author} · Wikimedia Commons</a> · <a href="${licenses[source.license]}">${source.license}</a> · Perspective-corrected textures on modelled surfaces.${p.key==='sogo'?[sources.entrance,sources.interior].map(q=>' <a href="'+q.url+'">'+q.author+' · '+q.license+' ↗</a>').join(' · '):''}`:'Select the image to drive the approach.'}</small>`
   const canvas=article.querySelector('canvas')
   canvas.width=p.key==='bank'?636:864;canvas.height=source?Math.round(canvas.width*source.size[1]/source.size[0]):486
   section.append(article);shots.push({p,canvas})

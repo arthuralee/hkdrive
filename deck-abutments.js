@@ -56,7 +56,10 @@ export function deckAbutments(data,net,joints,roadY){
       if(Math.abs(lateral)>=radius||Math.abs(u-t)>vehicleReach)return true
      }
      const floor=edge.track||!edge.r.deck&&!edge.r.tunnel?height(x,z):roadY(edge,px,pz)
-     return y<floor+.075||Y>floor+roadClearance
+     // Keep both the surveyed lane and the banked running surface clear.
+     const line=edge.landing?edge.y0+t*edge.slope:floor
+     const contact=edge.landing?roadY(edge,x,z):floor
+     return y<Math.min(floor,line,contact)+.075||Y>Math.max(floor,line,contact)+roadClearance
     })
    }
    return clearAt(x,z)&&(x===X&&z===Z||clearAt(X,Z))
@@ -132,6 +135,12 @@ export function deckAbutments(data,net,joints,roadY){
    const row=t=>Array.from({length:width+1},(_,k)=>point(t,(half+.34)*(2*k/width-1)))
    const start=row(t),end=row(u)
    if([start,row(m),end].every(row=>row.every(clear))){
+    // The fill terminates beneath the asphalt. Recess the transverse
+    // wall by the slab thickness, keeping the outer wing joints intact.
+    for(const row of [start,end])for(let k=1;k<row.length-1;k++){
+     const {top,foot}=row[k]
+     top[1]=Math.max(foot[1]+.01,top[1]-.12)
+    }
     cap(start,quad)
     cap(end,quad)
    }

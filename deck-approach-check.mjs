@@ -4,6 +4,7 @@ import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
 import {acceleratedRaycast,MeshBVH} from 'three-mesh-bvh'
 import {network} from './net.js'
+import {rampOpenings} from './ramp-openings.js'
 import {height,setTerrain} from './elevation.js'
 import {carriageways,roadY} from './decks.js'
 import {approachDistances,deckJoints,deckSpan,sections} from './deck-joins.js'
@@ -37,17 +38,36 @@ function cast(meshes,x,y,z,dx,dz,far,vertical=false){
  return ray.intersectObjects(cache.get(key),false)[0]
 }
 
-const joints=deckJoints(net),distance=approachDistances(joints)
+const joints=deckJoints(net),distance=approachDistances(joints),openings=rampOpenings(data)
 const getDistance=p=>distance.get(net.nodes.get(p.join(',')))??Infinity
-let landings=0,levelError=0
+let landings=0,levelError=0,edgeSamples=0
 for(const [n,legs] of joints.legs){
  if(!n.atGrade)continue
  for(const {e,dx,dz} of legs){
   const y=roadY(e,n.x,n.z)
   const x=n.x+dx*.025,z=n.z+dz*.025
+  // Test the prop exclusion and polygon cut separately from the road mesh.
+  const u=n.x+dx*.075,v=n.z+dz*.075
+  assert(openings.contains(u,v),'Missing street opening on way '+e.r.id)
+  openings.clip([[u-.01,0,v],[u+.01,0,v],[u,0,v+.01]],()=>{
+   assert.fail('Pavement crosses ramp on way '+e.r.id)
+  })
   const surface=cast(surfaces,x,y+.17,z,0,0,.3,true)
   assert(surface,`Missing tarmac at ${n.x},${n.z} (way ${e.r.id})`)
   levelError=Math.max(levelError,Math.abs(surface.point.y-height(n.x,n.z)))
+  // A level centreline can still hide a large step across the shoulder.
+  const profile=sections(e.r,net,joints)
+  const i=e.r.p.findIndex(p=>p[0]===n.x&&p[1]===n.z)
+  const delta=e.a===n?1:-1
+  const at=deckSpan(e.r,delta>0?i+1:i,profile)
+  for(let j=-4;j<=4;j++){
+   const [X,,Z]=at(delta>0?.002:.998,j*e.r.w*.12)
+   const h=height(X,Z)
+   const point=cast(surfaces,X,h+.10,Z,0,0,.19,true)
+   assert(point,'Open shoulder on way '+e.r.id+' at '+X+','+Z)
+   levelError=Math.max(levelError,Math.abs(point.point.y-h))
+   edgeSamples++
+  }
   landings++
  }
 }
@@ -116,11 +136,31 @@ for(const {geometry} of walls){
  }
 }
 
+// The Justice Drive forks straddle the continuous Queensway lanes.
+// Sample the entire shared strip, including both outer edges.
+for(const id of [26321475,741593491]){
+ const road=data.roads.find(r=>r.id===id),s=sections(road,net,joints)
+ for(let i=1;i<road.p.length;i++){
+  const at=deckSpan(road,i,s)
+  for(let j=0;j<=10;j++)for(const lateral of [-1.78,0,1.78]){
+   const [x,y,z]=at(j/10,lateral)
+   const street=net.nearest(x,z,null,e=>e.r.en==='Queensway',net.around(x,z))
+   if(!street||street.d>street.e.r.w/2)continue
+   const h=height(x,z)
+   assert(Math.abs(y-h)<.04,'Raised merge on Queensway')
+   // Probe just inside the mesh at its open ends. World coordinates
+   // above are doubles, but the rendered boundary is float32.
+   const [X,,Z]=at(Math.max(.001,Math.min(.999,j/10)),lateral)
+   assert(cast(surfaces,X,height(X,Z)+.05,Z,0,0,.08,true),'Missing Queensway join')
+  }
+ }
+}
 // Keep one reproducible broadside shot on each of three different approaches.
 const sights=[
  [41501961,73,3350,69,3391],
  [53470406,826,504,839,462],
- [31846855,-3347,2394,-3347,2439]
+ // The last 26 m now share the grade of Connaught Road West.
+ [31846855,-3356,2394,-3356,2439]
 ]
 for(const [id,cx,cz,tx,tz] of sights){
  const r=data.roads.find(r=>r.id===id),s=sections(r,net,joints)
@@ -142,6 +182,6 @@ for(const [id,cx,cz,tx,tz] of sights){
  }
 }
 console.log({
- gradeNodes:[...joints.legs.keys()].filter(n=>n.atGrade).length,landings,
+ gradeNodes:[...joints.legs.keys()].filter(n=>n.atGrade).length,landings,edgeSamples,
  maxPavementStepM:+levelError.toFixed(3),wallPanels,sideRays,clearanceSamples,footGapM:+footGap.toFixed(3)
 })

@@ -1,3 +1,4 @@
+import {rampOpenings} from './ramp-openings.js'
 import {roadSurface} from './road-surface.js'
 import {sunset,wetness} from './weather.js'
 import {eastContext} from './east-context.js'
@@ -128,12 +129,15 @@ function portalOpenings(materials,portals){
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
  roadSurface(mats[0])
+ const ramps=rampOpenings(data)
+ scene.userData.asphalt=mats[0]
  const east=eastContext(scene)
  hills(data,mats[1],mats[2].map)
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z,s,a,gr]=chunk,g=new T.Group
+  const openings=ramps?.intersects(x,z,200)?ramps:null
   const nearby=portals.filter(({p,length,half})=>p.x>x-length-half&&p.x<x+200+length+half&&p.z>z-length-half&&p.z<z+200+length+half)
   const materials=portalOpenings([...mats,curb],nearby)
   if(nearby.length)g.userData.portalMaterials=materials
@@ -148,7 +152,10 @@ export function surface(scene,data){
       const [u,v,w]=previous
       // Carry exposed waterfront edges down to the waterline.
       const low=v<25?-2:v-.14,end=h<25?-2:h-.14
-      edges.push(u,low,w,px,h+y,pz,u,v+y,w,u,low,w,px,end,pz,px,h+y,pz)
+      const wall=[[u,low,w],[px,end,pz],[px,h+y,pz],[u,v+y,w]]
+      const emit=piece=>{for(let j=2;j<piece.length;j++)edges.push(...piece[0],...piece[j-1],...piece[j])}
+      if(openings)openings.clip(wall,emit)
+      else emit(wall)
      }
      previous=[px,h,pz]
     })
@@ -167,14 +174,15 @@ export function surface(scene,data){
     const triangles=earcut(coords,holes)
     for(let i=0;i<triangles.length;i+=3){
      const points=triangles.slice(i,i+3).map(index=>[coords[index*2],y,coords[index*2+1]])
-     drapePolygon(points,piece=>{
+     function emit(piece){
       const start=pos.length/3
       for(const [px,h,pz] of piece){
        pos.push(px,h,pz)
        uv.push(px/scale,pz/scale)
       }
       for(let j=2;j<piece.length;j++)idx.push(start,start+j-1,start+j)
-     })
+     }
+     drapePolygon(points,kind&&openings?piece=>openings.clip(piece,emit):emit)
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()

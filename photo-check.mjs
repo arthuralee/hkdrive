@@ -139,10 +139,11 @@ function inspectCamera({view:{eye,aim,fov},key}){
  })
  const rc=new T.Raycaster()
  let hits=0
- for(let i=-3;i<=3;i++)for(const j of (source?[-2,-1,0,1,2]:[0])){
+ for(let i=-3;i<=3;i++)for(const j of (source?[-2,-1,0,1,2]:key.startsWith('justice-')?[-.75,-.5,-.25,0,.25]:[0])){
   rc.setFromCamera({x:i*.25,y:j*.34},cam)
   const subject=rc.intersectObjects(meshes,false)[0]?.object
-  if(source?subject?.userData.source===key:subject?.name==='Abutment')hits++
+  if(source?subject?.userData.source===key:
+     key.startsWith('justice-')?subject?.userData.deck:subject?.name==='Abutment')hits++
  }
  console.log(key,'visible samples',hits)
  assert(hits>=(source?4:2),'Obscured comparison at '+key)

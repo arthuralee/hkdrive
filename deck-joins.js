@@ -1,9 +1,11 @@
+import {fitRamps,rampLevel} from './ramp-grade.js'
 // One cross section per degree-two node, even where OSM splits names, lane
 // counts or directions. The two ends meet on the same mitre in world space.
 // Long vehicles sweep the outside of the tight Lam Tin bridge curves.
 // Share the enlarged section at a join and taper both sides into it.
 const pavedHalf=r=>r.w*.5+(r.easternTunnelLink&&r.mappedBridge?.95:0)
 export function deckJoints(net){
+ fitRamps(net)
  const legs=new Map(),ends=new Map()
  function add(n,e,sign){
   let list=legs.get(n)
@@ -11,7 +13,7 @@ export function deckJoints(net){
   list.push({e,dx:e.dx*sign,dz:e.dz*sign})
  }
  for(const e of net.links){
-  if(!e.r.deck||e.rev&&e.rev.id<e.id)continue
+  if(!e.r.deck||!e.r.one&&!e.rev)continue
   add(e.a,e,1);add(e.b,e,-1)
  }
  for(const [n,list] of legs){
@@ -55,7 +57,7 @@ export function sections(r,net,joints){
   }
   return [(a[0]+b[0])*k,(a[1]+b[1])*k]
  })
- return {normals,widths,lengths,start,end}
+ return {normals,widths,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
 }
 
 // Taper the lanes, keeping the parapet and its rail the same thickness
@@ -64,14 +66,18 @@ export function deckOffset(offset,half,width){
  return Math.abs(offset)>=half?offset+Math.sign(offset)*(width-half):offset*width/half
 }
 
-export function deckSpan(r,i,{normals,widths}){
+export function deckSpan(r,i,{normals,widths,nodes}){
  const [x,z]=r.p[i-1],[X,Z]=r.p[i],w=r.w/2
- const a=normals[i-1],b=normals[i],y=r.y[i-1],slope=r.y[i]-y
+ const a=normals[i-1],b=normals[i],A=nodes[i-1],B=nodes[i]
+ const y=A.fitted??r.y[i-1],slope=(B.fitted??r.y[i])-y
+ const near=Math.min(A.apron,B.apron)<16
  return (t,s,h=0)=>{
   // The short Cotton Tree connector fans back into three lanes.
   if(r.id===249578516)s*=1+1.49*((i-1+t)/(r.p.length-1))**2
   const left=deckOffset(s,w,widths[i-1])*(1-t),right=deckOffset(s,w,widths[i])*t
-  return [x+(X-x)*t+left*a[0]+right*b[0],y+slope*t+h+.035,z+(Z-z)*t+left*a[1]+right*b[1]]
+  const px=x+(X-x)*t+left*a[0]+right*b[0],pz=z+(Z-z)*t+left*a[1]+right*b[1]
+  const level=near?rampLevel(A,B,t,px,pz,y+slope*t):y+slope*t
+  return [px,level+h+.012,pz]
  }
 }
 
