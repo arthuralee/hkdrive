@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from shapely import LineString, Point, Polygon, STRtree, box, make_valid, unary_union
+from shapely.ops import substring
 
 from flyover_vertical import Terrain
 
@@ -38,7 +39,7 @@ def approaches(roads, *, eastern=False):
             yield line, road['w'] / 2, start, end
 
 
-def ground_cut(segments, terrain):
+def ground_cut(segments, terrain, shoulder=.34):
     # Test the entire road width so terrain bank triangles at the edges are
     # covered. Clear short runs close to the deck without removing roads below
     # higher bridges or opening the surface above a deep portal approach.
@@ -57,8 +58,32 @@ def ground_cut(segments, terrain):
             if max(samples) >= -.22 and min(samples) <= 4.5:
                 a = line.interpolate(j / steps, normalized=True)
                 b = line.interpolate((j + 1) / steps, normalized=True)
-                cut.append(LineString([a, b]).buffer(half + .65, quad_segs=3))
+                # Match the paved width in decks.js. A wider cut can expose
+                # seawater through the terrain beside the ramp.
+                cut.append(LineString([a, b]).buffer(half + shoulder, quad_segs=3))
     return unary_union(cut)
+
+
+def grade_joins(roads, segments):
+    # Round clearing buffers extend past the end of the slab. Keep ground
+    # pavement at connected joins wherever the deck itself cannot cover it.
+    ends = set()
+    for road in roads:
+        if not road.get('tunnelApproach') or not road.get('y'):
+            continue
+        ends.update(tuple(p) for p in (road['p'][0], road['p'][-1]))
+    links = []
+    for road in roads:
+        if road.get('deck') or road.get('tunnel'):
+            continue
+        for a, b in zip(road['p'], road['p'][1:]):
+            if tuple(a) in ends or tuple(b) in ends:
+                links.append(LineString([a, b]).buffer(road['w'] / 2, quad_segs=4))
+    if not links:
+        return unary_union([])
+    slabs = unary_union([line.buffer(half + .34, cap_style='flat')
+                        for line, half, _, _ in segments])
+    return unary_union(links).difference(slabs)
 
 
 def clear_chunks(chunks, cut):
@@ -80,6 +105,57 @@ def clear_chunks(chunks, cut):
                 for part in polygons(make_valid(polygon).difference(mask)):
                     remaining.append([outline(part.exterior), *map(outline, part.interiors)])
             chunk[i] = remaining
+    return changed
+
+
+def pave_cross_harbour_landings(chunks, roads):
+    surface = [r for r in roads if r.get('en') == 'Cross-Harbour Tunnel' and not r['tunnel']]
+    tubes = [r for r in roads if r.get('en') == 'Cross-Harbour Tunnel' and r['tunnel'] and not r.get('bore')]
+    ends = {tuple(p) for r in surface for p in (r['p'][0], r['p'][-1])}
+    mouths = ends.intersection(tuple(p) for r in tubes for p in (r['p'][0], r['p'][-1]))
+    corridors = []
+    for road in surface + tubes:
+        line = LineString(road['p'])
+        for p in mouths:
+            if p == tuple(road['p'][0]):
+                landing = substring(line, 0, 50)
+            elif p == tuple(road['p'][-1]):
+                landing = substring(line, max(0, line.length - 50), line.length)
+            else:
+                continue
+            corridors.append(landing.buffer(road['w'] / 2 + .18, quad_segs=4))
+    paving = unary_union(corridors)
+    if paving.is_empty:
+        return 0
+    # Keep the full width of Hung Hing Road paved across the open crossing.
+    crossings = [LineString(road['p']).intersection(paving.buffer(4)).buffer(road['w'] / 2, quad_segs=4)
+                 for road in roads if road.get('en') == 'Hung Hing Road' and not road['tunnel']]
+    paving = paving.union(unary_union(crossings))
+    changed = 0
+    for chunk in chunks:
+        x, z, walk, asphalt, grass = chunk
+        tile = box(x, z, x + 200, z + 200)
+        if not paving.intersects(tile):
+            continue
+        mask = paving.intersection(tile)
+        patches = []
+        for i, layer in ((2, walk), (4, grass)):
+            remaining = []
+            for shell, *holes in layer:
+                polygon = make_valid(Polygon(shell, holes))
+                patch = polygon.intersection(mask)
+                if patch.area <= .04:
+                    remaining.append([shell, *holes])
+                    continue
+                patches.append(patch)
+                remaining.extend([outline(part.exterior), *map(outline, part.interiors)]
+                                 for part in polygons(polygon.difference(mask)))
+            chunk[i] = remaining
+        if patches:
+            road = unary_union([make_valid(Polygon(shell, holes)) for shell, *holes in asphalt])
+            chunk[3] = [[outline(p.exterior), *map(outline, p.interiors)]
+                        for p in polygons(road.union(unary_union(patches)))]
+            changed += 1
     return changed
 
 
@@ -145,15 +221,16 @@ def main():
     terrain = Terrain(args.terrain.read_bytes())
     segments = list(approaches(data['roads'], eastern=args.eastern))
     index = STRtree([line.buffer(half + .65).envelope for line, half, _, _ in segments])
-    cut = ground_cut(segments, terrain)
+    cut = ground_cut(segments, terrain).difference(grade_joins(data['roads'], segments))
     chunks = clear_chunks(data['chunks'], cut)
+    landings = pave_cross_harbour_landings(data['chunks'], data['roads'])
     trees = clear_trees(data['trees'], segments, index, terrain)
     removed = len(data['trees']) - len(trees)
     data['trees'] = trees
     data['buildings'], buildings = clear_buildings(data['buildings'], segments, index, terrain)
     args.output.write_text(json.dumps(data, separators=(',', ':'), ensure_ascii=False))
     print(f'{len(segments)} approach segments, {chunks} ground tiles, {removed} trees removed, '
-          f'{buildings} building footprints clipped')
+          f'{buildings} building footprints clipped, {landings} Cross-Harbour Tunnel landing tiles paved')
 
 
 if __name__ == '__main__':

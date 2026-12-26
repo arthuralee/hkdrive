@@ -1,1 +1,16 @@
-{"name":"kowloon-drive","version":"1.0.0","type":"module","scripts":{"build":"node build.mjs"},"dependencies":{"three-mesh-bvh":"0.8.3","three":"0.170.0","earcut":"3.3.0","esbuild":"0.28.2","fflate":"0.8.4"}}
+{
+  "name": "kowloon-drive",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:routes": "node route-check.mjs && node western-crossing-check.mjs && node journey-surface-check.mjs && node tunnel-lining-check.mjs && node tunnel-check.mjs --taxi && node tunnel-check.mjs --bus && node crossing-check.mjs && node flyover-check.mjs --journeys --vehicle=taxi --step=1 --deck-only"
+  },
+  "dependencies": {
+    "three-mesh-bvh": "0.8.3",
+    "three": "0.170.0",
+    "earcut": "3.3.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4"
+  }
+}

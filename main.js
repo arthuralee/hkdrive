@@ -1,3 +1,5 @@
+import {journeys,itinerary} from './journeys.js'
+import {review} from './review.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {advance} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
@@ -17,7 +19,7 @@ import {places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
 import {landmarks} from './landmarks.js'
-import {crossing} from './tunnel.js'
+import {crossing,renderCrossing} from './tunnel.js'
 import {pedestrians} from './people.js'
 import * as T from 'three'
 import {gunzipSync,strFromU8} from 'fflate'
@@ -112,7 +114,9 @@ async function main(){
  const driveKey=query.get('drive')?.toLowerCase()
  const tubeStart=driveKey==='aberdeen-south'?'Aberdeen Tunnel (Wan Chai entrance)':
   driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
- const spawn=selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
+ const journeyIndex=Number(query.get('journey'))-1
+ const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
+ const spawn=trip?.start||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
   locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
@@ -209,7 +213,8 @@ async function main(){
  ui=createUI(data,net,player,warp,change,stops)
  warp(spawn);soundIcon(false)
  const tunnelGoal=tunnelStarts(net).find(s=>s.key===query.get('to')?.toLowerCase())
- if(tunnelGoal)ui.navigate(tunnelGoal)
+ if(trip)ui.navigate(trip.end)
+ else if(tunnelGoal)ui.navigate(tunnelGoal)
  else if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
  $('vehicles').onclick=$('openGarage').onclick=$('condition').onclick=()=>change('garage')
@@ -349,7 +354,7 @@ async function main(){
    const center=g.boundingSphere.center
    m.visible=Math.hypot(center.x+m.position.x-p.x,center.z+m.position.z-p.z)<g.boundingSphere.radius+(group===city?((quality?465:340)+Math.min(500,Math.max(0,(p.altitude-20)*3))):(quality?198:140))
   }
-  if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}renderer.render(scene,camera)
+  if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}renderCrossing(renderer,scene,camera,world)
  }
  function frame(now){
   let dt=clamp((now-previous)*.001,0,.22);previous=now
@@ -363,6 +368,13 @@ async function main(){
    render(dt)
   }
   requestAnimationFrame(frame)
+ }
+ if(query.has('review')){
+  removeEventListener('resize',resize)
+  renderer.setPixelRatio(1);renderer.setSize(480,270,false)
+  camera.aspect=16/9;camera.updateProjectionMatrix()
+  $('cover').hidden=true
+  return review(net,p=>{warp(p);render(0);return renderer.domElement})
  }
  await step('Starting engine…');render(0);$('cover').hidden=true;previous=performance.now();requestAnimationFrame(frame)
  if(query.has('tunnels')){ui.open();$('tunnelTab').click()}

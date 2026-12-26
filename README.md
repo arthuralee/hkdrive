@@ -12,6 +12,14 @@ WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies t
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
 
+## Harbour route regression tests
+
+Open **Harbour drives** from the pause menu or use `?review=1`. Choose a route to start with GPS guidance. For a direct link, use `?journey=8` for Kennedy Town to Mong Kok or replace 8 with any number from 1 through 20.
+
+The gallery renders chase-camera images from the current game. Its menu switches between all routes, both directions of each crossing, city approaches and destination legs. The inspection views show distance along the route. These are sampled views, so transient animation and lighting problems can still require a drive.
+
+Run `npm run test:routes` to trace each GPS path with continuous road-level selection, check exit visibility, probe asphalt triangles, inspect tunnel linings, test taxi and double-decker clearance, and sweep surface and elevated lanes with the taxi. The final sweep includes every mapped lane on each non-tunnel road section used by the routes. Run `node route-check.mjs /tmp/journeys.json` for route-specific counts and failure locations. The automated tests use scene geometry and renderer state. Use the gallery for visual inspection.
+
 ## Elevation
 
 Terrain is adapted from the [5 m grid Digital Terrain Model](https://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html) © Lands Department, Government of the Hong Kong Special Administrative Region, March 2019 revision. The source uses Hong Kong 1980 Grid and Hong Kong Principal Datum (HKPD). Its stated vertical accuracy is ±5 m at 90% confidence. The fitted game surface has additional smoothing and is not a road survey.

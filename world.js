@@ -1,3 +1,4 @@
+import {eastContext} from './east-context.js'
 export const nightFactor={value:0}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
@@ -117,6 +118,7 @@ function portalOpenings(materials,portals){
 
 export function surface(scene,data){
  let mats=[0,1,2].map(i=>new T.MeshLambertMaterial({map:texture(i),side:T.DoubleSide})),curb=new T.MeshLambertMaterial({color:0x918d85,side:T.DoubleSide})
+ const east=eastContext(scene)
  const woods=hills(data,mats[1],mats[2].map)
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
@@ -176,6 +178,7 @@ export function surface(scene,data){
  }
  function update(x,z){
   if(Math.hypot(x-lastX,z-lastZ)<12)return;lastX=x;lastZ=z
+  east(x,z)
   for(let chunk of data.chunks){
    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
    let g=built.get(chunk);if(!g&&d<535)g=build(chunk);if(g){g.visible=d<535;if(d>850){scene.remove(g);g.children.forEach(m=>m.geometry.dispose());g.userData.portalMaterials?.forEach(m=>m.dispose());built.delete(chunk)}}
@@ -242,7 +245,7 @@ export function streetTrees(data,net){
   [-856.6,-54.6],[-860,-40],[-863.2,-25.2],[-866.2,-10.5],[5467.3,2997.1],[6505.4,3007.8],
   [2109.2,2698.6],[-695.1,-199.8],[-710.2,-214.8],[-1280.7,2554.3],[-1299.3,2545.1],
   [4862.3,2503.4],[-765.7,-179.2],[71.3,3065.6],[92.2,3072.9],[5887.5,3485.9],
-  [7012.5,4548.4],[6999.3,4567.1],[7044.9,4429.1],[7041.1,4447]
+  [7012.5,4548.4],[6999.3,4567.1],[7044.9,4429.1],[7041.1,4447],[7189,4524.4]
  ]
  return data.trees.filter(([x,z])=>{
   if(approachTrees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<.45))return false

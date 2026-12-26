@@ -93,7 +93,9 @@ export function crossing(scene,data){
      const s=t+u*l,o=v*(half+.45)
      return nearRoad(hungHing,x+dx*s-dz*o,z+dz*s+dx*o,.9)
     })))continue
-    piece(0,.14,t,half*2,.12,l+.12,base)
+    // Overlap slabs across the outside of bends so the water below
+    // cannot show through the wedge between rotated floor sections.
+    piece(0,.14,t,half*2,.12,l+.85,base)
     piece(0,5.76,t,half*2+.6,.36,l+.55,0x262727)
     for(let side of [-1,1]){
      piece(half*side,2.9,t,.27,5.73,l+.6,0xc9b898)
@@ -107,7 +109,8 @@ export function crossing(scene,data){
      piece((half-.24)*side,.93,t,.06,.042,l+.13,0x494941)
      piece((half-.55)*side,.21,t,.12,.012,l+.08,0xf9e4bd)
      piece(side*2.35,5.52,t,.22,.09,l*.46,0xffedbe)
-     piece(side*.09,.213,t,.103,.017,l+.08,0xfff2cc)
+     const divider=r.lanes===3?r.w/6:.09
+     piece(side*divider,.213,t,.103,.017,l+.08,0xfff2cc)
      if(j%4===0){
       piece((half-.23)*side,2.52,t,.09,1.16,.73,side<0?0xa7442d:0x166852)
       piece((half-.29)*side,2.85,t,.04,.28,.47,0xfff6df)
@@ -137,12 +140,42 @@ export function crossing(scene,data){
   batch.userData.bore=true
   root.add(batch)
  }
+ // Keep exterior scenery on the far side of the nearest portal.
+ // The original harbour tubes have short, open at-grade junctions.
+ const entries=[]
+ for(const [id,{portals,tube}] of hillside){
+  const leading=data.roads.filter(r=>r.bore===id)
+  if(!leading.some(r=>r.en==='Western Harbour Crossing'||r.en==='Eastern Harbour Crossing'))continue
+  for(const end of portals){
+   const road=leading.find(r=>r.p[0][0]===end.x&&r.p[0][1]===end.z)
+   // Exclude the short, separate Eastern underpass where both ends
+   // are visible from the approach.
+   if(end.entry&&road&&portals.some(b=>Math.hypot(b.x-end.x,b.z-end.z)>1000))
+    entries.push({end,tube,id,width:1.22+Math.max(road.w,road.en==='Eastern Harbour Crossing'?
+      data.roads.find(r=>r.id===end.approach)?.w||0:0)})
+  }
+ }
+ const harbourEnds=[{x:1092,z:1119,dx:0,dz:1},{x:1344,z:2891,dx:0,dz:-1}]
  return (p,n,world,traffic)=>{
   const under=!!n?.e.r.tunnel
   const active=n?.e.r.bore
   const selected=hillside.get(active)
-  const core=selected?.restored?selected.portals.every(({x,z})=>Math.hypot(p.x-x,p.z-z)>16):
-   under&&!active&&p.z>1119&&p.z<2891
+  const core=selected?.restored||under&&!active&&p.z>1119&&p.z<2891
+  let nearest=null,range=Infinity
+  if(core)for(const end of selected?.portals??harbourEnds){
+   const d=Math.hypot(p.x-end.x,p.z-end.z)
+   // In a short bore both mouths can be in range. Prioritise daylight
+   // ahead, rather than projecting the entrance into the exit.
+   const ahead=(end.x-p.x)*Math.sin(p.ang)-(end.z-p.z)*Math.cos(p.ang)
+   const score=d+(ahead<0?400:0)
+   if(d<360&&score<range){range=score;nearest=end}
+  }
+  world.userData.entrance=!under&&entries.find(({end})=>{
+   const x=end.x-p.x,z=end.z-p.z,along=x*end.dx+z*end.dz
+   return along>=0&&along<80&&Math.abs(x*end.dz-z*end.dx)<12&&
+    Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
+  })
+  world.userData.portal=nearest
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
   for(const [id,{tube,mouths,portals,restored}] of hillside){
@@ -154,9 +187,87 @@ export function crossing(scene,data){
    }
   }
   for(let q of traffic.cars){
+   q.model.userData.trafficBore=q.e.r.bore
    q.model.visible=q.e.r.bore?hillside.get(q.e.r.bore).tube.visible:
-    q.e.r.tunnel?group.visible:!core
+    q.e.r.tunnel?group.visible:!core||!!nearest&&(q.x-nearest.x)*nearest.dx+(q.z-nearest.z)*nearest.dz<0
   }
   return under
+ }
+}
+
+// During the approach, draw the city beyond the opening into the same
+// depth buffer as the tube. A global clip on the city pass excludes the
+// harbour water, terrain and surface traffic above the camera. The second
+// pass retains ordinary depth testing for the lining, cars and road.
+export function renderCrossing(renderer,scene,camera,world){
+ const end=world.userData.portal
+ if(!end){
+  renderer.render(scene,camera)
+  if(world.userData.entrance)drawEntrance(renderer,scene,camera,world.userData.entrance)
+  return
+ }
+ const {x,z,dx,dz}=end
+ const hidden=[],clear=renderer.autoClear,background=scene.background,planes=renderer.clippingPlanes
+ const restore=()=>{for(const o of hidden)o.visible=true;world.visible=false;renderer.clippingPlanes=planes}
+ try{
+  for(const o of scene.children)if(o.visible&&o!==world&&!o.isLight){
+   o.visible=false;hidden.push(o)
+  }
+  world.visible=true
+  renderer.clippingPlanes=[new T.Plane(new T.Vector3(-dx,0,-dz),x*dx+z*dz+.16)]
+  renderer.render(scene,camera)
+  restore()
+  renderer.autoClear=false
+  scene.background=null
+  renderer.render(scene,camera)
+ }finally{
+  restore()
+  scene.background=background
+  renderer.autoClear=clear
+ }
+}
+
+// A camera outside the bore can see water and buildings through its
+// entrance. Project the lined interior onto the opening, depth-tested
+// against the exterior, so the player and traffic in front still occlude it.
+let target,windowMesh
+function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
+ const {dx,dz,x,y,z}=end
+ if((x-camera.position.x)*dx+(z-camera.position.z)*dz<=0)return
+ if(!target){
+  target=new T.WebGLRenderTarget(768,432)
+  const mat=new T.ShaderMaterial({
+   uniforms:{interior:{value:target.texture}},side:T.DoubleSide,
+   vertexShader:`varying vec4 screen;
+   void main(){screen=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=screen;}`,
+   fragmentShader:`uniform sampler2D interior;
+   varying vec4 screen;
+   void main(){
+    gl_FragColor=texture2D(interior,screen.xy/screen.w*.5+.5);
+    #include <colorspace_fragment>
+   }`})
+  windowMesh=new T.Mesh(new T.PlaneGeometry(),mat)
+ }
+ const hidden=[],revealed=[],prior=renderer.getRenderTarget(),clear=renderer.autoClear
+ try{
+  for(const obj of scene.children){
+   if(!obj.visible||obj===tube||obj.isLight||obj.userData.trafficBore===id)continue
+   hidden.push(obj);obj.visible=false
+  }
+  for(const mesh of tube.children)if(!mesh.visible){mesh.visible=true;revealed.push(mesh)}
+  target.setSize(Math.min(768,Math.round(768*camera.aspect)),Math.min(768,Math.round(768/camera.aspect)))
+  renderer.setRenderTarget(target)
+  renderer.render(scene,camera)
+  renderer.setRenderTarget(prior)
+  renderer.autoClear=false
+  windowMesh.position.set(x-dx*.05,y+2.55,z-dz*.05)
+  windowMesh.rotation.y=Math.atan2(-dx,-dz)
+  windowMesh.scale.set(width,5.1,1)
+  renderer.render(windowMesh,camera)
+ }finally{
+  renderer.setRenderTarget(prior)
+  renderer.autoClear=clear
+  for(const obj of hidden)obj.visible=true
+  for(const mesh of revealed)mesh.visible=false
  }
 }

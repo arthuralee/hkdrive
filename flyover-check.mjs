@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import * as T from 'three'
+import {journeys,itinerary} from './journeys.js'
 import {network,wrap} from './net.js'
 import {photoStops} from './photo-roads.js'
 import {contactWorld,tyreContact} from './contact.js'
@@ -53,6 +54,11 @@ assert(spacing>0&&spacing<=2)
 const output=option('output','/tmp/flyover-check.json')
 const limit=Number(option('tiles',Infinity))
 const selected=new Set(option('ways','').split(',').filter(Boolean).map(Number))
+if(process.argv.includes('--journeys')){
+ for(const [i] of journeys.entries())for(const {e} of itinerary(net,i).spans)
+  if(!e.r.tunnel)selected.add(e.r.id)
+ assert(selected.size>0)
+}
 const tiles=new Map(),ways=new Map()
 let contact
 const collisions=contactWorld(scene,hero,surfaceAt,{

@@ -40,6 +40,10 @@ export function aberdeenTubes(scene,data){
  // The two carriageways at Austin Road West share a narrow divider.
  const width=r=>r.w/2+(r.en==='Austin Road West'?.34:.64)
  const ways=data.roads.filter(r=>r.bore)
+ const approaches=new Map(data.roads.filter(r=>!r.tunnel).map(r=>[r.id,r.w]))
+ // At Lam Tin and Sai Wan Ho the approach carries an extra lane.
+ // Start the taper at the outside width so the portal has room for piers.
+ const apron=p=>p&&approaches.get(p.approach)/2+.64||0
  const joins=new Map(),cells=new Map()
  const cell=(x,z,bore)=>bore+':'+Math.floor(x/28)+':'+Math.floor(z/28)
  for(const road of ways.filter(r=>r.restoredTunnel)){
@@ -71,14 +75,24 @@ export function aberdeenTubes(scene,data){
    return roads.map(r=>{
     const inner=point.join()===r.p[0].join()?r.p[1]:r.p.at(-2)
     const dx=inner[0]-point[0],dz=inner[1]-point[1],len=Math.hypot(dx,dz)
-    return {dx:flip*dx/len,dz:flip*dz/len,half:width(r)}
+    return {road:r,dx:flip*dx/len,dz:flip*dz/len,half:width(r)}
    }).sort((a,b)=>b.dx*e.dx+b.dz*e.dz-a.dx*e.dx-a.dz*e.dz)
+  }
+  const first=segments[0],last=segments.at(-1)
+  const before=joined(road.p[0],-1,first),after=joined(road.p.at(-1),1,last)
+  const continuous=new Set()
+  for(const [links,e] of [[before,first],[after,last]]){
+   // A single continuing carriageway uses the matched wall profile at
+   // the seam. Treating it as a branch removes solid walls on bends.
+   if(links.length===1&&links[0].dx*e.dx+links[0].dz*e.dz>.86)
+    continuous.add(links[0].road)
   }
   // Carry width transitions across short OSM segments. An outer lane
   // should have room to merge even when the next segment is only 2 m.
-  const span=segments.at(-1).s+segments.at(-1).len
-  const startWidth=Math.max(half,...joined(road.p[0],-1,segments[0]).map(q=>q.half))
-  const endWidth=Math.max(half,...joined(road.p.at(-1),1,segments.at(-1)).map(q=>q.half))
+  const span=last.s+last.len
+  const eastern=road.en==='Eastern Harbour Crossing'
+  const startWidth=Math.max(half,...before.map(q=>q.half),eastern?apron(portals.find(p=>p.entry)):0)
+  const endWidth=Math.max(half,...after.map(q=>q.half),eastern?apron(portals.find(p=>!p.entry)):0)
   const profile=[
    [-half,.02],[-half,3.95],[-half+.48,4.94],[-half+1.25,5.45],
    [half-1.25,5.45],[half-.48,4.94],[half,3.95],[half,.02]
@@ -94,9 +108,7 @@ export function aberdeenTubes(scene,data){
    for(const v of [a,b,c,c,d,a])coords.push(...v,color.r,color.g,color.b)
   }
   for(const [i,e] of segments.entries()){
-   const priorRoads=i?[]:joined(road.p[0],-1,e)
-   const nextRoads=i+1<segments.length?[]:joined(road.p.at(-1),1,e)
-   const previous=segments[i-1]||priorRoads[0]||e,next=segments[i+1]||nextRoads[0]||e
+   const previous=segments[i-1]||before[0]||e,next=segments[i+1]||after[0]||e
    function frame(a,b){
     const scale=1+Math.max(.86,a.dx*b.dx+a.dz*b.dz)
     return [(a.dz+b.dz)/scale,-(a.dx+b.dx)/scale]
@@ -127,7 +139,7 @@ export function aberdeenTubes(scene,data){
       const [x,y,z]=pt(station,side*half,0)
       for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
        for(const other of cells.get(cell(x+dx*28,z+dz*28,road.bore))||[]){
-        if(other.road===road)continue
+        if(other.road===road||continuous.has(other.road))continue
         const section=other.e
         const t=(x-section.x)*section.dx+(z-section.z)*section.dz
         if(t<0||t>section.len)continue
@@ -152,6 +164,11 @@ export function aberdeenTubes(scene,data){
      return false
     }
     band(-half,0,half,0,0x454448,a,b,false)
+    // Exposed edges of the two Lam Tin cuttings need a concrete skirt
+    // down to the quay wherever the deck stands above coastal terrain.
+    if(eastern&&portals.some(p=>p.deck&&(p.entry?station:span-station)<38)){
+     for(const s of [-half,half])band(s,-9,s,0,0x85847d,a,b,false)
+    }
     const leftOpen=overlaps(-1),rightOpen=overlaps(1)
     const roofOpen=overlaps(-.6,.8,5.8)||overlaps(0,.8,5.8)||overlaps(.6,.8,5.8)
     for(let k=1;k<profile.length;k++){
@@ -174,7 +191,12 @@ export function aberdeenTubes(scene,data){
       band(s*(half-.055),2.05,s*(half-.055),2.19,0xedf3df,a+.19,Math.min(b,a+.74))
      }
     }
-    band(-.075,.012,.075,.012,0xf3eed9,a,Math.min(b,a+2.5),false)
+    // Use the same lane boundaries as traffic, including three- and
+    // four-lane harbour tubes. A centre stripe would bisect the middle lane.
+    for(let lane=1;lane<road.lanes;lane++){
+     const u=road.w*(lane/road.lanes-.5)
+     band(u-.075,.012,u+.075,.012,0xf3eed9,a,Math.min(b,a+2.5),false)
+    }
     if(road.deadEnd){
      const [x,z]=road.deadEnd
      const t=i===0&&j===0&&x===e.x&&z===e.z?0:
@@ -198,7 +220,8 @@ export function aberdeenTubes(scene,data){
    const nearby=ways.filter(r=>r!==road&&r.bore===road.bore)
     .flatMap(r=>aberdeenAlignment(r).portals.map(p=>({...p,half:width(r)})))
     .filter(p=>Math.hypot(p.x-portal.x,p.z-portal.z)<22)
-   portalFront(mouths,portal,half,road,nearby,road.restoredTunnel?crossesStreet:()=>false)
+   const outer=eastern?Math.max(half,apron(portal)):half
+   portalFront(mouths,portal,outer,road,nearby,road.restoredTunnel?crossesStreet:()=>false)
   }
  }
  return roots
