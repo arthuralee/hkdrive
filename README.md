@@ -86,7 +86,11 @@ To regenerate, finish the road, tunnel and eastern land passes first. Keep `raw.
 
 ## Visual references
 
-The [offline photo archive](references/roads/README.md) pairs each of the 83 road profiles with a local photo. Use it for visual reviews and run `node references/roads/check.mjs` to verify the files. The photos stay out of the deployed game.
+The [offline photo archive](references/roads/README.md) pairs each of the 83 road profiles with a local photo. Use it for visual reviews and run `node references/roads/check.mjs` to verify the files. The originals stay in Git. The private review page loads smaller local previews on demand.
+
+Open `/?review=roads` for side-by-side comparisons or link to a specific view such as `/?review=roads#29` for Queensway. Use **Find a road** (/) or the left and right arrows. Switch to **Slider** to wipe across the pair or **Stack** for larger images on a phone. **Drive here** opens the road in the game. The game renders from the nearest selected lane with the same aspect ratio as the photo. Camera height, angle and lens are approximate.
+
+Select **Report**, keep the tab active while it renders the collection, then select **Save HTML**. The downloaded file includes both images for each location, a road index, notes and source credits. It opens offline without WebGL. Run `node references/roads/review-check.mjs` after building. Pass the downloaded HTML path as the last argument to verify the exported pairs.
 
 Open Photo roads on the map or use `/?photos=1`. Choose Start here to see a road from a nearby lane. Use the arrows to switch roads and the photo link to compare the source. Driving switches back to your normal camera. Direct links work by road name, for example `/?road=Nathan%20Road`.
 

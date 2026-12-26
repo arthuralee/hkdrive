@@ -59,7 +59,7 @@ export async function compare(rows,capture,landing){
  #comparison button{background:#26333e;color:white;border-radius:5px;padding:7px}
  </style><header><h1>${landing?'Flyover landings':'Hong Kong storefronts'}</h1><output>Rendering…</output>
  ${landing?'':'<button>Stack views</button>'}<a href="?review=${landing?'fronts':'landings'}">${landing?'Storefronts':'Flyover landings'}</a>
- <a href="./">Free drive ↗</a></header><nav aria-label="Jump to view"></nav><section></section><footer>© OpenStreetMap contributors · <a href="credits.txt">Sources and licences ↗</a></footer>`
+ <a href="?review=roads">Roads</a><a href="./">Free drive ↗</a></header><nav aria-label="Jump to view"></nav><section></section><footer>© OpenStreetMap contributors · <a href="credits.txt">Sources and licences ↗</a></footer>`
  const section=root.querySelector('section'),progress=root.querySelector('output'),button=root.querySelector('button')
  if(button)button.onclick=()=>{button.textContent=section.classList.toggle('stack')?'Side by side':'Stack views'}
  const shots=[]

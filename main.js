@@ -39,6 +39,8 @@ import {surface,foliage,environment} from './world.js'
 import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
+const roadMode=new URLSearchParams(location.search).get('review')==='roads'
+const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
 async function main(){
  const mobile=matchMedia('(pointer:coarse)').matches
  let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:!mobile,powerPreference:'high-performance',alpha:false})
@@ -47,7 +49,7 @@ async function main(){
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,wasMoving=false,lastHUD=-10
  let jolt=0,lastCrash=-1,refreshContact=true,photoAngle=null,photoPitch=0
- const assets=preload()
+ const assets=roadMode?null:preload()
  let ctx=null,stage=null,sound=false,muted=false,level=.8,drive=driveState()
  try{
   muted=localStorage.getItem('hk-muted')==='1'
@@ -117,7 +119,7 @@ async function main(){
  const views={...cityViews(net),...comparisonViews(net)},viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===query.get('view'))
  const retail=unpackRetail(data)
  delete data.retail
- if(query.has('review')||query.get('view')?.startsWith('j')){
+ if(!roadMode&&query.has('review')||query.get('view')?.startsWith('j')){
   views.junctions=junctionViews(net,retail.coverage)
  }
  const weather=atmosphere(scene)
@@ -143,7 +145,7 @@ async function main(){
  const journeyIndex=Number(query.get('journey'))-1
  const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
- const spawn=trip?.start||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
+ const spawn=(roadMode&&stops[(await gallery).current()])||trip?.start||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
   locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
@@ -255,6 +257,7 @@ async function main(){
  document.querySelectorAll('.close').forEach(b=>b.onclick=()=>change(''))
  const remap={ArrowUp:'KeyW',ArrowDown:'KeyS',ArrowLeft:'KeyA',ArrowRight:'KeyD'}
  addEventListener('keydown',e=>{
+  if(roadMode)return
   if(e.code==='Escape'||e.code==='KeyP'&&e.target!==$('search')){if(!e.repeat)change(sceneMode?'':'pauseScreen');return}
   if(e.target===$('search')&&!$('atlas').hidden)return
   if(e.code==='KeyV'){if(!e.repeat)change(sceneMode==='garage'?'':'garage');return}
@@ -429,6 +432,20 @@ async function main(){
    }
    warp(p);render(0);return renderer.domElement
   }
+  if(roadMode){
+   // Use the same active world and renderer as driving. Complete streamed
+   // tiles first so the result is independent of scroll speed and order.
+   return (await gallery).connect(stops,(stop,view,size)=>{
+    const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2)))
+    const y=floorFor(stop.e)(pos.x,pos.z)+view.elevation
+    const angle=view.heading*Math.PI/180
+    view.eye=[pos.x,y,pos.z]
+    view.aim=[pos.x+15*Math.sin(angle),y+15*Math.tan(view.pitch*Math.PI/180),pos.z-15*Math.cos(angle)]
+    city.update(pos.x,pos.z,Infinity)
+    streets(pos.x,pos.z,0,Infinity)
+    return capture({...stop,view},size)
+   })
+  }
   if(compareMode)return compare(views[compareMode],capture,compareMode==='landings')
   return review(net,capture,stops,query.get('review'),views)
  }
@@ -437,4 +454,4 @@ async function main(){
  else if(query.has('photos'))ui.open(true)
  else if(query.has('garage'))change('garage')
 }
-main().catch(e=>{console.error(e);$('load').textContent=e.message.includes('WebGL')?'This game requires WebGL 2. Enable hardware acceleration to drive.':e.message})
+main().catch(e=>{console.error(e);if(roadMode)Promise.resolve(gallery).then(g=>g.failed(),()=>{});$('load').textContent=e.message.includes('WebGL')?'This game requires WebGL 2. Enable hardware acceleration to drive.':e.message})

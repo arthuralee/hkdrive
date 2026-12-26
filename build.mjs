@@ -6,6 +6,9 @@ import fs from 'node:fs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
+fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
+fs.copyFileSync('road-review.css','dist/road-review.css')
+await build({entryPoints:['road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',format:'esm',outfile:'dist/road-review.js'})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
 fs.cpSync('shop-photos','dist/shop-photos',{recursive:true})
 fs.cpSync('climb','dist/climb',{recursive:true})
@@ -20,7 +23,7 @@ data.retail=packRetail(data,planRetail(data))
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
-await build({entryPoints:['main.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
+await build({entryPoints:['main.js'],external:['./road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
 import {createRequire} from 'node:module'
 import path from 'node:path'
 const req=createRequire(import.meta.url)

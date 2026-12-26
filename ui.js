@@ -136,11 +136,14 @@ export function createUI(data,net,player,warp,change,stops){
  }
  function sourceLink(id,p){
   const a=$(id)
+  const comparison=$(id==='photoLink'?'compareSelection':'compareRoad')
+  comparison.hidden=p.index==null
+  comparison.href='?review=roads#'+(p.index+1)
   a.href=p.url
   a.textContent=(p.photo?'View source photo '+p.photo:'View source photo')+' ↗'
  }
  function select(s,focus=false){
-  $('photoLink').hidden=!s?.profile
+  $('compareSelection').hidden=$('photoLink').hidden=!s?.profile
   if(s?.profile)sourceLink('photoLink',s.profile)
   selected=s;preview=plan(s)
   $('target').textContent=s?s.e.r.en||s.e.r.zh||'Side street':'Free drive'

@@ -6,7 +6,7 @@ For visual changes, compare the photographed block with its in-game view. Check 
 
 [manifest.json](manifest.json) records source pages, image URLs, attribution, available licence information, view coordinates, visual notes, dimensions and SHA-256 checksums. The 70 Commons files are original JPEGs. For the other 13 entries the archive uses the published view that matches the location notes, including the front view of the Chater Road panorama. Site credits identify the publisher where a photographer was unavailable.
 
-These files are private study references. Keep them outside the deployed build. Check individual terms before publishing or using them as textures. A missing licence field grants no reuse rights.
+These files are private study references. Keep originals outside the deployed build. The private comparison page at `/?review=roads` and its offline report use reduced WebP copies. Regenerate the previews after archive changes with `node references/roads/prepare.mjs` (ImageMagick 7), then run `node build.mjs`. Check individual terms before publishing or using them as textures. A missing licence field grants no reuse rights.
 
 Run `node references/roads/check.mjs` from the project root to verify the archive offline.
 
