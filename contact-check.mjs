@@ -76,3 +76,22 @@ assert.equal(physics.touching(player,taxi),false)
 taxi.x=0
 assert.equal(physics.touching(player,taxi),true)
 console.log('Body contact distinguished from overlapping vehicle bounds')
+
+// Streaming may change visibility or unload a tile before the next spatial
+// rebuild. No residual body, tyre, or camera collision may survive it.
+const tile=new T.Group()
+scene.add(tile)
+const fence=box(0,1,2,5,2,.1)
+tile.add(fence)
+physics.refresh(0,0,false,true)
+const eye=new T.Vector3(0,1,4),ahead=new T.Vector3(0,0,-1)
+assert(physics.cameraDistance(eye,ahead,5)<2)
+assert(physics.blocked(player,0,4,0,false))
+tile.visible=false
+assert.equal(physics.cameraDistance(eye,ahead,5),5)
+assert(!physics.blocked(player,0,4,0,false))
+tile.visible=true
+scene.remove(tile)
+assert(!physics.blocked(player,0,4,0,false))
+assert.equal(physics.cameraDistance(eye,ahead,5),5)
+console.log('Hidden and unloaded scenery ignored between collision rebuilds')

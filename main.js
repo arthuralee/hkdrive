@@ -208,7 +208,9 @@ async function main(){
  function reset(){warp(atLevel(net,player,near.e,net.driveable(player.x,player.z,near.e))||near);change('');tell('Back on the road')}
  ui=createUI(data,net,player,warp,change,stops)
  warp(spawn);soundIcon(false)
- if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
+ const tunnelGoal=tunnelStarts(net).find(s=>s.key===query.get('to')?.toLowerCase())
+ if(tunnelGoal)ui.navigate(tunnelGoal)
+ else if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
  $('vehicles').onclick=$('openGarage').onclick=$('condition').onclick=()=>change('garage')
  $('resume').onclick=()=>change('');$('reset').onclick=reset
@@ -251,7 +253,14 @@ async function main(){
   const segments=net.driveable(p.x,p.z,near.e)
   const next=atLevel(net,p,near.e,segments)
   p.e=next?.e||near.e
-  crash(contact.move(p,prev,!!next?.e.r.tunnel,dt))
+  // Crossing a portal can happen between rendered frames. Switch the
+  // collision layer before accepting the first step on the new surface.
+  const layer=e=>e.r.bore||!!e.r.tunnel
+  if(layer(p.e)!==layer(near.e)){
+   tunnel(p,next,world,trafficSim)
+   contact.refresh(p.x,p.z,!!p.e.r.tunnel,true,p.e)
+  }
+  crash(contact.move(p,prev,!!p.e.r.tunnel,dt))
   if(p.wet===4){
    warp(near);tell('In the water · Back on the road');return
   }
@@ -261,7 +270,12 @@ async function main(){
   if(dirty){contact.setPlayer(hero);dirty=false}
   // Retain only actual travel when another body repeatedly pins us.
   if(moved<.0001&&Math.abs(p.v)>.025){p.v=p.side=p.spin=0}
-  near=atLevel(net,p,near.e,segments)||near;p.e=near.e
+  const actual=atLevel(net,p,near.e,net.driveable(p.x,p.z,near.e))||near
+  if(layer(actual.e)!==layer(p.e)){
+   tunnel(p,actual,world,trafficSim)
+   contact.refresh(p.x,p.z,!!actual.e.r.tunnel,true,actual.e)
+  }
+  near=actual;p.e=near.e
  }
  const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
  function render(dt){

@@ -36,6 +36,20 @@ export function crossing(scene,data){
   }
  }
  const harbour=data.roads.filter(r=>r.tunnel&&!r.bore),harbourJoins=new Map()
+ const approaches=data.roads.filter(r=>!r.tunnel&&r.en==='Cross-Harbour Tunnel')
+ const approachWidths=new Map()
+ for(const r of approaches)for(const p of [r.p[0],r.p.at(-1)]){
+  approachWidths.set(p.join(),Math.max(approachWidths.get(p.join())||0,r.w))
+ }
+ const nearRoad=(r,x,z,margin)=>{
+  for(let i=1;i<r.p.length;i++){
+   const [ax,az]=r.p[i-1],dx=r.p[i][0]-ax,dz=r.p[i][1]-az
+   const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)))
+   if(Math.hypot(x-ax-t*dx,z-az-t*dz)<r.w/2+margin)return true
+  }
+  return false
+ }
+ const hungHing=data.roads.find(r=>r.id===1042098522)
  for(const r of harbour)for(const p of [r.p[0],r.p.at(-1)]){
   harbourJoins.set(p.join(),Math.max(harbourJoins.get(p.join())||0,r.w))
  }
@@ -45,7 +59,16 @@ export function crossing(scene,data){
    const width=r.w,from=harbourJoins.get(r.p[0].join()),to=harbourJoins.get(r.p.at(-1).join())
    const prior=r.p.slice(1,i).reduce((sum,p,j)=>sum+Math.hypot(p[0]-r.p[j][0],p[1]-r.p[j][1]),0)
    const following=r.p.slice(i+1).reduce((sum,p,j)=>sum+Math.hypot(p[0]-r.p[i+j][0],p[1]-r.p[i+j][1]),0)
-   const halfAt=t=>.68+Math.max(width,width+(from-width)*Math.max(0,1-(prior+t)/48),width+(to-width)*Math.max(0,1-(following+len-t)/48))/2
+   const startWidth=Math.max(from,approachWidths.get(r.p[0].join())||0)
+   const endWidth=Math.max(to,approachWidths.get(r.p.at(-1).join())||0)
+   const halfAt=t=>.68+Math.max(width,width+(startWidth-width)*Math.max(0,1-Math.max(0,prior+t)/48),width+(endWidth-width)*Math.max(0,1-Math.max(0,following+len-t)/48))/2
+   const northMouth=i===1&&z<1100&&dz>0
+   const southMouth=i===1&&z>2900&&dz<0
+   const southJunction=hungHing&&Math.max(z,Z)>2880&&Math.min(z,Z)<2940
+   const northJunction=Math.max(z,Z)>1090&&Math.min(z,Z)<1125
+   const adjacentApproaches=northJunction?[...approaches,...harbour].filter(q=>q!==r&&
+    q.p.every(p=>p.join()!==r.p[0].join()&&p.join()!==r.p.at(-1).join())&&
+    q.p.some(([,z])=>z>1050&&z<1120)):[]
    const floor=station=>boreHeight(x+dx*station,z+dz*station)-.155
    const elevations=new Map()
    function elevation(station){
@@ -53,13 +76,23 @@ export function crossing(scene,data){
     return elevations.get(station)
    }
    function piece(offset,y,station,w,h,depth,color,root=group){
+    // The inner portal supports can extend across an adjacent approach.
+    // Keep the opening shared until the separate carriageways diverge.
+    if(northJunction&&Math.abs(offset)>.5&&y<5&&
+       [-.5,0,.5].some(t=>adjacentApproaches.some(q=>nearRoad(q,x+dx*(station+depth*t)-dz*offset,z+dz*(station+depth*t)+dx*offset,w/2))))return
     const start=elevation(station-depth/2),end=elevation(station+depth/2)
     beam(root,x+dx*station-dz*offset,y+(start+end)/2,z+dz*station+dx*offset,w,h,depth,a,color,start-end)
    }
-   const n=Math.max(1,Math.ceil(len/12))
+   const n=Math.max(1,Math.ceil(len/(southJunction?3:12)))
    for(let j=0;j<n;j++){
     let l=len/n,t=(j+.5)*l,base=0x605951
     const half=Math.max(halfAt(t-l/2),halfAt(t+l/2))
+    // The landing is still at surface grade where Hung Hing Road crosses.
+    // Leave the crossing open, with the bore shell resuming on both sides.
+    if(southJunction&&[-.6,0,.6].some(u=>[-1,-.5,0,.5,1].some(v=>{
+     const s=t+u*l,o=v*(half+.45)
+     return nearRoad(hungHing,x+dx*s-dz*o,z+dz*s+dx*o,.9)
+    })))continue
     piece(0,.14,t,half*2,.12,l+.12,base)
     piece(0,5.76,t,half*2+.6,.36,l+.55,0x262727)
     for(let side of [-1,1]){
@@ -83,7 +116,7 @@ export function crossing(scene,data){
     }
     piece(0,5.49,t,.23,.12,l*.96,0xf3fbff)
    }
-   if(z<1100&&dz>0||z>2900&&dz<0){
+   if(northMouth||southMouth){
     const half=halfAt(0)
     banner(x-dx*20.54,z-dz*20.54,a,floor(-20.54))
     piece(0,6.52,-20,half*2+1.8,1.87,.95,0xc7c4b6,mouths)

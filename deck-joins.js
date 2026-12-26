@@ -1,5 +1,8 @@
 // One cross section per degree-two node, even where OSM splits names, lane
 // counts or directions. The two ends meet on the same mitre in world space.
+// Long vehicles sweep the outside of the tight Lam Tin bridge curves.
+// Share the enlarged section at a join and taper both sides into it.
+const pavedHalf=r=>r.w*.5+(r.easternTunnelLink&&r.mappedBridge?.95:0)
 export function deckJoints(net){
  const legs=new Map(),ends=new Map()
  function add(n,e,sign){
@@ -19,7 +22,7 @@ export function deckJoints(net){
   const dx=(a.dx-b.dx)/(1-dot),dz=(a.dz-b.dz)/(1-dot)
   // Give the swept nose and rear overhang room at abrupt bends.
   const turn=Math.acos(Math.min(1,-dot))
-  const w=Math.max(a.e.r.w,b.e.r.w)*.5+Math.min(1.25,Math.max(0,turn-.22)*1.42)
+  const w=Math.max(pavedHalf(a.e.r),pavedHalf(b.e.r))+Math.min(1.25,Math.max(0,turn-.22)*1.42)
   ends.set(n,{dx,dz,w,a:a.e.r,b:b.e.r})
  }
  return {legs,ends}
@@ -34,7 +37,7 @@ export function sections(r,net,joints){
  const last=pts.length-1
  const node=i=>net.nodes.get(pts[i].join(','))
  const start=joints.ends.get(node(0)),end=joints.ends.get(node(last))
- const base=r.w*.5
+ const base=pavedHalf(r)
  const taper=(joint,d)=>joint?Math.max(0,1-d/Math.max(9,4*(joint.w-base)))*(joint.w-base):0
  const widths=[],normals=pts.map((p,i)=>{
   const a=dirs[i-1]||dirs[0],b=dirs[i]||a

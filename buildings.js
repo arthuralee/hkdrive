@@ -770,9 +770,89 @@ function rooftop(batch, points, center, height, area, edges, random, style, deta
   }
 }
 
+// Surveyed footprint edges that overlap the drivable alignment. Set back
+// those walls, keeping the rest of each building on its mapped footprint.
+const facadeSetbacks = new Map([
+  ["-1824.18,2772.38", [[2, .8]]], // Foundation Building
+  ["-1845.71,2789.86", [[0, .8]]], // Hang Shing Lau
+  ['1389.82,3442.65', [[8, .8]]], // Pak Sha Road
+  ['-1379.78,3292.75', [[4, .8]]], // Zetland Street
+  ['26.06,-428.01', [[1, .8]]], // Pitt Street
+  ['2989.61,2288.13', [[3, .8]]], // Mount East
+  ['474.19,1140.67', [[3, .9]]], // H8
+  ['-3036.02,2919.96', [[4, 2.3]]], // Western Barracks
+  ['-996.93,597.76', [[52, .8], [53, .7]]], // Elements
+  ['969,808.86', [[6, .8]]], // CMA Building
+  ['562.69,-842.78', [[3, .8]]], // Yau Moon Street
+  ['-1927.13,2802.56', [[14, 1.2]]], // Manhattan Avenue
+  ['-2374.67,2556.61', [[25, 1.3]]], // Queen's Terrace
+  ['914.66,804.75', [[7, .8], [8, .75]]], // Seal of Love Foundation Building
+  ['-132.96,3723.75', [[5, 1.1]]], // Sun Hing Mansion
+  ['-98.9,3730.94', [[2, 1.3], [3, 1.35]]], // Sun Street
+  ['-111.93,3715.63', [[0, 1.3], [1, 1.35]]], // Hoover Tower
+  ['-123.16,3730.6', [[0, 1.25], [1, 1.1]]], // Able Building
+  ['-177.46,3643.46', [[12, 1.3], [25, 1.1], [26, 1.3]]], // Three Pacific Place
+  ['-161.3,3666.48', [[0, 1.2]]], // Wing Fung Street West
+  ['2031.89,3616.07', [[6, 1.1], [7, 1.25]]], // Ka Ning Path
+  ['1987.42,3564.22', [[27, .8]]], // Ka Ning Path
+  ['-582.39,3589.21', [[35, 1.2]]], // Pacific Place
+  ['1112.24,3688.89', [[5, 1.1], [6, 1.15]]], // Yue King Building
+  ['-678.03,4111.44', [[36, 1.9]]], // Borrett Road
+  ['151.81,3803.88', [[0, 1.2], [1, 1.2]]], // Ming Yan Lane
+  ['504.01,3992.7', [[1, 1.2]]], // Hing Wan Street
+  ['1399.41,6226.39', [[27, 1.1]]], // Deep Water Bay Drive
+  ['991.7,5216.08', [[3, 1.2]]], // Tower D
+  ['1954.79,4865.68', [[0, 1.1]]], // Blue Pool Road
+  ['-324.24,7546.19', [[26, 1.1]]], // Ap Lei Chau service road
+]);
+
+// Roads passing under a structure. Keep its foundations outside the opening
+// and close the underside of the upper floors at the specified soffit.
+const underpasses = new Map([
+  ['-3291.5,2972.28', {soffit: 68.6, foundationSides: [([,z]) => z - 2930.5]}], // Library Extension
+  ['249.55,3037.52', {soffit: 11.7, foundationSides: [
+    ([x,z]) => 3055.4 - z - .05 * (x - 250),
+    ([x,z]) => z + .05 * (x - 250) - 3064,
+  ]}], // Convention Centre New Wing
+]);
+
+function foundationFootprint(points, side) {
+  const result = [];
+  let a = points.at(-1), from = side(a);
+  for (const b of points) {
+    const to = side(b);
+    if ((from < 0) !== (to < 0)) {
+      const t = from / (from - to);
+      result.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+    if (to >= 0) result.push(b);
+    a = b;
+    from = to;
+  }
+  return result;
+}
+
+function surveyedFootprint(points, setbacks, winding) {
+  const displaced = points.map(point => [...point]);
+  for (const [i, distance] of setbacks) {
+    const j = (i + 1) % points.length;
+    const [ax, az] = points[i], [bx, bz] = points[j];
+    const scale = Math.sign(winding) * distance / Math.hypot(bx - ax, bz - az);
+    for (const k of [i, j]) {
+      displaced[k][0] -= (bz - az) * scale;
+      displaced[k][1] += (bx - ax) * scale;
+    }
+  }
+  return displaced;
+}
+
 function prepareBuilding(building, findRoad) {
   const points = [];
-  for (const point of building.p || []) {
+  const key = building.p?.[0]?.join(',');
+  const setbacks = facadeSetbacks.get(key);
+  const underpass = underpasses.get(key);
+  const footprint = setbacks ? surveyedFootprint(building.p, setbacks, signedArea(building.p)) : building.p;
+  for (const point of footprint || []) {
     if (point.every(Number.isFinite) && (!points.length || Math.hypot(point[0] - points.at(-1)[0], point[1] - points.at(-1)[1]) > .03)) points.push(point);
   }
   if (points.length > 2 && Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < .03) points.pop();
@@ -836,11 +916,21 @@ function prepareBuilding(building, findRoad) {
       seed: Math.floor(random() * 4294967296),
     });
   });
-  return {points, center, base, height, openBelow: building.openBelow, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
+  const foundations = underpass?.foundationSides.map(side => foundationFootprint(points, side));
+  return {points, center, base: underpass?.soffit ?? base, height: underpass ? Math.max(ground + 1, base + height - underpass.soffit) : height,
+    openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
 function drawBuilding(batch, building, details) {
-  const {points, center, base, height, openBelow, area, seed, commercial, office, style, tint, ground, edges} = building;
+  const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
+  if (foundations && !details) for (const shape of foundations) {
+    for (let i = 0; i < shape.length; i++) {
+      const a = shape[i], b = shape[(i + 1) % shape.length];
+      const low = Math.min(terrainHeight(...a), terrainHeight(...b)) - .4;
+      batch.face([[a[0], low, a[1]], [b[0], low, b[1]],
+        [b[0], base+.02, b[1]], [a[0], base+.02, a[1]]], 26, tint, 1, 1);
+    }
+  }
   if (openBelow && !details) {
     const triangles = THREE.ShapeUtils.triangulateShape(points.map(([x,z]) => new THREE.Vector2(x,z)), []);
     for (const triangle of triangles) {
@@ -871,8 +961,8 @@ function drawBuilding(batch, building, details) {
         panel(batch, edge, start, start + doorWidth, base + .09, base + ground * .93, .025, 23, wall);
       }
     }
-    if (storefront) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
-    if (details && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
+    if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details);
+    if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (height > 8 && area >= 35) {
         relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));

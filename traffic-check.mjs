@@ -5,6 +5,9 @@ import {Scene} from 'three'
 import {network} from './net.js'
 import {traffic} from './traffic.js'
 import {medianSurface} from './medians.js'
+import {readFileSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {setTerrain} from './elevation.js'
 import data from './data.json' with {type:'json'}
 
 const net=network(data),surface=medianSurface(net,data)
@@ -88,4 +91,30 @@ assert.ok(car.lift<.001)
  }
  sim.update(dt,1,a)
  assert(pair[1].v>0&&pair[0].v===0)
+}
+
+// Traffic crossing above Moreton Terrace cannot move or damage the taxi.
+{
+ const terrain=gunzipSync(readFileSync(new URL('./terrain.bin',import.meta.url)))
+ setTerrain(new Int16Array(terrain.buffer,terrain.byteOffset,terrain.length/2))
+ const x=1923.74,z=3321.03
+ const street=net.nearest(x,z,null,e=>e.r.id===569668760).e
+ const deck=net.nearest(x,z,null,e=>e.r.id===46615965).e
+ for(const useMeshes of [false,true]){
+  const scene=new Scene()
+  let impacts=0
+  const player={x,z,ang:street.ang,mass:1690,len:4.63,width:1.94,v:10,side:0,slip:0,spin:0,onImpact:()=>impacts++}
+  const world=useMeshes?contactWorld(scene,makeVehicle('player'),surface):undefined
+  const sim=traffic(scene,net,player,surface,world)
+  const q={x,z,ang:deck.ang,e:deck,kind:'taxi',model:makeVehicle('taxi'),mass:1540,len:4.7,width:1.88,v:0,vx:0,vz:0,spin:0,free:0}
+  sim.cars.push(q)
+  assert.equal(sim.collide(street),0)
+  assert.deepEqual([player.x,player.z,player.v,q.x,q.z,q.free,impacts],[x,z,10,x,z,0,0])
+
+  // The same vehicle still collides when it is physically in the lane.
+  q.e=street;q.ang=street.ang
+  q.x=x+4.3*street.dx;q.z=z+4.3*street.dz
+  assert.ok(sim.collide(street)>0)
+  assert.equal(impacts,1)
+ }
 }

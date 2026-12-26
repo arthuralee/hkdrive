@@ -247,7 +247,7 @@ export function createUI(data,net,player,warp,change,stops){
  big.canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.002))}
  let drag
  big.canvas.onpointerdown=e=>{big.canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,mx,mz]}
- big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,-5600,8680);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,-2540,10600);redraw()}
+ big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,-5600,9300);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,-2540,10600);redraw()}
  big.canvas.onpointerup=e=>{
   if(drag&&Math.hypot(drag[0]-e.clientX,drag[1]-e.clientY)<6){
    let b=big.canvas.getBoundingClientRect(),x=mx+(e.clientX-b.x-b.width/2)/zoom,z=mz+(e.clientY-b.y-b.height/2)/zoom

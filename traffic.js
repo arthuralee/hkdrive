@@ -56,6 +56,9 @@ export function traffic(scene,net,player,median,contactWorld){
   }
   return a.r.tunnel!==b.r.tunnel && (a.r.en!=='Cross-Harbour Tunnel'||b.r.en!=='Cross-Harbour Tunnel')
  }
+ function differentDeck(a,b,aEdge,bEdge){
+  return (aEdge.r.deck||bEdge.r.deck)&&Math.abs(roadY(aEdge,a.x,a.z)-roadY(bEdge,b.x,b.z))>3.4
+ }
  // The two curved arms of a merge can overlap well before the
  // shared node. Check the next few segments while the player closes.
  function mergeDistance(e,x,z){
@@ -73,8 +76,8 @@ export function traffic(scene,net,player,median,contactWorld){
    if(q.free>0){slide(q,dt);continue}
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of [...cars,player]){
-    if(o===q||separate(q.e,o.e||playerEdge))continue
-    if((q.e.r.deck||(o.e||playerEdge).r.deck)&&Math.abs(roadY(q.e,q.x,q.z)-roadY(o.e||playerEdge,o.x,o.z))>3.4)continue
+    const edge=o===player?playerEdge:o.e
+    if(o===q||separate(q.e,edge)||differentDeck(q,o,q.e,edge))continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
     if(o===player&&q.e.r!==playerEdge.r&&q.e.r.one&&playerEdge.r.one&&
        Math.abs(b)<12&&a>-16&&a<15&&Math.cos(q.ang-player.ang)>.4&&player.v>1){
@@ -217,6 +220,9 @@ export function traffic(scene,net,player,median,contactWorld){
  function contact(a,b){
   const distance=(a.len+b.len)*.5+.65
   if(Math.abs(a.x-b.x)>distance||Math.abs(a.z-b.z)>distance||separate(a.e,b.e))return 0
+  // In a simulation without body meshes, the planar fallback still needs to
+  // distinguish an overpass from the street beneath it.
+  if(!contactWorld?.touching&&differentDeck(a,b,a.e,b.e))return 0
   const ax=a.x,az=a.z
   const closing=resolveImpact(a,b,contactWorld?.touching)
   if(closing>0||ax!==a.x||az!==a.z){

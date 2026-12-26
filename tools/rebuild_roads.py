@@ -15,3 +15,11 @@ for stage in [
 
 from pathlib import Path
 Path("paved.tmp.json").replace("data.json")
+
+for stage in [
+    ["tools/eastern_tunnels.py", "data.json", "terrain.bin", "eastern.tmp.json"],
+    ["tools/tunnel_fit.py", "--eastern", "eastern.tmp.json", "terrain.bin", "eastern.tmp.json", "terrain.bin"],
+    ["tools/tunnel_paving.py", "--eastern", "eastern.tmp.json", "terrain.bin", "data.json"],
+]:
+    subprocess.run([sys.executable, *stage], check=True)
+Path("eastern.tmp.json").unlink()

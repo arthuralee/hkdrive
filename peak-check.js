@@ -1,3 +1,4 @@
+import {fleet,equip} from './fleet.js'
 import {advance} from './dynamics.js'
 import assert from 'node:assert/strict'
 import {places,locate} from './places.js'
@@ -25,6 +26,8 @@ export function climb({scene,net,hero,collisions,surfaceAt,load},withCars){
  }
  const dt=1/80,p={...points[0],v:0,steer:0,side:0,spin:0,slip:0,len:4.63,lift:0,pitch:0,roll:0}
  p.reverseWait=0;p.mass=1690;p.width=1.94
+ const vehicle=fleet.find(v=>v.id===hero.name)
+ if(vehicle)equip(p,vehicle)
  const flow=withCars?traffic(scene,net,p,surfaceAt,collisions):null
  flow?.init(start)
  let bumps=0
@@ -41,18 +44,30 @@ export function climb({scene,net,hero,collisions,surfaceAt,load},withCars){
   collisions.refresh(p.x,p.z,false)
   const target=points[Math.min(i+5,points.length-1)]
   const angle=wrap(Math.atan2(target.x-p.x,p.z-target.z)-p.ang)
-  const steer=clamp(Math.atan(2*2.77*Math.sin(angle)/Math.max(1,dist(target)))*(1+p.v*.046)/.635,-1,1)
-  const speed=Math.abs(p.v);let goal=Math.abs(wrap(points[Math.min(i+13,points.length-1)].ang-p.ang))>.36?5:9
+  const steer=clamp(Math.atan(2*(vehicle?.wheelbase??2.77)*Math.sin(angle)/Math.max(1,dist(target)))*(1+p.v*.046)/(vehicle?.steer??.635),-1,1)
+  const speed=Math.abs(p.v);let goal=Math.abs(wrap(points[Math.min(i+13,points.length-1)].ang-p.ang))>.36?5:8
   for(const q of flow?.cars||[]){
    const d=dist(q)
-   if(d>21||Math.abs(floorFor(q.e)(q.x,q.z)-floorFor(p.e)(p.x,p.z))>2.5)continue
+   if(d>27||Math.abs(floorFor(q.e)(q.x,q.z)-floorFor(p.e)(p.x,p.z))>2.5)continue
    const a=(q.x-p.x)*Math.sin(p.ang)-(q.z-p.z)*Math.cos(p.ang)
-   if(a>0&&Math.abs((q.x-p.x)*Math.cos(p.ang)+(q.z-p.z)*Math.sin(p.ang))<2.5)goal=Math.min(goal,Math.max(0,(a-4.3-(q.len+p.len)/2)*1.35))
+   if(a<=0)continue
+   const side=Math.abs((q.x-p.x)*Math.cos(p.ang)+(q.z-p.z)*Math.sin(p.ang))
+   const sameDirection=Math.cos(q.ang-p.ang)>.55
+   // Yield before the next lane drop, while a long vehicle alongside
+   // is still travelling parallel. Use the actual widths on hairpins.
+   const narrow=points[Math.min(i+29,points.length-1)].e.r.lanes<p.e.r.lanes
+   const merging=narrow&&sameDirection&&p.e.r.one&&q.e.r.en===p.e.r.en&&side<5.1
+   const room=(q.width+p.width)/2+(sameDirection?.6:.16)
+   if(merging||side<room)goal=Math.min(goal,Math.max(0,(a-4.3-(q.len+p.len)/2)*1.35))
   }
   const prev=advance(p,dt,steer,speed<goal,speed>goal&&speed>.16,speed<=.16&&goal===0)
   flow?.update(dt,steps*dt,near.e)
   const bump=flow?.collide(near.e)||0
-  if(bump>0){bumps++;console.log('Traffic contact at',i,'m',bump)}
+  if(bump>0){
+   bumps++
+   console.log('Traffic contact at',i,'m',bump,p.e.r.id,flow.cars.filter(q=>dist(q)<10).map(q=>[q.kind,q.e.r.id,q.v,dist(q)]))
+  }
+  if(i>0&&steps%8000===0)console.log('Progress',i,p.v,goal,flow?.cars.filter(q=>dist(q)<12).map(q=>[q.e.r.id,q.v,dist(q)]))
   const edges=net.driveable(p.x,p.z,near.e)
   p.e=atLevel(net,p,near.e,edges)?.e||near.e
   const impact=collisions.move(p,prev,false,dt)

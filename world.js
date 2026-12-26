@@ -166,7 +166,10 @@ export function surface(scene,data){
     }
    }
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
-   let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.userData.solid=true;mesh.receiveShadow=true;g.add(mesh)
+   // These draped faces are the four wheels' support surface. All three
+   // heights are below the smallest tyre radius. A chassis scraping one
+   // on a crest must not turn a road triangle into a vertical wall.
+   let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.receiveShadow=true;g.add(mesh)
    if(edges.length){let e=new T.BufferGeometry;e.setAttribute('position',new T.Float32BufferAttribute(edges,3));e.computeVertexNormals();g.add(new T.Mesh(e,materials[3]))}
   }
   scene.add(g);built.set(chunk,g);return g
@@ -182,10 +185,13 @@ export function surface(scene,data){
  return update
 }
 export function foliage(scene,trees){
+ const trunkHeight=116/384
  const tex=paint(384,384,(c)=>{
   function twig(x,y,a,len,b){
    const u=x+len*Math.cos(a),v=y+len*Math.sin(a)
-   c.strokeStyle='#4d4536';c.lineWidth=b*b*.44;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+   if(b<6){
+    c.strokeStyle='#4d4536';c.lineWidth=b*b*.44;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()
+   }
    if(b>1)for(let i=-1;i<=1;i++)twig(u,v,a+i*(.43+rand()*.33)+rand()*.45-.225,len*(.56+rand()*.16),b-1)
    if(b<=3){
     for(let j=0;j<95;j++){
@@ -198,29 +204,46 @@ export function foliage(scene,trees){
   twig(192,384,-Math.PI/2,116,6)
  })
  const mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide,alphaTest:.37}),geom=new T.PlaneGeometry(1,1)
+ const bark=new T.MeshLambertMaterial({color:0x4d4536})
+ const trunk=new T.CylinderGeometry(.76,1,1,8)
  let grid=new Map()
  for(let [x,z,size] of trees){
   let k=Math.floor(x/96)+Math.floor(z/96)*1000;if(!grid.has(k))grid.set(k,[]);grid.get(k).push([x,z,size])
  }
  let list=[],dummy=new T.Object3D
  for(let points of grid.values()){
-  let mesh=new T.InstancedMesh(geom,mat,points.length*3),n=0
-  mesh.userData.trunks=[]
+  const group=new T.Group()
+  const mesh=new T.InstancedMesh(geom,mat,points.length*3)
+  const trunks=new T.InstancedMesh(trunk,bark,points.length)
+  trunks.name='Tree trunks'
+  trunks.userData.solid=true
+  let n=0,i=0
   for(let [x,z,size] of points){
-   let h=size||6.4+rand()*5.5,w=h*((size?1.45:.96)+rand()*.27),angle=rand()*3
-   mesh.userData.trunks.push([x,height(x,z),z,w*.0206,h*.36])
+   const h=size||6.4+rand()*5.5,w=h*((size?1.45:.96)+rand()*.27),angle=rand()*3
+   const base=height(x,z),radius=w*.0206
+   dummy.position.set(x,base+h*trunkHeight/2,z)
+   dummy.rotation.set(0,angle,0)
+   dummy.scale.set(radius,h*trunkHeight,radius)
+   dummy.updateMatrix()
+   trunks.setMatrixAt(i++,dummy.matrix)
    for(let j=0;j<3;j++){
-    dummy.position.set(x,h*.5+height(x,z),z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)
+    dummy.position.set(x,h*.5+base,z);dummy.rotation.y=angle+j*1.047;dummy.scale.set(w,h,1);dummy.updateMatrix();mesh.setMatrixAt(n++,dummy.matrix)
    }
   }
-  mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);list.push([mesh,...points[0]])
+  mesh.castShadow=mesh.receiveShadow=trunks.castShadow=trunks.receiveShadow=true
+  group.add(mesh,trunks);scene.add(group);list.push([group,...points[0]])
  }
  return (x,z)=>{for(let [m,px,pz] of list)m.visible=Math.abs(px-x)<200&&Math.abs(pz-z)<200}
 }
 
 export function streetTrees(data,net){
  // These surveyed trees stand on approach lanes rather than the verge.
- const approachTrees=[[-856.6,-54.6],[-860,-40],[-863.2,-25.2],[-866.2,-10.5],[5467.3,2997.1],[6505.4,3007.8]]
+ const approachTrees=[
+  [-856.6,-54.6],[-860,-40],[-863.2,-25.2],[-866.2,-10.5],[5467.3,2997.1],[6505.4,3007.8],
+  [2109.2,2698.6],[-695.1,-199.8],[-710.2,-214.8],[-1280.7,2554.3],[-1299.3,2545.1],
+  [4862.3,2503.4],[-765.7,-179.2],[71.3,3065.6],[92.2,3072.9],[5887.5,3485.9],
+  [7012.5,4548.4],[6999.3,4567.1],[7044.9,4429.1],[7041.1,4447]
+ ]
  return data.trees.filter(([x,z])=>{
   if(approachTrees.some(([tx,tz])=>Math.hypot(x-tx,z-tz)<.45))return false
   if(x>485&&x<615&&Math.abs(z-6719.6-(x-522.5)*.72)<15)return false

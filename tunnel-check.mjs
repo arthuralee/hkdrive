@@ -53,6 +53,25 @@ function reachable(seed,options){
 }
 const departing=reachable([central.e],edge=>net.options(edge))
 const returning=reachable([central.e],edge=>reverse.get(edge)||[])
+// These approaches used to be dropped as separate components. Reachability
+// includes every on-ramp and return slip, not only the tunnel centreline.
+for(const id of [561219902,561312058,564254469,1112652863,1426458113,561219905,561776896,1112652862]){
+ assert(roads.some(r=>r.id===id),'Missing eastern tunnel way '+id)
+}
+const eastLinks=net.links.filter(e=>e.r.easternTunnelLink)
+assert(eastLinks.length>0)
+for(const e of eastLinks){
+ assert(departing.has(e)&&returning.has(e),'No return path for eastern approach '+e.r.id)
+}
+const kaiTak=starts.find(s=>s.tube.r.id===1112652863)
+const tko=starts.find(s=>s.tube.r.id===1120940584)
+for(const [from,to] of [[kaiTak,tko],[tko,kaiTak]]){
+ const route=net.route(from,to)
+ for(const name of ['Central Kowloon Bypass','Tseung Kwan O-Lam Tin Tunnel']){
+  assert(route?.path.some(e=>e.r.tunnel&&e.r.en===name),'Missing through route via '+name)
+ }
+}
+console.log('Round trips via Kai Tak, Lam Tin and Tseung Kwan O verified.')
 const groups=new Set(roads.map(r=>r.bore))
 function record(ok,message){
  if(!ok)failures.push(message)

@@ -20,7 +20,10 @@ import {trams} from './trams.js'
 import {streetTiles} from './streets.js'
 import {buildCity} from './buildings.js'
 import {crossing} from './tunnel.js'
-import {makeVehicle} from './vehicles.js'
+import {fleet,equip} from './fleet.js'
+import {dent} from './damage.js'
+import {advance} from './dynamics.js'
+import {makeVehicle,makePlayerVehicle} from './vehicles.js'
 
 const data=JSON.parse(readFileSync('data.json'))
 const grid=gunzipSync(readFileSync('terrain.bin'))
@@ -38,7 +41,9 @@ const viaducts=streetDetails(world,data,stops,net)
 const omitted=landmarks(world,data)
 for(const b of omitKowloon(data,stops))omitted.add(b)
 const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel))
-const cross=crossing(scene,data),hero=makeVehicle('player'),surfaceAt=medianSurface(net,data)
+const spec=fleet.find(v=>process.argv.includes('--vehicle='+v.id))
+const allRoads=process.argv.includes('--all-roads')
+const cross=crossing(scene,data),hero=spec?makePlayerVehicle(spec.id):makeVehicle('player'),surfaceAt=medianSurface(net,data)
 
 // Bucket travel by position so all lanes share the same streamed geometry and BVH.
 const option=(name,fallback)=>process.argv.find(arg=>arg.startsWith('--'+name+'='))?.split('=')[1]??fallback
@@ -56,7 +61,7 @@ const collisions=contactWorld(scene,hero,surfaceAt,{
   const root=[]
   for(let o=mesh;o&&o!==scene;o=o.parent)if(o.name)root.unshift(o.name)
   contact??={
-   mesh:mesh.name||mesh.userData.trunks&&'Tree trunk'||mesh.geometry.type,
+   mesh:mesh.name||mesh.geometry.type,
    root,color,deck:!!mesh.userData.deck,triangle,x:p.x,z:p.z,angle:p.ang
   }
  }
@@ -125,11 +130,11 @@ for(const e of canonical){
  }
 }
 for(const e of canonical){
- if(e.r.tunnel||(selected.size?!selected.has(e.r.id):!isFlyover(e.r)))continue
+ if(e.r.tunnel||(selected.size?!selected.has(e.r.id):!allRoads&&!isFlyover(e.r)))continue
  const kind=e.r.deck?'deck':isFlyover(e.r)?'flyover':'lower'
  queue(e,kind)
  if(e.rev)queue(e.rev,kind)
- if(!e.r.deck||process.argv.includes('--deck-only'))continue
+ if(allRoads||!e.r.deck||process.argv.includes('--deck-only'))continue
  for(let t=0;t<=e.len;t+=Math.min(e.len/2,6)){
   const x=e.a.x+t*e.dx,z=e.a.z+t*e.dz
   for(const f of net.around(x,z)){
@@ -166,7 +171,55 @@ function load(x,z){
  cross({x,z},{e:{r:{}}},world,{cars:[]})
 }
 
-const report={spacing,poseOnly,tiles:tiles.size,processed:0,samples:0,obstructions:0,levelErrors:0,ways:[...ways.values()].sort((a,b)=>a.id-b.id)}
+// Recreate the reported diagonal crossing at the Tai Hang flyover. Testing
+// the road centrelines alone misses the change of support at the median.
+function moreton(){
+ const origin=net.links.find(e=>e.r.id===569668760)
+ const direction=net.links.find(e=>e.r.id===569668761).ang
+ const bridge=net.links.find(e=>e.r.id===46615959)
+ load(origin.a.x,origin.a.z)
+ collisions.refresh(origin.a.x,origin.a.z,false,true,origin)
+ let traversals=0,samples=0
+ for(const damaged of [false,true]){
+  if(damaged){
+   dent(hero,spec,new T.Vector3(.8,.28,-2.3),21)
+   dent(hero,spec,new T.Vector3(-.8,.2,2.3),12)
+   assert(hero.userData.damage>=90)
+   collisions.setPlayer(hero)
+  }
+  for(const turn of [0,.18,.39]){
+   for(let side=-3.25;side<=2.75;side+=.25){
+    const ang=direction+turn
+    const axis={a:origin.a,dx:Math.sin(ang),dz:-Math.cos(ang),ang}
+    const p={...net.pose(axis,-19,side),e:origin}
+    equip(p,spec,hero.userData.damage||0)
+    p.v=22
+    // Stop the straight trace before the real pier on the far pavement.
+    for(let i=0;i<180;i++){
+     const prev=advance(p,1/90,0,true,false,false)
+     const q=atLevel(net,p,p.e,net.driveable(p.x,p.z,p.e))
+     assert(q&&!q.e.r.deck,'Street vehicle jumped onto the flyover')
+     p.e=q.e
+     const hit=collisions.move(p,prev,false,1/90)
+     assert.equal(hit,0,'Unexpected contact at '+p.x+','+p.z)
+     samples++
+     if(p.x>1937)break
+    }
+    assert(p.x>1937&&p.v>15)
+    traversals++
+   }
+  }
+ }
+ assert(bridge.r.deck)
+ console.log('Moreton Terrace',traversals,'angled taxi crossings,',samples,'physics steps, no deck jumps or stops')
+}
+if(process.argv.includes('--moreton')){
+ assert.equal(spec?.id,'taxi')
+ moreton()
+ process.exit(0)
+}
+
+const report={vehicle:spec?.id,allRoads,spacing,poseOnly,tiles:tiles.size,processed:0,samples:0,obstructions:0,levelErrors:0,ways:[...ways.values()].sort((a,b)=>a.id-b.id)}
 const ordered=[...tiles.values()].sort((a,b)=>Math.floor(a.tz/5)-Math.floor(b.tz/5)||
  (Math.floor(a.tz/5)%2?b.tx-a.tx:a.tx-b.tx)||a.tz-b.tz)
 console.log('Audit planned',ways.size,'ways',tiles.size,'tiles')
@@ -183,7 +236,7 @@ for(const {tx,tz,runs} of ordered.slice(0,limit)){
   for(let i=first;i<=last;i++){
    const t=start+(end-start)*i/n
    const target=drive(e,t,off)
-   const p={...target,e,len:4.63,v:8,side:0,spin:0,patches:previous?.patches,lift:previous?.lift,pitch:previous?.pitch,roll:previous?.roll}
+   const p={...target,e,spec,len:spec?.len||4.63,v:8,side:0,spin:0,patches:previous?.patches,lift:previous?.lift,pitch:previous?.pitch,roll:previous?.roll}
    contact=null
    let blocked
    if(previous&&!poseOnly){

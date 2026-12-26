@@ -53,12 +53,19 @@ function chassis(model){
  return tree(vertices)
 }
 const neutral=new T.Object3D()
-const trunk=new T.CylinderGeometry(1,1,1,8)
-const m=new T.Matrix4(),sphere=new T.Sphere()
+const sphere=new T.Sphere()
+function live(mesh,scene){
+ if(mesh.material?.visible===false||mesh.material?.opacity===0)return false
+ for(let o=mesh;o;o=o.parent){
+  if(!o.visible)return false
+  if(o===scene)return true
+ }
+ return false
+}
 function localScene(scene,x,z,y,r,under,sources,fragile){
  const vertices=[]
  scene.traverseVisible(o=>{
-  if(!o.isMesh||!(o.userData.solid||o.userData.trunks))return
+  if(!o.isMesh||!o.userData.solid||!live(o,scene))return
   if(under&&o.userData.bore!==under)return
   const g=o.isInstancedMesh?o:o.geometry
   if(!g.boundingSphere)g.computeBoundingSphere()
@@ -66,13 +73,7 @@ function localScene(scene,x,z,y,r,under,sources,fragile){
   sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
   if(Math.hypot(sphere.center.x-x,sphere.center.z-z)>sphere.radius+r*1.42)return
   const first=vertices.length/9
-  if(o.userData.trunks){
-   for(const [tx,ty,tz,radius,h] of o.userData.trunks){
-    if(Math.hypot(x-tx,z-tz)>r+1)continue
-    m.makeScale(radius,h,radius).setPosition(tx,ty+h/2,tz)
-    collect({geometry:trunk},vertices,m,x,z,r,y)
-   }
-  }else if(o.isInstancedMesh){
+  if(o.isInstancedMesh){
    for(let i=0;i<o.count;i++){
     o.getMatrixAt(i,instance)
     matrix.multiplyMatrices(o.matrixWorld,instance)
@@ -82,9 +83,9 @@ function localScene(scene,x,z,y,r,under,sources,fragile){
     collect(o,vertices,matrix,x,z,r,y,false,fragile,i)
    }
   }else collect(o,vertices,o.matrixWorld,x,z,r,y,false,fragile)
-  if(sources&&vertices.length/9>first)sources.push({first,mesh:o})
+  if(vertices.length/9>first)sources.push({first,mesh:o})
  })
- return tree(vertices,!!sources||fragile.size>0)
+ return tree(vertices,true)
 }
 
 // Wheel positions and radius are shared with the coupe in vehicles.js.
@@ -104,10 +105,9 @@ export function tyreContact(surface,p,under,dt,probe){
   if(h==null){wet++;h=0}
   if(h===.145)grass++
   const off=radius*.55,drop=radius-Math.sqrt(radius*radius-off*off)
-  if(!under&&probe){
-   h=Math.max(h,probe(x,z,radius),probe(x+s*off,z-c*off,radius)-drop,probe(x-s*off,z+c*off,radius)-drop)
-  }else if(!under){
-   h=Math.max(h,(surface.heightAt(x+s*off,z-c*off)??0)-drop,(surface.heightAt(x-s*off,z+c*off)??0)-drop)
+  if(!under){
+   const support=(x,z)=>Math.max(surface.heightAt(x,z)??0,probe?.(x,z,radius)??0)
+   h=Math.max(h,probe?.(x,z,radius)??0,support(x+s*off,z-c*off)-drop,support(x-s*off,z+c*off)-drop)
   }
   rise+=Math.max(0,h-patches[i])
   patches[i]=h
@@ -129,7 +129,7 @@ export function tyreContact(surface,p,under,dt,probe){
 export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
  const fragile=new Map(),point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
  let struck
- const sources=onContact?[]:null
+ const sources=[]
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
  let world,lastX=Infinity,lastZ=Infinity,lastTube=false
@@ -137,7 +137,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   const tube=edge?.r.bore||under
   if(!force&&Math.hypot(x-lastX,z-lastZ)<12&&tube===lastTube)return
   lastX=x;lastZ=z;lastTube=tube
-  if(sources)sources.length=0
+  sources.length=0
   fragile.clear()
   world=localScene(scene,x,z,(edge?floorFor(edge):under?boreHeight:height)(x,z),35,tube,sources,fragile)
  }
@@ -149,6 +149,27 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   intersectsBounds:box=>box.intersectsTriangle(local),
   intersectsTriangle:face=>face.intersectsTriangle(local)
  }
+ // Use the original face index, including for indirect BVHs. Streamed
+ // tiles and broken street furniture can disappear between rebuilds.
+ function visibleSource(index){
+  if(fragile.get(index)?.broken)return null
+  let lo=0,hi=sources.length
+  while(lo+1<hi){
+   const mid=(lo+hi)>>1
+   if(sources[mid].first>index)hi=mid
+   else lo=mid
+  }
+  const mesh=sources[lo]?.mesh
+  return mesh&&live(mesh,scene)?mesh:null
+ }
+ function firstVisibleHit(limit){
+  const hit=world.raycastFirst(ray,T.DoubleSide,0,limit)
+  if(!hit||visibleSource(hit.faceIndex))return hit
+  let next=null
+  for(const h of world.raycast(ray,T.DoubleSide,0,limit))
+   if((!next||h.distance<next.distance)&&visibleSource(h.faceIndex))next=h
+  return next
+ }
  const test={
   intersectsBounds:box=>bounds.intersectsBox(box),
   intersectsTriangle:(wall,index)=>{
@@ -159,15 +180,9 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
    local.c.copy(wall.c).applyMatrix4(inverse)
    local.needsUpdate=true
    if(!carTree.geometry.boundingBox.intersectsTriangle(local)||!carTree.shapecast(narrow))return false
-   if(onContact){
-    let lo=0,hi=sources.length
-    while(lo+1<hi){
-     const mid=(lo+hi)>>1
-     if(sources[mid].first>index)hi=mid
-     else lo=mid
-    }
-    onContact(sources[lo].mesh,[wall.a.toArray(),wall.b.toArray(),wall.c.toArray()],pose)
-   }
+   const mesh=visibleSource(index)
+   if(!mesh)return false
+   onContact?.(mesh,[wall.a.toArray(),wall.b.toArray(),wall.c.toArray()],pose)
    struck=item
    local.closestPointToPoint(origin,point)
    wall.getNormal(normal)
@@ -210,7 +225,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   const base=height(x,z)
   ray.origin.set(x,base+radius,z)
   ray.direction.set(0,-1,0)
-  const hit=world.raycastFirst(ray,T.DoubleSide,0,radius)
+  const hit=firstVisibleHit(radius)
   return hit?radius-hit.distance:0
  }
  function move(p,from,under,dt){
@@ -267,7 +282,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
  function cameraDistance(origin,direction,limit){
   if(!world)return limit
   ray.set(origin,direction)
-  const hit=world.raycastFirst(ray,T.DoubleSide,0,limit)
+  const hit=firstVisibleHit(limit)
   return hit?Math.max(.55,hit.distance-.22):limit
  }
  function setPlayer(model){bodies.set('player',chassis(model))}

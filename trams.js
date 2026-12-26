@@ -1,4 +1,4 @@
-import {fixture,bindRange} from './breakaway.js'
+import {fixture,bindRange,bindObject} from './breakaway.js'
 import {height as terrain} from './elevation.js'
 import {drapeTriangles,drapeLines} from './drape.js'
 import * as T from 'three'
@@ -301,16 +301,37 @@ function signTexture(draw, width, height) {
   return new T.MeshBasicMaterial({ map: texture })
 }
 
-function makeStop(tile, x, z, dx, dz, input, index, trail) {
+function makeStop(tile, x, z, dx, dz, input, index, trail, net) {
   const painter = tile.props
   const yaw = Math.atan2(dx, dz)
-  const local = (side, along, y) => [x + dx * along - dz * side, y, z + dz * along + dx * side]
+  let shift=0
+  const local = (side, along, y) => [x + dx * along - dz * (side+shift), y, z + dz * along + dx * (side+shift)]
+  // Some tracks run down the middle of a mapped traffic lane. Prefer
+  // the island and otherwise put the stop on a clear section of verge.
+  const edges = net.around(x,z).filter(e=>!e.r.tunnel&&!e.r.deck)
+  function clear(side,start,end,radius){
+    for(let a=start;a<=end;a+=.8){
+      const [px,,pz]=local(side,a,0)
+      const q=net.nearest(px,pz,null,null,edges,true)
+      if(q&&q.d<q.e.r.w/2+radius)return false
+    }
+    return true
+  }
   const box = (side, along, y, w, h, l, color) => painter.box(...local(side, along, y), w, h, l, color, yaw)
   const name = Array.isArray(input) ? input[2] : input.en
   const chinese = Array.isArray(input) ? input[3] : input.zh
   // The cemetery flag fits on the verge across from the narrow island.
   const cemetery = name === 'Hong Kong Cemetery'
-  const shelter = !cemetery && index % 4 !== 1 && trail.length > 120
+  let shelter = !cemetery && index % 4 !== 1 && trail.length > 120
+  if(shelter){
+    while(shift>=-2.5&&!clear(-1.71,-7,5,.59))shift-=.25
+    if(shift< -2.5)shelter=false
+  }
+  if(!shelter){
+    shift=0
+    const side=cemetery?1.45:-1.75
+    for(let k=0;k<26&&!clear(side,4.4,4.4,.16);k++)shift+=Math.sign(side)*.25
+  }
   if (shelter) {
     // Narrow safety island, boarding edge marking and a slim flat canopy.
     box(-1.71, -1.25, 0.078, 1.14, 0.156, 11.6, 0xaaa69d)
@@ -330,6 +351,7 @@ function makeStop(tile, x, z, dx, dz, input, index, trail) {
   }
   const side = cemetery ? 1.45 : -1.75
   const [signX, , signZ] = local(side, 4.4, 0)
+  const first=painter.count
   painter.rod(local(side, 4.4, 0.12), local(side, 4.4, 2.63), 0.048, 0x5b7568)
   const signMaterial = name || chinese ? signTexture((ctx, w, h) => {
     ctx.fillStyle = '#f3f0e2'
@@ -346,7 +368,9 @@ function makeStop(tile, x, z, dx, dz, input, index, trail) {
     ctx.font = 'bold 18px sans-serif'
     ctx.fillText(name || '', w / 2, 92, w - 10)
   }, 256, 104) : null
-  tile.signs.push({ x: signX, z: signZ, yaw, signMaterial })
+  const item=fixture('stop',{x:signX,z:signZ},terrain(signX,signZ))
+  ;(tile.masts??=[]).push([item,first,painter.count])
+  tile.signs.push({ x: signX, z: signZ, yaw, signMaterial, item })
 }
 
 function staticTrack(scene, tracks, stops, net) {
@@ -428,7 +452,7 @@ function staticTrack(scene, tracks, stops, net) {
     const sz = position.z
     if (placed.some(p => (p.x - sx) ** 2 + (p.z - sz) ** 2 < 3.4 ** 2 && p.dx * dx + p.dz * dz > 0.6)) continue
     placed.push({ x: sx, z: sz, dx, dz })
-    makeStop(tileAt(sx, sz), sx, sz, dx, dz, stop, index, trail)
+    makeStop(tileAt(sx, sz), sx, sz, dx, dz, stop, index, trail, net)
   }
 
   const sign = signTexture((ctx, w, h) => {
@@ -468,6 +492,7 @@ function staticTrack(scene, tracks, stops, net) {
       for(let i=0;i<vertices.count;i++)
         vertices.setY(i,vertices.getY(i)+terrain(vertices.getX(i),vertices.getZ(i)))
       const mesh = new T.Mesh(props, solid)
+      mesh.name='Tram stop and overhead line supports'
       mesh.userData.solid=true
       for(const span of tile.masts||[])bindRange(mesh,...span)
       mesh.receiveShadow = true
@@ -478,7 +503,7 @@ function staticTrack(scene, tracks, stops, net) {
       geometry.setAttribute('position', new T.Float32BufferAttribute(drapeLines(tile.wires), 3))
       group.add(new T.LineSegments(geometry, wire))
     }
-    for (const { x, z, yaw, signMaterial } of tile.signs) {
+    for (const { x, z, yaw, signMaterial, item } of tile.signs) {
       const front = new T.Mesh(signPlane, signMaterial || sign)
       front.scale.x = signMaterial ? 2.6 : 1
       front.rotation.y = yaw + Math.PI / 2
@@ -487,6 +512,7 @@ function staticTrack(scene, tracks, stops, net) {
       back.rotation.y += Math.PI
       back.position.set(x - 0.055 * Math.cos(yaw), terrain(x,z)+2.37, z + 0.055 * Math.sin(yaw))
       group.add(front, back)
+      bindObject(front,item);bindObject(back,item)
     }
     scene.add(group)
   }

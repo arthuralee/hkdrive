@@ -111,13 +111,13 @@ function buildNetwork(input) {
     }
   }
 
-  function nearest(p, extra = 0, accept = null) {
+  function nearest(p, extra = 0, accept = null, overhang = 0) {
     const cell = index.get(`${Math.floor(p.x / CELL)},${Math.floor(p.z / CELL)}`);
     let depth = Infinity;
     if (cell) for (const {a, road, len} of cell) {
       if (accept && !accept(road, a)) continue;
       const dx = p.x - a.x, dz = p.z - a.z;
-      const t = Math.min(len, Math.max(0, dx * a.dx + dz * a.dz));
+      const t = Math.min(len+overhang, Math.max(-overhang, dx * a.dx + dz * a.dz));
       depth = Math.min(depth, Math.hypot(dx - t * a.dx, dz - t * a.dz) - road.half);
       if (depth < extra - 0.5) return depth;
     }
@@ -926,7 +926,8 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
       const d=normalize(p.x-a.x,p.z-a.z);
       for(let off of [0,1.7,3.4]){
         const loc={x:p.x+d.z*(r.half+.54)-d.x*off,z:p.z-d.x*(r.half+.54)-d.z*off,dx:-d.x,dz:-d.z};
-        if(!furniture.reserve(loc,.18,1.65))continue;
+        // Leave room for the front bumper where a side street joins.
+        if(net.nearest(loc,.18,null,2.42)<.18||!furniture.reserve(loc,.18,1.65))continue;
         furniture.signal(loc,Math.abs(d.z)>=Math.abs(d.x),true);break
       }
     }

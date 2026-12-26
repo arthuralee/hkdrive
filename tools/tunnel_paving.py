@@ -25,9 +25,10 @@ def outline(ring):
     return [[round(x, 3), round(z, 3)] for x, z in list(ring.coords)[:-1]]
 
 
-def approaches(roads):
+def approaches(roads, *, eastern=False):
     for road in roads:
-        if not road.get('tunnelApproach') or not road.get('y'):
+        if (not road.get('tunnelApproach') or not road.get('y')
+                or bool(road.get('easternTunnelLink')) != eastern):
             continue
         for a, b, start, end in zip(road['p'], road['p'][1:], road['y'], road['y'][1:]):
             length = math.dist(a, b)
@@ -135,13 +136,14 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('terrain', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--eastern', action='store_true')
     args = parser.parse_args()
     if args.output.resolve() == args.source.resolve():
         parser.error('write to a different file to preserve the original geometry')
 
     data = json.loads(args.source.read_text())
     terrain = Terrain(args.terrain.read_bytes())
-    segments = list(approaches(data['roads']))
+    segments = list(approaches(data['roads'], eastern=args.eastern))
     index = STRtree([line.buffer(half + .65).envelope for line, half, _, _ in segments])
     cut = ground_cut(segments, terrain)
     chunks = clear_chunks(data['chunks'], cut)

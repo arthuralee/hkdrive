@@ -33,6 +33,7 @@ export const places=[
  ['Tai Tam','大潭','Tai Tam Road',5300,6910,185],
  ['Mong Kok','旺角','Nathan Road',-54,-927,350,'Argyle Centre'],
  ['Tsim Sha Tsui','尖沙咀','Salisbury Road',200,1693,270,'The Peninsula'],
+ ['Moreton Terrace','摩頓臺','Moreton Terrace',1951.7,3357.7,324,'Tai Hang Road Flyover crossing'],
  ['Tsim Sha Tsui','尖沙咀','Nathan Road',231,1594,357,'Chungking Mansions'],
  ['Jordan','佐敦','Temple Street',-18,464,0,'Night market district'],
  ['Yau Ma Tei','油麻地','Nathan Road',72,-285,350],
@@ -53,6 +54,11 @@ export function locate(net,p){
  return q&&q.d<closest.d+22?q:closest
 }
 export function district({x,z},r){
+ if(r?.easternTunnelLink){
+  if(x>8200)return 'Tseung Kwan O · 將軍澳'
+  if(x>5400)return 'Lam Tin · 藍田'
+  return 'Kai Tak · 啟德'
+ }
  if(r?.bore)return r.zh?'Tunnel · 隧道':r.en||'Road underpass · 行車隧道'
  if(r?.tunnel)return 'Victoria Harbour · 維多利亞港'
  let side=z>1930||x>2000||x< -1200,best=Infinity,which

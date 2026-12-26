@@ -33,15 +33,22 @@ export function floorFor(e){
 }
 export function atLevel(net,p,from,edges){
  // Select the nearest reachable surface at the current elevation, with a preference for staying on the current street.
- const y=roadY(from,p.x,p.z,1.2)
+ // Compare both supports directly beneath the car. Measuring the height at
+ // a distant centreline can promote a street car onto an overhead deck
+ // while crossing a verge, even if the deck is well outside its footprint.
+ const y=floorFor(from)(p.x,p.z)
  let cost=Infinity,result
  for(const e of edges){
   const q=net.nearest(p.x,p.z,p.ang,null,[e])
   if(!q)continue
-  const delta=from.r.deck||e.r.deck?Math.abs(roadY(q.e,q.x,q.z)-y):0
+  const stacked=from.r.deck||e.r.deck
+  if(e.r.deck&&!from.r.deck&&q.d>e.r.w/2+.36)continue
+  const delta=stacked?Math.abs(floorFor(q.e)(p.x,p.z)-y):0
   const heading=1-Math.cos(p.ang-q.e.ang)
   const link=(e.a===from.a||e.a===from.b||e.b===from.a||e.b===from.b)
-  if((from.r.deck||e.r.deck)&&!link&&delta>1.1&&q.d<e.r.w/2+2)continue
+  // Even roads that share an endpoint can be many metres apart at the
+  // other end. A connection in the graph is not evidence of local contact.
+  if(stacked&&delta>1.1)continue
   const continuity=from.r.en&&e.r.en===from.r.en&&q.d<e.r.w/2&&heading<.28
   const score=q.d+(link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading-(link?.12:0)-(continuity?2.05:0)
   if(score<cost){result=q;cost=score}
@@ -136,7 +143,7 @@ export function carriageways(world,data,net,audit){
       const t=(j+.5)/count,[px,py,pz]=pt(t,u,0)
       const drop=py-height(px,pz)
       const rise=r.y[i-1]+(r.y[i]-r.y[i-1])*t-height(x+(X-x)*t,z+(Z-z)*t)
-      const exposed=drop>.42||rise>.44
+      const exposed=(drop>.42||rise>.44)&&(!r.easternTunnelLink||r.mappedBridge)
       const opening=conflict(px,pz,.54,false,py)
       state=opening?'merge':exposed?'rail':'grade'
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)

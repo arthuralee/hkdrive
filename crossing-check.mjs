@@ -3,7 +3,7 @@ import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {network} from './net.js'
 import {setTerrain} from './elevation.js'
-import {atLevel,roadY} from './decks.js'
+import {atLevel,roadY,floorFor} from './decks.js'
 import {deckStarts} from './deck-starts.js'
 import {places,locate} from './places.js'
 
@@ -40,3 +40,30 @@ for(const e of net.links){
 }
 console.log('Both levels checked at',checked,'intersections of road centre lines','minimum separation',minimum.toFixed(2))
 assert(checked>10)
+
+// Probe oblique headings, including approaches along the pavement, wherever a
+// surface road runs next to or below a raised road. A deck outside the lane
+// used to win the heading comparison and lift the car onto its railing.
+let angled=0
+for(const e of net.links){
+ if(e.r.deck||e.r.tunnel||(!e.r.one&&!e.rev))continue
+ for(let t=0;t<e.len;t+=10){
+  const candidates=net.around(e.a.x+t*e.dx,e.a.z+t*e.dz)
+  if(!candidates.some(q=>q.r.deck))continue
+  for(const offset of [-1,0,1]){
+   const p=net.pose(e,t,offset*(e.r.w/2+.6))
+   const edges=net.driveable(p.x,p.z,e)
+   for(const a of [0,.65,1.4,Math.PI]){
+    p.ang=e.ang+a
+    const pick=atLevel(net,p,e,edges)
+    assert(pick)
+    if(pick.e.r.deck){
+     assert(pick.d<=pick.e.r.w/2+.36,'Selected a deck outside its footprint')
+     assert(Math.abs(floorFor(pick.e)(p.x,p.z)-floorFor(e)(p.x,p.z))<=1.1,'Vertical jump')
+    }
+    angled++
+   }
+  }
+ }
+}
+console.log(angled,'surface and verge headings near flyovers checked')

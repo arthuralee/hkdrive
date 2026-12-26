@@ -100,8 +100,9 @@ def connect(start, sources, settled, protected):
     return None
 
 
-def restore(data, raw, supplement, floor):
-    roads = [r for r in data["roads"] if not r.get("restoredTunnel") and not r.get("tunnelApproach")]
+def restore(data, raw, supplement, floor, *, preserve=False, only=None):
+    roads = [r for r in data["roads"]
+             if preserve or not (r.get("restoredTunnel") or r.get("tunnelApproach"))]
     existing = {r["id"] for r in roads}
     nodes = defaultdict(list)
     surface_edges = set()
@@ -130,7 +131,9 @@ def restore(data, raw, supplement, floor):
         ways[i] = tags, points
         if (tags.get("tunnel") == "yes" or i in EXPO_PASSAGES) and i not in existing:
             name = tags.get("name:en", "")
-            if name in TRUNK_NAMES or any(p in nodes for p in (points[0], points[-1])):
+            reaches_surface = any(p in nodes for p in (points[0], points[-1]))
+            requested_way = i in only if only is not None else name in TRUNK_NAMES or reaches_surface
+            if requested_way:
                 requested.add(i)
 
     # Follow contiguous mapped tunnel links, including unnamed arms.
@@ -181,7 +184,7 @@ def restore(data, raw, supplement, floor):
             reverse[b].append((a, road_id, a, b))
 
     extra_ids = set()
-    next_id = -1000000
+    next_id = min(-999999, min(existing, default=0)) - 1 if preserve else -1000000
     ordered=sorted(components, key=lambda group:(any(ways[i][0].get("name:en") == "Central Kowloon Bypass" and ways[i][1][0][0] > 3600 for i in group),min(group)))
     for group in ordered:
         outgoing, incoming = set(), set()

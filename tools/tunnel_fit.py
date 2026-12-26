@@ -6,9 +6,11 @@ import numpy as np, osqp
 from scipy import sparse
 from flyover_vertical import Terrain
 
-def fit(d,grid):
+def fit(d,grid,*,eastern=False):
     roads=d['roads']
-    extra=[r for r in roads if r.get('tunnelApproach') or r.get('restoredTunnel')]
+    extra=[r for r in roads if (r.get('tunnelApproach') or r.get('restoredTunnel'))
+           and bool(r.get('easternTunnelLink')) == eastern]
+    extra_ids = {r["id"] for r in extra}
     ids={};adj=defaultdict(dict);loss=[];constraints=[];old=defaultdict(list)
     def new(key):
         return ids.setdefault(key,len(ids))
@@ -28,7 +30,11 @@ def fit(d,grid):
             adj[a][b]=adj[b][a]=length
             row=[(i,1/length),(j,-1/length)]
             cost(row,0,8)
-            bound(row,-.181,.181)
+            max_grade = .181
+            if eastern and (r['id'] == 1590344535 or
+                            (r['id'] == 561219905 and math.dist(a, r['p'][0]) < 18)):
+                max_grade = .075
+            bound(row,-max_grade,max_grade)
     for p,links in adj.items():
         for a,u in links.items():
             for b,v in links.items():
@@ -55,8 +61,14 @@ def fit(d,grid):
             # Preserve the elevated span parallel to Kowloon City Road.
             # Allow room for the structure as well as a double-decker.
             raised=r.get('en')=='East Kowloon Corridor'
-            for j in range(steps+1):
-                t=j/steps
+            fractions = [j / steps for j in range(steps + 1)]
+            if eastern:
+                # Suspension samples ahead and behind the road segment at mouths.
+                if a == r['p'][0]:
+                    fractions.extend(-distance / length for distance in (1, 2))
+                if b == r['p'][-1]:
+                    fractions.extend(1 + distance / length for distance in (1, 2))
+            for t in fractions:
                 row=[(pts[tuple(a)],1-t),(pts[tuple(b)],t)]
                 for u in [-r['w']*.49,0,r['w']*.49]:
                     x=a[0]*(1-t)+b[0]*t+u*(b[1]-a[1])/length
@@ -66,17 +78,45 @@ def fit(d,grid):
                     if raised:
                         gap=max(gap,min(6.05,(-z-100)*.064,(1170+z)*.06))
                     bound(row+[(k,-v) for k,v in terrain(x,z)],gap,math.inf)
+    if eastern:
+        from shapely import LineString
+        from shapely.ops import nearest_points
+        by_id = {r["id"]: r for r in extra}
+        # The layer-1 Lam Tin interchange bridge crosses the westbound
+        # mainline. The coarse terrain grid cannot resolve both slabs.
+        for upper, lower in [(561312062, 561219900), (561312062, 1590344534),
+                             (561312081, 1121028749), (561312081, 1120940586)]:
+            high, low = by_id[upper], by_id[lower]
+            clearance = (high["w"] + low["w"]) / 2 + 2
+            for a, b in zip(high["p"], high["p"][1:]):
+                over = LineString([a, b])
+                for c, d in zip(low["p"], low["p"][1:]):
+                    under = LineString([c, d])
+                    if over.distance(under) >= clearance:
+                        continue
+                    for edge, other in ((over, under), (under, over)):
+                        samples = math.ceil(edge.length / 2)
+                        for j in range(samples + 1):
+                            position = edge.interpolate(j / samples, normalized=True)
+                            if position.distance(other) >= clearance:
+                                continue
+                            opposite = nearest_points(position, other)[1]
+                            top, base = (position, opposite) if edge is over else (opposite, position)
+                            t = over.project(top, normalized=True)
+                            u = under.project(base, normalized=True)
+                            bound([(pts[tuple(a)], 1 - t), (pts[tuple(b)], t),
+                                   (pts[tuple(c)], u - 1), (pts[tuple(d)], -u)], 5.7, math.inf)
     locks=set();pins=set()
     for r in roads:
-        if r.get('tunnel') or r.get('tunnelApproach'):continue
+        if r['id'] in extra_ids or (not eastern and (r.get('tunnel') or r.get('tunnelApproach'))):continue
         for j,p in enumerate(r['p']):
             k=tuple(p)
             if k in pts:
-                if r.get('deck'):
-                    hard([(pts[k],1)],r['y'][j]);pins.add(k)
+                if r.get('deck') or r.get('profile'):
+                    hard([(pts[k],1)],(r.get('y') or r['profile'])[j]);pins.add(k)
                 else:
                     hard([(pts[k],1)]+[(i,-w) for i,w in terrain(*k)],0)
-            if r.get('deck') and k not in pts:continue
+            if r.get('tunnel') or (r.get('deck') and k not in pts):continue
             for cell,w in grid.weights(*k):
                 if w and cell in cells:locks.add(cell)
     # A uniform correction around the short steep Ka Ning Path cut avoids
@@ -120,8 +160,9 @@ def fit(d,grid):
             if a.get('deck'):
                 portal['deck']=[a['y'][a['p'].index(p)] for p in (r['p'][-portal['end']],portal['outside'])]
 if __name__=='__main__':
-    source,binary,dest,target=map(Path,sys.argv[1:] or ['data.json','terrain.bin','data.json','terrain.bin'])
+    eastern = '--eastern' in sys.argv
+    source,binary,dest,target=map(Path,[v for v in sys.argv[1:] if v != '--eastern'] or ['data.json','terrain.bin','data.json','terrain.bin'])
     d=json.loads(source.read_bytes());grid=Terrain(binary.read_bytes())
-    fit(d,grid)
+    fit(d,grid,eastern=eastern)
     dest.write_text(json.dumps(d,separators=(',',':'),ensure_ascii=False))
     target.write_bytes(gzip.compress(grid.samples.tobytes(),mtime=0))

@@ -27,7 +27,9 @@ export function aberdeenTubes(scene,data){
  function crossesStreet([x,y,z]){
   for(const e of surface.get(streetKey(Math.floor(x/tileSize),Math.floor(z/tileSize)))||[]){
    const t=(x-e.x)*e.dx+(z-e.z)*e.dz
-   if(t<-.7||t>e.length+.7)continue
+   // A car's front and rear extend beyond the final road vertex.
+   // Give a turning vehicle room on the street side of a portal.
+   if(t< -2.65||t>e.length+2.65)continue
    if(Math.abs((x-e.x)*e.dz-(z-e.z)*e.dx)>e.half)continue
    const ground=height(x,z)
    const level=e.r.deck?Math.max(ground,e.r.y[e.i-1]+Math.max(0,Math.min(1,t/e.length))*(e.r.y[e.i]-e.r.y[e.i-1])):ground
