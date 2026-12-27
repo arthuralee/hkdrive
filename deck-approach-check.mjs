@@ -17,9 +17,11 @@ carriageways(world,data,net)
 world.updateMatrixWorld(true)
 
 const walls=world.children.filter(mesh=>mesh.name==='Abutment')
+const slabs=world.children.filter(mesh=>mesh.name==='Slab')
+const backing=[...walls,...slabs]
 const surfaces=world.children.filter(mesh=>mesh.name==='Surface')
 assert(walls.length&&walls.every(mesh=>mesh.userData.solid))
-for(const mesh of [...walls,...surfaces]){
+for(const mesh of [...backing,...surfaces]){
  mesh.geometry.computeBoundingBox()
  mesh.geometry.boundsTree=new MeshBVH(mesh.geometry)
  mesh.raycast=acceleratedRaycast
@@ -28,7 +30,7 @@ for(const mesh of [...walls,...surfaces]){
 const ray=new T.Raycaster()
 ray.firstHitOnly=true
 const down=new T.Vector3(0,-1,0),origin=new T.Vector3(),direction=new T.Vector3()
-const caches=new Map([[walls,new Map()],[surfaces,new Map()]])
+const caches=new Map([[backing,new Map()],[walls,new Map()],[surfaces,new Map()]])
 function cast(meshes,x,y,z,dx,dz,far,vertical=false){
  const i=Math.floor(x/20),j=Math.floor(z/20),cache=caches.get(meshes),key=i+','+j
  if(!cache.has(key))cache.set(key,meshes.filter(({geometry:{boundingBox:b}})=>
@@ -155,6 +157,28 @@ for(const id of [26321475,741593491]){
   }
  }
 }
+// Start at the asphalt edge, including stretches with no parapet. The
+// Cotton Tree exit rises alongside the outside through lane of Queensway.
+let cottonSamples=0
+const cotton=data.roads.find(r=>r.id===85243293),profile=sections(cotton,net,joints)
+for(let i=1;i<cotton.p.length;i++){
+ const at=deckSpan(cotton,i,profile)
+ const count=Math.ceil((profile.lengths[i]-profile.lengths[i-1])/.20)
+ for(let j=0;j<count;j++){
+  const t=(j+.5)/count
+  const [x,y,z]=at(t,cotton.w/2+.34),ground=height(x,z)
+  if(y-ground<.14)continue
+  const street=net.nearest(x,z,null,e=>e.r.en==='Queensway',net.around(x,z))
+  assert(street&&street.d>street.e.r.w/2+.40,'Raised slab intrudes on Queensway')
+  const [X,,Z]=at(t,0),d=Math.hypot(x-X,z-Z),dx=(x-X)/d,dz=(z-Z)/d
+  for(const f of [.08,.45,.93]){
+   const hit=cast(backing,x+dx*.5,ground+(y-ground)*f,z+dz*.5,-dx,-dz,.90)
+   assert(hit,`Exposed ramp edge at ${x},${z} height ${f*(y-ground)}`)
+   cottonSamples++
+  }
+ }
+}
+assert(cottonSamples>400)
 // Keep one reproducible broadside shot on each of three different approaches.
 const sights=[
  [41501961,73,3350,69,3391],
@@ -183,5 +207,5 @@ for(const [id,cx,cz,tx,tz] of sights){
 }
 console.log({
  gradeNodes:[...joints.legs.keys()].filter(n=>n.atGrade).length,landings,edgeSamples,
- maxPavementStepM:+levelError.toFixed(3),wallPanels,sideRays,clearanceSamples,footGapM:+footGap.toFixed(3)
+ maxPavementStepM:+levelError.toFixed(3),wallPanels,sideRays,cottonSamples,clearanceSamples,footGapM:+footGap.toFixed(3)
 })

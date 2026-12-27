@@ -56,6 +56,13 @@ export function sections(r,net,joints){
   const k=1/Math.max(1.45,1+a[0]*b[0]+a[1]*b[1])
   const joint=i===0?start:i===last?end:null
   widths[i]=base+Math.max(taper(start,lengths[i]),taper(end,lengths[last]-lengths[i]))
+  // At the tight upper Cotton Tree bend the front and rear corners of
+  // a double-decker sweep past the lane edge. Flare the deck and its
+  // parapets together, tapering back before either shared section.
+  if(r.id===85243300){
+   const fromBend=Math.abs(lengths[i]-22)
+   widths[i]+=.60*Math.max(0,Math.min(1,(16-fromBend)/10))
+  }
   if(joint){
    const sign=(-joint.dz*a[0]+joint.dx*a[1])<0?-1:1
    widths[i]=joint.w
@@ -91,7 +98,8 @@ export function deckSpan(r,i,{normals,widths,nodes}){
  }
 }
 
-export const approachLength=44
+// Allow for gentler 3% approaches and the flat portion of a merge.
+export const approachLength=135
 
 // Extend the grade join through way splits, but stop before the open spans.
 export function approachDistances({legs}){

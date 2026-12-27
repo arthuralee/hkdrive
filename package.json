@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test:fronts": "node deck-approach-check.mjs && node photo-check.mjs --packed --scene --taxi --compare",
+    "test:queensway": "node flyover-check.mjs --vehicle=taxi --ways=882502505,85243293,85243300 --step=.25 && node flyover-check.mjs --vehicle=bus --ways=882502505,85243293,85243300 --step=.25",
+    "test:fronts": "node deck-shell-check.mjs && node deck-approach-check.mjs && node photo-check.mjs --packed --scene --taxi --compare",
     "test:city": "node realism-check.mjs && node storefront-check.mjs && node photo-check.mjs --scene --taxi --city && node photo-check.mjs --scene --taxi --junctions",
     "test:trees": "node tree-check.mjs && node photo-check.mjs --scene --taxi",
     "test:routes": "node route-check.mjs && node western-crossing-check.mjs && node journey-surface-check.mjs && node tunnel-lining-check.mjs && node tunnel-check.mjs --taxi && node tunnel-check.mjs --bus && node crossing-check.mjs && node flyover-check.mjs --journeys --vehicle=taxi --step=1 --deck-only"

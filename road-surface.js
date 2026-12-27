@@ -71,9 +71,9 @@ const layoutFunctions=`
 
 export function roadSurface(material,{layout,x,z,deck=false}={}){
  const options=deck?{
-  vertex:'attribute vec3 roadCoordinates; varying vec3 roadLocal;\n',
+  vertex:'attribute vec4 roadCoordinates; varying vec4 roadLocal;\n',
   assignment:'\nroadLocal=roadCoordinates;',
-  fragment:'varying vec3 roadLocal;\n'+layoutFunctions
+  fragment:'varying vec4 roadLocal;\n'+layoutFunctions
  }:layout?{
   fragment:'uniform sampler2D roadLayout; uniform vec2 roadOrigin;\n'+layoutFunctions,
   uniforms:{roadLayout:{value:layout},roadOrigin:{value:new T.Vector2(x,z)}}
@@ -85,7 +85,7 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   float age=texture2D(roadGrain,vec2(pos.x+pos.y*.41,pos.y-pos.x*.41)*.021).r;
   float fleck=(grain.g-.5)*.12+(grain.b-.43)*.12;
   vec3 local=vec3(0.);
-  ${deck?'local=roadLocal;':layout?`
+  ${deck?'local=roadLocal.xyz;':layout?`
    vec2 tile=(pos-roadOrigin)/${roadLayoutStep.toFixed(1)};
    vec4 cell=texture2D(roadLayout,tile/${roadLayoutSamples.toFixed(1)});
    vec2 offset=(fract(tile)-.5)*${roadLayoutStep.toFixed(1)};
@@ -98,6 +98,13 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   if(profile==2.)asphalt=vec3(.104,.102,.099);
   if(profile==5.)asphalt=vec3(.075,.078,.084);
   vec3 roadColor=asphalt*(.83+.31*age+.23*(weathering-.5)+fleck);
+  ${deck?`
+  // Fine aggregate and patches of traffic-polished asphalt.
+  vec4 grit=texture2D(roadGrain,pos*.44);
+  float rubbed=texture2D(roadGrain,local.xy*vec2(.032,.29)).r;
+  roadColor*=1.14+.44*(grit.r-.46)+.34*(grit.g-.5)+.38*(rubbed-.46)
+             +.53*(grain.r-.46)+.27*(grain.b-.46);
+  `:''}
   float concrete=step(2.5,profile)*(1.-step(3.5,profile));
   if(profile==4.)concrete=(1.-smoothstep(1.9,2.1,abs(local.y)))*.86;
   float pitch=fract(local.z)*16.;
@@ -166,6 +173,16 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
     }`}
    }
   }
+  ${deck?`
+  float streetType=floor(roadLocal.w*.5);
+  vec3 streetColor=vec3(.080,.082,.088);
+  if(streetType==1.)streetColor=vec3(.057,.061,.066);
+  if(streetType==2.)streetColor=vec3(.104,.102,.099);
+  if(streetType==3.)streetColor=vec3(.223,.220,.201);
+  if(streetType==5.)streetColor=vec3(.075,.078,.084);
+  streetColor*=.79+.31*age+.23*(weathering-.5)+fleck;
+  roadColor=mix(streetColor,roadColor,smoothstep(.0,1.,roadLocal.w-2.*streetType));
+  `:''}
   diffuseColor.rgb*=roadColor;
   if(roadWetness>.001){
    float puddles=smoothstep(.38,.64,weathering+grain.r*.14);
@@ -236,4 +253,36 @@ export function roadFurniture(material){
    `)
  }
  material.customProgramCacheKey=()=>'weathered-street-furniture'
+}
+
+// Cast-in-place concrete. Use metre-scale projections so abutments, bridge
+// sides, undersides and piers share scale regardless of triangle size.
+export function bridgeConcrete(material){
+ install(material,'bridge-formwork',`
+  vec3 p=roadPosition;
+  vec3 face=abs(normalize(cross(dFdx(p),dFdy(p))));
+  float up=step(max(face.x,face.z),face.y);
+  vec2 uv=mix(vec2(face.x>face.z?p.z:p.x,p.y),p.xz,up);
+  vec2 pixel=max(fwidth(uv),vec2(.003));
+  vec2 form=vec2(2.48,1.16);
+  vec2 panel=floor(uv/form);
+  vec2 seam=abs(fract(uv/form+.5)-.5)*form;
+  vec2 reveal=(1.-smoothstep(vec2(.008),vec2(.014)+pixel*.68,seam))
+              *min(vec2(1.),.033/pixel);
+  float tint=roadHash(panel);
+  vec4 grit=texture2D(roadGrain,uv*1.27);
+  float cloud=texture2D(roadGrain,uv*.107).r;
+  float bleed=texture2D(roadGrain,uv*vec2(.55,.052)).r;
+  float streak=texture2D(roadGrain,uv*vec2(2.7,.09)).r;
+  float rain=(1.-up)*smoothstep(.42,.74,bleed*.56+streak*.44);
+  float damp=rain*(.24+.26*roadWetness)+.10*(1.-up)*exp(-seam.x*7.);
+  float variation=.95+.15*(tint-.5)+.43*(cloud-.45)+.36*(grit.r-.45)
+                   +.23*(grit.g-.5)+.12*(grit.b-.48);
+  vec2 hole=abs(fract(uv/(form*.5))-.5)*form*.5;
+  float aa=max(pixel.x,pixel.y);
+  float tie=(1.-smoothstep(.012,.019+aa,length(hole)))*min(1.,.03/aa);
+  float groove=max(reveal.x,reveal.y*.73)*.54+tie*.56;
+  diffuseColor.rgb*=max(.24,variation-damp-groove)*vec3(1.,.995,.98);
+  diffuseColor.rgb*=1.-roadWetness*.19;
+ `,{fragment:layoutFunctions})
 }

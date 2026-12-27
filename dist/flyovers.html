@@ -24,7 +24,7 @@ button{margin:12px 0}canvas{background:#192732;border-radius:7px}
 @media(max-width:570px){canvas{display:none}em{display:block}article{gap:8px}article small{font-size:12px}.drive{font-size:14px}}
 </style>
 <main>
-<nav><a href="./">← Kowloon Drive</a><span>Aberdeen Tunnel <a href="./?drive=aberdeen-south">Southbound</a><a href="./?drive=aberdeen-north">Northbound</a></span></nav>
+<nav><a href="./">← Kowloon Drive</a><span><a href="./?review=landings">Ramp views</a> · Aberdeen Tunnel <a href="./?drive=aberdeen-south">Southbound</a><a href="./?drive=aberdeen-north">Northbound</a></span></nav>
 <h1>Flyover checks</h1>
 <header id="stats"></header>
 <p id="note">Loading the road checks…</p>
@@ -54,6 +54,8 @@ function display(data){
   const box=add(el('stats'),'div');add(box,'b',value);add(box,'small',name)
  }
  el('note').textContent='The automated drive checked every elevated lane, '+(data.list.length-data.spans)+' surface sections and '+fmt(data.lower)+' lower road sections without traffic. The largest height step across '+fmt(data.levelJoins)+' join checks was '+(data.maxStep*1000).toFixed(1)+' mm. Barrier lengths include both sides and exclude merge openings. These checks cover the playable map. Some ramps end at its boundary.'
+ const s=data.shell
+ if(s)el('note').textContent+=' The mesh check matched '+fmt(s.triangles)+' road triangles to their undersides and found '+fmt(s.open)+' open edges. Slab thickness ranges from '+Math.round(100*s.minDepth)+' to '+Math.round(100*s.maxDepth)+' cm.'
  let shown=0,results=[]
  function more(){
   for(const r of results.slice(shown,shown+40)){

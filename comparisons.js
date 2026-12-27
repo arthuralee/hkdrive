@@ -12,6 +12,9 @@ const locations=[
  ['bank','Mong Kok','Nathan Road','Argyle Street',[-83,7.9,-1012],[-49,29,-1059],74]
 ]
 const approaches=[
+ ['queensway-east','Queensway · Cotton Tree Drive approach',882502505,[-878.2,10.68,3346.75],[-849.2,8.99,3365.25],29],
+ ['queensway-west','Queensway · Cotton Tree Drive ramp',882502505,[-831.9,11.35,3361.1],[-857.2,8.3,3364.4],42],
+ ['queensway-side','Queensway · ramp edge',882502505,[-850.2,9.41,3354.2],[-853.2,8.35,3365.4],48],
  ['justice-in','Queensway · Justice Drive entrance',1206722411,[-393,11.5,3531.9],[-358,10.05,3530.7],49],
  ['justice-out','Queensway · Justice Drive exit',242113667,[-354,13.2,3537],[-327.5,12.56,3529.3],49],
  ['arsenal','Arsenal Street Flyover',41501961,[53.7, 9.59, 3361.75],[62.02, 6.57, 3388.66]],

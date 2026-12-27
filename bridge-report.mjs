@@ -1,3 +1,4 @@
+import {auditSlabs} from './deck-shell-audit.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
@@ -47,7 +48,9 @@ for(const r of data.roads){
   }else seams.set(n,q)
  }
 }
-carriageways(new Group(),data,net,(r,i,s,t,state,len)=>{edges.get(r)[state]+=len})
+const world=new Group()
+carriageways(world,data,net,(r,i,s,t,state,len)=>{edges.get(r)[state]+=len})
+const shell=auditSlabs(world)
 const list=[]
 let rail=0,total=0
 for(const r of data.roads){
@@ -67,4 +70,4 @@ for(const r of data.roads){
   line:r.p.flatMap(([x,z],i)=>[Math.round(x),Math.round(z),Math.round(y[i]*10)])})
 }
 console.log({jointsChecked,levelJoins,maxStep,spans:edges.size,total,rail,ways:list.length,samples:audit.samples,obstructions:audit.obstructions,levels:audit.levelErrors})
-writeFileSync('bridge-report.json',JSON.stringify({list,samples:audit.samples,obstructions:audit.obstructions,levels:audit.levelErrors,lower:audit.ways.filter(w=>w.kind==='lower').length,jointsChecked,levelJoins,maxStep,spans:edges.size,total,rail}))
+writeFileSync('bridge-report.json',JSON.stringify({list,shell,samples:audit.samples,obstructions:audit.obstructions,levels:audit.levelErrors,lower:audit.ways.filter(w=>w.kind==='lower').length,jointsChecked,levelJoins,maxStep,spans:edges.size,total,rail}))

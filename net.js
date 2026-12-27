@@ -1,6 +1,24 @@
 import {registerNetwork} from './ramp-openings.js'
 import {fitRamps} from './ramp-grade.js'
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
+// The interpolated Cotton Tree exit cut into Queensway's outer through
+// lane while still 1.25 m above it. Move only the internal shape points,
+// leaving both surveyed junctions fixed. The same centreline drives the
+// lane graph, tyres, abutments, street cut and rendering.
+function separateQueensway(r){
+ if(r.id!==85243293&&r.id!==85243300)return
+ const lower=r.id===85243293
+ const end=lower?r.p[0]:r.p.at(-1)
+ // Both halves share a shape point. Keep the adjustment idempotent
+ // when the runtime opens a network already processed during packing.
+ if(end[0]!==-837.75||end[1]!==3370.62)return
+ const offsets=lower?[.99,1.19,1.39,1.54,1.67,1.55,1.04,.53,.16,0]:[.13,.41,.73,.99]
+ const start=lower?0:r.p.length-offsets.length
+ r.p=r.p.map(([x,z],i)=>{
+  const shift=offsets[i-start]||0
+  return [x-.36*shift,z+.933*shift]
+ })
+}
 export function network(data){
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
@@ -14,6 +32,7 @@ export function network(data){
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
  for(const r of data.roads){
+  separateQueensway(r)
   if(r.bore)r.portals.forEach(({approach,end},i)=>{
    i=end??i
    const [x,z]=i?r.p.at(-1):r.p[0],[nx,nz]=i?r.p.at(-2):r.p[1]

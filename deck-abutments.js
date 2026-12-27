@@ -36,7 +36,15 @@ export function deckAbutments(data,net,joints,roadY){
   if(Math.min(a,b)>=approachLength)return
   const half=r.w/2
   const [cx,,cz]=pt(.5,0,0),key=cell(cx,cz)
+  // The adjoining span shares our mitre. Its rounded endpoint otherwise
+  // clips a notch out of both walls at a road ID change on a straight.
+  const joins=[r.p[i-1],r.p[i]].map(p=>net.nodes.get(p.join(','))).filter(n=>{
+   const j=joints.ends.get(n)
+   return j&&(j.a===r||j.b===r)&&joints.legs.get(n).length===2
+  })
   const routes=around.filter(edge=>edge.r!==r)
+  const continuation=new Set(routes.filter(edge=>edge.r.deck&&joins.some(n=>
+   (edge.a===n||edge.b===n)&&Math.abs(edge.dx*(r.p[i][0]-r.p[i-1][0])+edge.dz*(r.p[i][1]-r.p[i-1][1]))>.96*length)))
   for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
    const list=tracks.get(key+dx+dz*1000)
    if(list)routes.push(...list)
@@ -48,7 +56,7 @@ export function deckAbutments(data,net,joints,roadY){
      const u=(x-edge.a.x)*edge.dx+(z-edge.a.z)*edge.dz
      const t=Math.max(0,Math.min(edge.len,u))
      const px=edge.a.x+t*edge.dx,pz=edge.a.z+t*edge.dz
-     const radius=edge.track?1.85:edge.r.w/2+.43
+     const radius=edge.track?1.85:edge.r.w/2+(continuation.has(edge)?0:.43)
      if((x-px)**2+(z-pz)**2>=radius**2){
       if(edge.track||edge.r.deck)return true
       // The nose and rear overhang still occupy the street at a junction.
@@ -74,7 +82,7 @@ export function deckAbutments(data,net,joints,roadY){
   function wing(t,side,inset=0){
    const top=pt(t,side*(half+.34),0)
    const above=top[1]-height(top[0],top[2])
-   const batter=Math.min(.24,Math.max(0,above)*.065)
+   const batter=continuation.size?0:Math.min(.24,Math.max(0,above)*.065)
    return {outer:point(t,side*(half+.34-inset),batter),inner:point(t,side*(half+.02-inset),batter),above}
   }
 

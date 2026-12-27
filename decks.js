@@ -9,7 +9,7 @@ import {deckJoints,sections,deckSpan} from './deck-joins.js'
 import {deckAbutments} from './deck-abutments.js'
 import {boreHeight} from './bore.js'
 import {edgeMarking, laneBoundaries, markedIntervals, pairedOffsets} from './road-markings.js'
-import {roadSurface,wornPaint} from './road-surface.js'
+import {roadSurface,wornPaint,bridgeConcrete} from './road-surface.js'
 import {laneStyleCode} from './road-layout.js'
 
 export function roadY(e,x,z,extend=0){
@@ -72,7 +72,7 @@ export function carriageways(world,data,net,audit){
  const tiles=new Map(),C=new T.Color()
  function group(x,z){
   const k=Math.floor(x/185)+1000*Math.floor(z/185)
-  if(!tiles.has(k))tiles.set(k,[[],[],[],[],[],[]])
+  if(!tiles.has(k))tiles.set(k,[[],[],[],[],[],[],[]])
   return tiles.get(k)
  }
  const asphalt=0x575961,white=0xe0dfd6,yellow=0xe5b748,concrete=0xb8b6ae
@@ -91,22 +91,57 @@ export function carriageways(world,data,net,audit){
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
    const dx=(X-x)/length,dz=(Z-z)/length
+   const around=net.around(cx,cz)
+   // The flat apron overlaps the through street. Carry its asphalt type
+   // into the join and blend in the bridge finish as the slab rises.
+   const feeder=landing&&net.nearest(cx,cz,null,e=>!e.r.deck&&!e.r.tunnel,around,true)
+   const street=feeder?Math.floor(laneStyleCode(feeder.e.r)/4):0
    function push(k,p){
     parts[k].push(p[0],p[1],p[2],C.r,C.g,C.b)
     if(k===0){
      const ox=p[0]-x,oz=p[2]-z
-     parts[5].push(traveled+ox*dx+oz*dz,oz*dx-ox*dz,code)
+     const rise=landing?Math.max(0,Math.min(1,(p[1]-height(p[0],p[2])-.024)/.43)):1
+     parts[5].push(traveled+ox*dx+oz*dz,oz*dx-ox*dz,code,street*2+rise)
     }
    }
    function quad(k,a,b,c,d,color){
     C.setHex(color)
     for(const p of [a,b,c,c,d,a])push(k,p)
    }
+   // Always extrude the actual wearing surface, even through a gap in
+   // the crash barrier. Carry the parametric edge through terrain splits
+   // so the slab lip cannot separate from the asphalt on banked ground.
+   function slab(piece){
+    const bottom=piece.map(([x,y,z])=>{
+     const drop=y-height(x,z)
+     // A solid toe below the terrain, a shallower web at low crossings,
+     // and a full-depth edge beam where there is overhead clearance.
+     const depth=drop<3.6?Math.min(Math.max(.42,drop+.13),.91,.24+(3.6-drop)*.45):
+      .24+Math.min(.57,Math.max(0,drop-4.68)*.84)
+     return [x,y-depth,z]
+    })
+    C.setHex(0x78756d)
+    for(let j=2;j<bottom.length;j++)
+     for(const p of [bottom[0],bottom[j],bottom[j-1]])push(6,p)
+    for(let j=0;j<piece.length;j++){
+     const k=(j+1)%piece.length,a=piece[j],b=piece[k]
+     const outer=Math.abs(a[5]-b[5])<1e-7&&Math.abs(Math.abs(a[5])-w-.34)<1e-7
+     const end=Math.abs(a[3]-b[3])<1e-7&&(a[3]<1e-7||a[3]>1-1e-7)
+     if(!outer&&!end)continue
+     // Give the exposed slab a narrow bituminous course above concrete.
+     const lip=p=>[p[0],p[1]-.059,p[2]]
+     const l=lip(a),r=lip(b)
+     quad(6,a,b,r,l,0x555453)
+     quad(6,l,r,bottom[k],bottom[j],0xb1aca1)
+    }
+   }
    function band(k,u,v,h,g,color,t0=0,t1=1){
     // Road and paint batches have separate material finishes.
     if(k===0 && color!==asphalt)k=4
     if(!landing||k!==0&&k!==4){
-     quad(k,pt(t0,u,h),pt(t0,v,g),pt(t1,v,g),pt(t1,u,h),color)
+     const a=pt(t0,u,h),b=pt(t0,v,g),c=pt(t1,v,g),d=pt(t1,u,h)
+     quad(k,a,b,c,d,color)
+     if(k===0)slab([[...a,t0,h,u],[...b,t0,g,v],[...c,t1,g,v],[...d,t1,h,u]])
      return
     }
     // Split at the same terrain triangle boundaries as the street below.
@@ -115,7 +150,7 @@ export function carriageways(world,data,net,audit){
     const steps=Math.ceil((t1-t0)*length/1.35)
     function vertex(t,s,offset){
      const [px,,pz]=pt(t,s)
-     return [px,0,pz,t,offset]
+     return [px,0,pz,t,offset,s]
     }
     C.setHex(color)
     for(let j=0;j<steps;j++){
@@ -127,10 +162,10 @@ export function carriageways(world,data,net,audit){
       }
       for(let l=2;l<piece.length;l++)for(const p of [piece[0],piece[l-1],piece[l]])
        push(k,p)
+      if(k===0){slab(piece);C.setHex(color)}
      })
     }
    }
-   const around=net.around(cx,cz)
    abutments.span(r,i,pt,length,around,quad)
    const depth=Math.max(.12,Math.min(1.1,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
@@ -208,16 +243,9 @@ export function carriageways(world,data,net,audit){
      begin=-1
      const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)
      edge(f,g)
-     // Shallow edge girders above a lower lane preserve headroom under
-     // oblique crossings. The centre girder can remain deeper.
-     let fascia=depth
-     for(let k=Math.round(f*count);k<=j;k++){
-      const [px,py,pz]=pt(k/count,v,0)
-      if(conflict(px,pz,1.25,false,py)){fascia=Math.min(.2,depth);break}
-     }
-     strip(1,v,v,-fascia,0,concrete)
+     // The underlying slab continues beyond the rail ends.
      strip(2,u,u,0,high,green?0x75ab92:0xa3a29b)
-     strip(2,v,v,high,-.15,green?0x55957d:0xcac7bc)
+     strip(2,v,v,high,0,green?0x55957d:0xcac7bc)
      strip(2,u,v,high,high,0xd3d1c8)
      strip(2,u-s*.02,u-s*.02,.14,.21,0x6b6966)
      for(const t of [f,g])quad(2,pt(t,u,0),pt(t,v,0),pt(t,v,high),pt(t,u,high),concrete)
@@ -252,17 +280,22 @@ export function carriageways(world,data,net,audit){
  roadSurface(asphaltMaterial,{deck:true})
  const paintMaterial=mat.clone()
  wornPaint(paintMaterial)
- for(const parts of tiles.values())for(let i=0;i<5;i++){
+ bridgeConcrete(mat)
+ for(const parts of tiles.values())for(const i of [0,1,2,3,4,6]){
   const values=parts[i]
   if(!values.length)continue
   const geo=new T.BufferGeometry(),v=new T.InterleavedBuffer(new Float32Array(values),6)
   geo.setAttribute('position',new T.InterleavedBufferAttribute(v,3,0))
   geo.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
   geo.computeVertexNormals();geo.computeBoundingSphere()
-  if(i===0)geo.setAttribute('roadCoordinates',new T.Float32BufferAttribute(parts[5],3))
+  if(i===0)geo.setAttribute('roadCoordinates',new T.Float32BufferAttribute(parts[5],4))
   const m=new T.Mesh(geo,i===0?asphaltMaterial:i===4?paintMaterial:mat)
   m.receiveShadow=true;m.castShadow=i!==4
-  m.name=['Surface','Soffit','Beam','Abutment','Deck paint'][i];m.userData.solid=i!==0&&i!==4;m.userData.deck=true;m.visible=false
+  // The asphalt and its exterior finish follow the tyre surface. Keep
+  // the clearance-tested load-bearing soffits, walls and rails as solids.
+  m.name=['Surface','Soffit','Beam','Abutment','Deck paint',null,'Slab'][i]
+  m.userData.solid=i===1||i===2||i===3
+  m.userData.deck=true;m.visible=false
   world.add(m);meshes.push(m)
  }
  return (x,z)=>{for(const m of meshes){
