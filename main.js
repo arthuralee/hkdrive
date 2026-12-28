@@ -1,3 +1,4 @@
+import {findSight} from './sights.js'
 import {comparisonViews,compare} from './comparisons.js'
 import {photosReady} from './photo-fronts.js'
 import {cityViews,junctionViews} from './city-views.js'
@@ -146,11 +147,20 @@ async function main(){
  const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
  const spawn=(roadMode&&stops[(await gallery).current()])||trip?.start||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||tunnelStarts(net).find(s=>s.key===driveKey)||inspectedStart(net,query.get('flyover'))||deckStarts(net).find(s=>s.key.toLowerCase()===driveKey)||
-  locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
+  findSight(net,query.get('sight'))||locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
+ if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
+  const {name,x,z}=spawn.poi
+  const h={'Hong Kong Observation Wheel':60,'Hong Kong Space Museum':24,'Kowloon Mosque':32,'International Commerce Centre':484,'M+':94,'Peak Tower':40,'Western Market':24}[name]
+  if(h){
+   const span=Math.atan2(h,Math.hypot(x-spawn.x,z-spawn.z))*180/Math.PI
+   spawn.view={tx:x,tz:z,pitch:span*.46,fov:Math.max(62,span+14),time:'day'}
+  }
+ }
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data)
  await step('Mapping Hong Kong…')
- const sky=environment(scene,world,data),ground=surface(world,data),green=foliage(world,data.canopy)
+ const omitted=landmarks(world,data)
+ const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))}),ground=surface(world,data),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
@@ -161,7 +171,6 @@ async function main(){
  const tram=trams(world,data,net)
  const streetLife=junctions(world,{...data,bridges:islandFootbridges(data.bridges)})
  await step('Building the skyline…')
- const omitted=landmarks(world,data)
  for(const b of omitKowloon(data,stops))omitted.add(b)
  const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b)),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,retail})
  const models=new Map()
@@ -185,6 +194,28 @@ async function main(){
  await step('Starting traffic…')
  const contact=contactWorld(scene,hero,median,{onStrike:strike})
  const trafficSim=traffic(scene,net,player,median,contact,data.busStops),walk=pedestrians(world,data)
+ const slider=$('traffic')
+ let savedTraffic
+ try{savedTraffic=localStorage.getItem('hk-traffic')}catch{}
+ const initialTraffic=query.get('traffic')??savedTraffic
+ if(initialTraffic!=null&&Number.isFinite(+initialTraffic))slider.value=initialTraffic
+ const labelTraffic=()=>{
+  $('trafficPct').textContent=slider.value+'%'
+  slider.setAttribute('aria-valuetext',slider.value==='0'?'No traffic':slider.value+'%')
+ }
+ labelTraffic()
+ trafficSim.setDensity(slider.valueAsNumber/100)
+ slider.oninput=()=>{
+  labelTraffic()
+  try{localStorage.setItem('hk-traffic',slider.value)}catch{}
+ }
+ // Commit on release or resume, avoiding repeated model builds during a drag.
+ function applyTraffic(){
+  if(trafficSim.density===slider.valueAsNumber/100)return
+  trafficSim.setDensity(slider.valueAsNumber/100)
+  renderer.shadowMap.needsUpdate=true
+ }
+ slider.onchange=applyTraffic
  function chooseVehicle(spec){
   if(spec===player.spec){change('');return true}
   const model=getModel(spec),test={...player}
@@ -200,6 +231,7 @@ async function main(){
   }
   scene.remove(hero);hero=model;scene.add(hero)
   Object.assign(player,test)
+  scenic=null;view=0;hero.visible=true
   dirty=false;travel=0;drive=driveState();yaw=player.ang;orbit=look=0;jolt=0;photoAngle=null
   trafficSim.init(near)
   refreshContact=true;renderer.shadowMap.needsUpdate=true
@@ -212,6 +244,7 @@ async function main(){
  }
  const showroom=garage(renderer,getModel,player,chooseVehicle,restore)
  function change(mode){
+  if(sceneMode==='pauseScreen')applyTraffic()
   sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
   $('garage').hidden=mode!=='garage'
   if(mode==='garage')showroom.open()
@@ -238,7 +271,7 @@ async function main(){
   lastCrash=sim;jolt=Math.max(jolt,Math.min(.19,speed*.008))
   if(sound)stage?.impact(speed)
  }
- function cam(){scenic=null;photoAngle=null;view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera','Bonnet camera','High chase camera'][view])}
+ function cam(){scenic=null;photoAngle=null;view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera',player.spec.len>6?'Cab camera':'Bonnet camera','High chase camera'][view])}
  function reset(){warp(atLevel(net,player,near.e,net.driveable(player.x,player.z,near.e))||near);change('');tell('Back on the road')}
  ui=createUI(data,net,player,warp,change,stops)
  warp(spawn);soundIcon(false)
@@ -248,6 +281,7 @@ async function main(){
  if(trip)ui.navigate(trip.end)
  else if(tunnelGoal)ui.navigate(tunnelGoal)
  else if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
+ else if(findSight(net,query.get('to')))ui.navigate(findSight(net,query.get('to')))
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
  $('vehicles').onclick=$('openGarage').onclick=$('condition').onclick=()=>change('garage')
  $('resume').onclick=()=>change('');$('reset').onclick=reset
@@ -338,8 +372,8 @@ async function main(){
    w.position.y=spec.radius+clamp(residual,-.12,.125)
    if(i<2)w.rotation.y=-frontWheelAngle(p,w.position.x)})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
-  // The double-decker roof sits above the available chase-camera height.
-  const cab=view===1||under&&spec.id==='bus'
+  // Low ceilings constrain the boom, never the selected camera mode.
+  const cab=view===1
   let a=(cab?p.ang:yaw)+orbit
   const portrait=camera.aspect<1
   const fov=scenic?.fov||((portrait?73:59)+speed*.24)
@@ -350,8 +384,8 @@ async function main(){
    target.set(camera.position.x+Math.sin(a)*12,photoAngle!==null?1.85+12*Math.tan(photoPitch):spec.eye-.33+look*9,camera.position.z-Math.cos(a)*12)
   }else{
    let back=(view===2?10.6:7.75)+(portrait?1.3:0)+speed*.025,h=(view===2?5.45:3.16)+look*5
-   back+=Math.max(0,spec.len-4.7)*.96
-   h+=Math.max(0,spec.height-1.66)*1.25
+   back+=Math.max(0,spec.len-4.7)*1.17
+   h+=Math.max(0,spec.height-1.66)*1.38
    camera.position.set(p.x-Math.sin(a)*back,Math.max(1.85,h),p.z+Math.cos(a)*back)
    target.set(p.x+Math.sin(a)*5.5,1.12+look*2+(spec.height-1.5)*.55,p.z-Math.cos(a)*5.5)
   }
@@ -371,7 +405,7 @@ async function main(){
    camera.position.x+=jolt*.6*Math.cos((sim-lastCrash)*69)
    jolt*=Math.exp(-dt*10)
   }
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
   if(!scenic||!query.has('review')){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
@@ -380,9 +414,18 @@ async function main(){
    direction.subVectors(camera.position,eye)
    const length=direction.length()
    direction.normalize()
-   const back=contact.cameraDistance(eye,direction,length)
-   camera.position.copy(eye).addScaledVector(direction,back)
-   hero.visible=back>spec.len/2+.29
+   let back=contact.cameraDistance(eye,direction,length)
+   if(large&&back<spec.len*.5+4){
+    // A bridge or awning can clip the high arm into the upper saloon.
+    // Try a lower, level chase arm behind the vehicle before shortening it.
+    const h=direction.y
+    direction.set(-sx,0,-sz)
+    const low=contact.cameraDistance(eye,direction,length)
+    if(low>back)back=low
+    else direction.set(-sx*Math.sqrt(1-h*h),h,-sz*Math.sqrt(1-h*h))
+   }
+   camera.position.copy(eye).addScaledVector(direction,large?Math.max(spec.len*.5+1.3,back):back)
+   hero.visible=large||back>spec.len/2+.29
   }else hero.visible=photoAngle===null&&!large
   if(scenic?.eye){
    hero.visible=false

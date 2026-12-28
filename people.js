@@ -18,16 +18,6 @@ export function eastPointCrossingActive(time) {
   return second < 16 || second > 30;
 }
 
-function contains(ring, x, z) {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [ax, az] = ring[i];
-    const [bx, bz] = ring[j];
-    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) hit = !hit;
-  }
-  return hit;
-}
-
 function index(items, bounds) {
   const cells = new Map();
   for (const item of items) {
@@ -43,33 +33,7 @@ function index(items, bounds) {
   return cells;
 }
 
-function ringBounds(ring) {
-  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-  for (const [x, z] of ring) {
-    left = Math.min(left, x); right = Math.max(right, x);
-    top = Math.min(top, z); bottom = Math.max(bottom, z);
-  }
-  return [left, top, right, bottom];
-}
-
 export function pedestrians(scene, data) {
-  const buildings = index(data.buildings.filter(b => b.p?.length > 2), b => ringBounds(b.p));
-  const sidewalks = new Map((data.chunks ?? []).map(([x, z, walks]) => [
-    x + ':' + z, walks.filter(p => p.length > 0).map(p => ({ rings: p, box: ringBounds(p[0]) })),
-  ]));
-
-  function walkable(x, z) {
-    if(x> -514&&x< -319&&Math.abs(z-(3063+(x+415)*.104))<11)return false
-    if (sidewalks.size) {
-      const walks = sidewalks.get((Math.floor(x / 200) * 200) + ':' + (Math.floor(z / 200) * 200)) ?? [];
-      const onWalk = walks.some(({ rings, box: [left, top, right, bottom] }) =>
-        x >= left && x <= right && z >= top && z <= bottom && contains(rings[0], x, z)
-        && !rings.slice(1).some(ring => contains(ring, x, z)));
-      if (!onWalk) return false;
-    }
-    return !buildings.get(Math.floor(x / CELL) + ':' + Math.floor(z / CELL))?.some(b => contains(b.p, x, z));
-  }
-
   let seed = 201347;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const pick = palette => palette[Math.floor(random() * palette.length)];
@@ -82,28 +46,16 @@ export function pedestrians(scene, data) {
     };
   }
   const routes = [];
-  for (const road of data.roads) {
-    if (!/^(primary|secondary|tertiary|residential|unclassified|living_street)$/.test(road.kind)) continue;
-    for (let i = 1; i < road.p.length; i++) {
-      const [ax, az] = road.p[i - 1];
-      const [bx, bz] = road.p[i];
-      const distance = Math.hypot(bx - ax, bz - az);
-      if (distance < 9) continue;
-      const dx = (bx - ax) / distance, dz = (bz - az) / distance;
-      const pieces = Math.ceil(distance / 26);
-      for (let piece = 0; piece < pieces; piece++) {
-        const middle = (piece + 0.5) * distance / pieces;
-        for (const side of [-1, 1]) {
-          if (random() > (road.name ? 0.83 : 0.62)) continue;
-          const offset = side * (road.w / 2 + 0.80 + random() * 0.17);
-          routes.push({
-            x: ax + dx * middle - dz * offset, z: az + dz * middle + dx * offset,
-            dx, dz, reach: Math.min(8.0, distance / pieces * 0.36),
-            pace: 0.88 + random() * 0.47, phase: random() * 40,
-            ...appearance(),
-          });
-        }
-      }
+  // Only follow mapped public footpaths clipped to the final pavements.
+  // A paved median without a path must never become a route.
+  for (const [,ax,az,bx,bz] of data.walkPaths || []) {
+    const length=Math.hypot(bx-ax,bz-az)
+    const dx=(bx-ax)/length,dz=(bz-az)/length
+    const pieces=Math.ceil(length/27)
+    for(let i=0;i<pieces;i++){
+      const mid=(i+.5)*length/pieces
+      routes.push({x:ax+dx*mid,z:az+dz*mid,dx,dz,reach:length/(2*pieces),
+        pace:.88+random()*.47,phase:random()*40,...appearance()})
     }
   }
   const nearby = index(routes, r => [r.x, r.z, r.x, r.z]);
@@ -160,17 +112,17 @@ export function pedestrians(scene, data) {
       const d = Math.hypot(sx - along * route.dx, sz - along * route.dz);
       if (d < distance) { nearest = route; distance = d; }
     }
-    if (!nearest || !walkable(stop.x, stop.z)) return [];
+    if (!nearest) return [];
     const { dx, dz } = nearest;
     const hash = Math.abs(Math.floor(stop.x * 31 + stop.z * 13));
     const waiting = [];
-    for (let i = 0; i < 2 + hash % 3; i++) {
-      const distance = (.85 + i * .8) * (hash % 2 ? 1 : -1);
-      const x = stop.x + dx * distance + dz * (.38 + (i % 2) * .42);
-      const z = stop.z + dz * distance - dx * (.38 + (i % 2) * .42);
-      if (walkable(x, z) && walkable(x + .23, z) && walkable(x - .23, z)) {
-        waiting.push({ ...appearance(), phase: random() * 40, x, z, dx, dz, waiting: true });
-      }
+    const along=(stop.x-nearest.x)*dx+(stop.z-nearest.z)*dz
+    const base=Math.max(-nearest.reach,Math.min(nearest.reach,along))
+    for(let i=0;i<2+hash%3;i++){
+      const offset=base+(i%2?-1:1)*Math.ceil(i/2)*.88
+      if(Math.abs(offset)>nearest.reach)continue
+      const x=nearest.x+dx*offset,z=nearest.z+dz*offset
+      waiting.push({...appearance(),phase:random()*40,x,z,dx,dz,waiting:true})
     }
     stopWaiters.set(stop, waiting);
     return waiting;
@@ -195,18 +147,7 @@ export function pedestrians(scene, data) {
     active = [];
     for (const { route: r } of choices) {
       if (active.length === COUNT) break;
-      if (r.valid === undefined) {
-        r.valid = true;
-        for (const t of [-1, -0.5, 0, 0.5, 1]) {
-          const x = r.x + r.dx * r.reach * t, z = r.z + r.dz * r.reach * t;
-          if (!walkable(x, z) || !walkable(x - r.dz * 0.22, z + r.dx * 0.22)
-            || !walkable(x + r.dz * 0.22, z - r.dx * 0.22)) {
-            r.valid = false;
-            break;
-          }
-        }
-      }
-      if (r.valid && !active.some(a => (a.x - r.x) ** 2 + (a.z - r.z) ** 2 < 22)) active.push(r);
+      if ( !active.some(a => (a.x - r.x) ** 2 + (a.z - r.z) ** 2 < 22)) active.push(r);
     }
     nearbyStops.sort((a, b) => a.d - b.d);
     const waiting = [];

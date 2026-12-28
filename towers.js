@@ -41,7 +41,7 @@ function matrixBatch(){
  return {push,finish}
 }
 
-export function buildTower(world,data,b){
+export function buildTower(world,data,b,build=towers.get(b.name)){
  const cx=b.p.reduce((v,p)=>v+p[0],0)/b.p.length,cz=b.p.reduce((v,p)=>v+p[1],0)/b.p.length
  const group=new T.Group(),o=new T.Object3D(),axis=new T.Vector3(),up=new T.Vector3(0,1,0)
  const frame=matrixBatch(),lamps=matrixBatch(),glass=[],wall=[],base=[],uv=[],tone=[],stone=[]
@@ -92,7 +92,7 @@ export function buildTower(world,data,b){
    uv.push(((p[0]-a[0])*dx+(p[2]-a[2])*dz)/(len*bay),p[1]/floor,id)
   }
  }
- towers.get(b.name)({beam,box,slab,quad,glass:pane,solid:(...args)=>slab(...args,true),
+ build({beam,box,slab,quad,glass:pane,solid:(...args)=>slab(...args,true),
   light:(a,b,w,c,n)=>beam(a,b,w,c,w,n)},b)
  function surface(name,pos,attribute,values,material,solid=false){
   const g=new T.BufferGeometry()

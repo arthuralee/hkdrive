@@ -1,3 +1,4 @@
+import {trafficPlan} from './traffic-density.js'
 import {roadY,atLevel} from './decks.js'
 import {resolveImpact} from './impacts.js'
 import {phase} from './signals.js'
@@ -75,46 +76,77 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
  const stops=curbStops(net,busStops)
  const pickups=pickupStops(net)
  const serviceRoads=new Set([...stops.keys()].map(edge=>edge.r))
- let seed=729,time=0,lastDt=0
+ let seed=729,time=0,lastDt=0,density=1
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
  function spawn(e,t,kind,lane){
   if(kind==='bus'&&stops.size||kind==='taxi'&&pickups.has(e))lane=0
   lane=Math.min(lane,e.r.lanes-1)
   const p=net.pose(e,t,net.lane(e,lane))
   if(p.x>1498&&p.x<1526&&p.z>3293&&p.z<3317)return
-  if(cars.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<8))return
+  const len=kind==='bus'?10.8:4.7
+  if(Math.hypot(p.x-player.x,p.z-player.z)<(len+player.len)*.5+3)return
+  if(cars.some(q=>{
+   const x=q.x-p.x,z=q.z-p.z
+   if(Math.abs(x)>16||Math.abs(z)>16)return false
+   if(Math.abs(Math.cos(q.ang-p.ang))<.94)return Math.hypot(x,z)<(q.len+len)/2+2
+   return Math.abs(x*e.dz-z*e.dx)<2.7&&Math.abs(x*e.dx+z*e.dz)<(q.len+len)/2+4
+  }))return
   const model=makeVehicle(kind,kind==='car'?colors[Math.floor(rand()*colors.length)]:undefined)
   scene.add(model);model.position.set(p.x,.015,p.z);model.rotation.y=-p.ang
   let v=kind==='bus'?8:7.5+rand()*5.2
+  if(e.r.tunnel||/^(trunk|motorway)$/.test(e.r.kind))v+=5.5
   cars.push({...p,e,t,kind,lane,model,v,vx:v*e.dx,vz:v*e.dz,cruise:v,len:kind==='bus'?10.8:4.7,width:kind==='bus'?2.5:1.88,
    mass:kind==='bus'?12900:kind==='taxi'?1540:1410,spin:0,free:0,stuck:0})
  }
- function recycle(){
+ function remove(i){
+  scene.remove(cars[i].model)
+  cars.splice(i,1)
+ }
+ function recycle(resize=false){
   for(let i=cars.length-1;i>=0;i--){
-   let q=cars[i]
-   if(q.kill||Math.hypot(q.x-player.x,q.z-player.z)>245){scene.remove(q.model);cars.splice(i,1)}
+   const q=cars[i]
+   if(!density||q.kill||Math.hypot(q.x-player.x,q.z-player.z)>225)remove(i)
   }
-  const list=net.around(player.x,player.z,5)
-  for(let i=0;i<130&&cars.length<34;i++){
-   let e=list[Math.floor(rand()*list.length)]
-   if(!e||e.len<8||(!e.r.one&&e.r.w<5.7))continue
-   if(e.rev&&rand()<.5)e=e.rev
-   let t=e.len*rand(),p=net.pose(e,t),dist=Math.hypot(p.x-player.x,p.z-player.z)
-   if(dist<(time<.1?32:94)||dist>200)continue
-   let k=rand()
-   const busChance=serviceRoads.has(e.r)?.22:e.r.w>7&&e.r.kind==='primary'?.12:0
-   spawn(e,t,k<busChance?'bus':k<.5?'taxi':'car',Math.floor(rand()*e.r.lanes))
+  if(!density)return
+  const {choices,total,capacity}=trafficPlan(net,player)
+  const target=Math.round(capacity*density)
+  if(resize||time===0){
+   // Keep the same sample as the slider falls and thin it evenly.
+   for(let i=cars.length-1;i>=0&&cars.length>target;i--)if(rand()<(cars.length-target)/(i+1))remove(i)
   }
+  const budget=time===0||resize?target:Math.min(target,cars.length+12)
+  for(let i=0;total&&i<budget*7&&cars.length<budget;i++){
+   const sample=rand()*total
+   let lo=0,hi=choices.length-1
+   while(lo<hi){
+    const mid=(lo+hi)>>1
+    if(choices[mid].total<sample)lo=mid+1
+    else hi=mid
+   }
+   let {e,start,end}=choices[lo]
+   let t=start+rand()*(end-start)
+   if(e.rev&&rand()<.5){e=e.rev;t=e.len-t}
+   const p=net.pose(e,t),dist=Math.hypot(p.x-player.x,p.z-player.z)
+   if(dist<(resize||time<.1?24:92))continue
+   const k=rand(),busChance=serviceRoads.has(e.r)?.18:e.r.w>7&&e.r.kind==='primary'?.1:0
+   spawn(e,t,k<busChance?'bus':k<.42?'taxi':'car',Math.floor(rand()*e.r.lanes))
+  }
+ }
+ function setDensity(value){
+  if(!Number.isFinite(value))return
+  density=clamp(value,0,1)
+  if(player.e||cars.length)recycle(true)
  }
  function init(nearest){
   for(let q of cars)scene.remove(q.model);cars.length=0;time=0
+  if(!density)return
   let e=nearest.e
   const idx=nearest.profile?.index
   const quiet=idx>=32||idx===23
   const urban=idx!==undefined&&!quiet
   if(idx!==undefined)seed=729+1609*idx
   const starters=quiet?[[73,'car',0]]:urban?[[24+idx%6,idx%3?'car':'taxi',0],[42+idx%9,idx%4?'bus':'car',1],[61,'taxi',0],[78,'car',1],[92,'taxi',2]]:[[19,'taxi',0],[37,'bus',0],[54,'car',1],[86,'taxi',1]]
-  for(let [d,k,l] of starters){
+  for(let [d,k,l] of starters.slice(0,Math.round(starters.length*density))){
    let aim=net.nearest(nearest.x+d*e.dx,nearest.z+d*e.dz,e.ang,q=>q.r.name===e.r.name&&Math.cos(e.ang-q.ang)>.7)
    if(aim&&aim.d<5&&(k!=='bus'||aim.e.r.w>6.6))spawn(aim.e,aim.t,k,l)
   }
@@ -140,6 +172,98 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    e=e.b.out[0];d+=e.len
   }
  }
+ // Only pass a slower leader when the neighbouring lane stays clear
+ // through the manoeuvre. Commit once, with a cooldown to avoid weaving.
+ function pass(q,bodies,playerEdge){
+  const e=q.e
+  if(!e.r.one||e.r.lanes<2||q.kind==='bus'||q.rejoin||q.station||q.shift||
+    q.v<3||time<(q.consider??0)||e.len-q.t<Math.max(34,q.v*3.6))return
+  q.consider=time+.85+rand()*.6
+  let lead=false
+  const here=net.lane(e,q.lane)
+  for(const other of bodies){
+   if(other===q||other.v+1.3>q.cruise||other.v<1)continue
+   const edge=other===player?playerEdge:other.e
+   if(edge!==e)continue
+   const d=(other.x-q.x)*e.dx+(other.z-q.z)*e.dz
+   const side=(other.x-q.x)*e.dz-(other.z-q.z)*e.dx
+   if(d>10&&d<30&&Math.abs(side)<1.35){lead=true;break}
+  }
+  if(!lead)return
+  for(const lane of [q.lane+1,q.lane-1]){
+   if(lane<0||lane>=e.r.lanes)continue
+   const offset=net.lane(e,lane)
+   if(bodies.some(o=>{
+    if(o===q)return false
+    const edge=o===player?playerEdge:o.e
+    if(separate(e,edge)||differentDeck(q,o,e,edge))return false
+    const side=(o.x-e.a.x)*e.dz-(o.z-e.a.z)*e.dx
+    if(Math.abs(side-offset)>2.55&&!(o.shift&&edge===e&&o.lane===lane))return false
+    const d=(o.x-q.x)*e.dx+(o.z-q.z)*e.dz
+    const end=d+3*(o.v*Math.cos(o.ang-e.ang)-q.v)
+    return Math.min(d,end)<16&&Math.max(d,end)>-12
+   }))continue
+   q.shift={from:here,travel:0,length:clamp(q.v*3,20,36)}
+   q.lane=lane
+   q.consider=time+9
+   break
+  }
+ }
+ // Choose the outgoing lane before reaching the node. The two lane
+ // centre lines usually meet several metres away from the graph node.
+ function junction(q){
+  const current=q.e
+  if(q.plan?.source===current&&q.plan.index===q.lane)return q.plan
+  const choices=net.options(current).filter(e=>Math.abs(wrap(e.ang-current.ang))<2.69)
+  const plan=q.plan={source:current,index:q.lane,entry:current.len,lead:0,turn:0}
+  if(!choices.length)return plan
+  let lane=q.lane,next
+  if(current.r.one&&choices.length>1&&choices.every(e=>e.r.one)&&choices.reduce((n,e)=>n+e.r.lanes,0)===current.r.lanes){
+   choices.sort((a,b)=>wrap(a.ang-current.ang)-wrap(b.ang-current.ang))
+   for(const e of choices){
+    if(lane<e.r.lanes){next=e;break}
+    lane-=e.r.lanes
+   }
+  }
+  if(!next){
+   const score=e=>Math.abs(wrap(e.ang-current.ang))+(e.r.en===current.r.en?0:.7)
+   choices.sort((a,b)=>score(a)-score(b))
+   next=choices.length===1||rand()<.87?choices[0]:choices[Math.floor(rand()*choices.length)]
+   lane=Math.min(next.r.lanes-1,q.lane)
+  }
+  const turn=wrap(next.ang-current.ang)
+  if(Math.abs(turn)>.36){
+   const a=net.lane(current,q.lane),b=net.lane(next,lane)
+   const offset=(b-a*Math.cos(turn))/Math.sin(turn)
+   plan.entry+=clamp(offset,-Math.min(5,current.len*.65),5)
+   plan.lead=clamp((q.kind==='bus'?6.6:4.1)*Math.tan(Math.abs(turn)*.5),1,8)
+  }
+  return Object.assign(plan,{next,lane,turn})
+ }
+ function follow(q,dt,desired,slope){
+  const e=q.e,dist=q.v*dt
+  if(dist<=0){q.vx=q.vz=0;return}
+  const left=(q.x-e.a.x)*e.dz-(q.z-e.a.z)*e.dx
+  const error=desired-left
+  const look=clamp(q.v*.68,2.2,8)
+  // Feed forward the tangent of the lane-change curve and steer out
+  // residual errors. All motion now travels along the vehicle heading.
+  const correction=clamp(Math.atan(slope+error/look),-.46,.46)
+  const maxYaw=Math.min(1.48*dt,dist/(q.kind==='bus'?6.5:3.45))
+  const plan=q.plan
+  let target=e.ang-correction
+  if(plan?.lead&&plan.source===e){
+   const u=clamp(1-(plan.entry-q.t)/plan.lead,0,1)
+   target+=u*(.58*plan.turn+correction)
+  }
+  const angle=wrap(target-q.ang)
+  const delta=clamp(angle*(1-Math.exp(-dt*10)),-maxYaw,maxYaw)
+  const mid=q.ang+delta*.5
+  q.ang+=delta
+  q.vx=q.v*Math.sin(mid);q.vz=-q.v*Math.cos(mid)
+  q.x+=dt*q.vx;q.z+=dt*q.vz
+  if(q.rejoin&&Math.abs(error)<.3&&Math.abs(angle)<.1)q.rejoin=false
+ }
  function update(dt,clock,playerEdge){
   lastDt=dt
   let last=time;time+=dt;if(Math.floor(time)!==Math.floor(last))recycle()
@@ -147,10 +271,11 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   for(let q of cars){
    q.previous={x:q.x,z:q.z,ang:q.ang}
    if(q.free>0){slide(q,dt);continue}
+   pass(q,trafficBodies,playerEdge)
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of trafficBodies){
     const edge=o===player?playerEdge:o.e
-    if(o===q||separate(q.e,edge)||differentDeck(q,o,q.e,edge))continue
+    if(o===q||Math.abs(o.x-q.x)>40||Math.abs(o.z-q.z)>40||separate(q.e,edge)||differentDeck(q,o,q.e,edge))continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
     if(o===player&&q.e.r!==playerEdge.r&&q.e.r.one&&playerEdge.r.one&&
        Math.abs(b)<12&&a>-16&&a<15&&Math.cos(q.ang-player.ang)>.4&&player.v>1){
@@ -234,9 +359,32 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      lane=next;ahead+=lane.len
     }
    }
+   // A long turn can span several short OSM segments. Stay at corner
+   // speed until the chassis is pointing down the departure lane.
+   const errorAngle=Math.abs(wrap(q.e.ang-q.ang))
+   if(errorAngle>.28)limit=Math.min(limit,4.6)
+   if(q.e.len-q.t<26){
+    const plan=junction(q)
+    if(plan.next&&plan.entry-q.t+plan.next.len<20){
+     const exits=net.options(plan.next)
+     if(exits.length&&exits.every(e=>Math.abs(wrap(e.ang-plan.next.ang))>.36)){
+      limit=Math.min(limit,Math.sqrt(20+9*Math.max(0,plan.entry-q.t+plan.next.len-5)))
+     }
+    }
+    if(plan.lead){
+     const bend=q.kind==='bus'?4.4:4.9
+     limit=Math.min(limit,Math.sqrt(bend*bend+9*Math.max(0,plan.entry-plan.lead-q.t)))
+    }
+   }
    const curbLane=net.lane(q.e,q.lane)
-   let laneOffset=curbLane
-   if(q.lane===0 && q.cruise>0 && !q.rejoin){
+   let laneOffset=curbLane,slope=0
+   if(q.shift){
+    const c=q.shift,u=clamp(c.travel/c.length,0,1)
+    laneOffset=lerp(c.from,curbLane,u*u*u*(10-15*u+6*u*u))
+    slope=(curbLane-c.from)*30*u*u*(1-u)*(1-u)/c.length
+    if(u===1)q.shift=null
+   }
+   if(q.lane===0 && q.cruise>0 && !q.rejoin && !q.shift){
     const stations=q.kind==='bus'?stops:q.kind==='taxi'?pickups:null
     const stop=stations?.get(q.e)?.find(item=>q.t>=item.t-29&&q.t<item.t+11)
     if(q.station!==stop){q.station=stop;q.lastArrival=null}
@@ -244,6 +392,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      const gap=stop.t-q.t
      if(gap>-.2){
       const approach=clamp((20-gap)/19,0,1)
+      slope=(stop.offset-curbLane)*6*approach*(1-approach)/19
       laneOffset=lerp(curbLane,stop.offset,approach*approach*(3-2*approach))
       limit=Math.min(limit,Math.sqrt(Math.max(0,gap*3.5)),Math.max(0,gap*1.65))
       if(gap<.2&&q.v<.45){
@@ -256,44 +405,24 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      }
     }else if(stop&&q.t<stop.t+11){
      const departure=clamp((q.t-stop.t)/10,0,1)
+     slope=(curbLane-stop.offset)*6*departure*(1-departure)/10
      laneOffset=lerp(stop.offset,curbLane,departure*departure*(3-2*departure))
     }
    }
    if(q.e.r.kind==='residential')limit=Math.min(7,limit)
    q.v=clamp(limit,q.v-dt*9,q.v+dt*2.6)
    q.stuck=q.v<.1?q.stuck+dt:0;if(q.stuck>27&&Math.hypot(q.x-player.x,q.z-player.z)>32)q.kill=true
-   const previousEdge=q.e
-   q.t+=dt*q.v
-   for(let j=0;j<8&&q.t>q.e.len;j++){
-    q.t-=q.e.len
-    let next=net.options(q.e).filter(e=>Math.abs(wrap(e.ang-q.e.ang))<2.69)
-    if(!next.length){q.kill=true;q.t=q.e.len;break}
-    let score=e=>Math.abs(wrap(e.ang-q.e.ang))+(e.r.name===q.e.r.name?0:.7)
-    next.sort((a,b)=>score(a)-score(b))
-    // If an entire carriageway forks into matching lane groups,
-    // preserve left-to-right order through the split.
-    if(q.e.r.one&&next.length>1&&next.every(e=>e.r.one)&&next.reduce((n,e)=>n+e.r.lanes,0)===q.e.r.lanes){
-     next.sort((a,b)=>wrap(a.ang-q.e.ang)-wrap(b.ang-q.e.ang))
-     for(const e of next){
-      if(q.lane<e.r.lanes){q.e=e;break}
-      q.lane-=e.r.lanes
-     }
-    }else{
-     q.e=rand()<.87?next[0]:next[Math.floor(rand()*next.length)]
-     q.lane=Math.min(q.e.r.lanes-1,q.lane)
-    }
+   follow(q,dt,laneOffset,slope)
+   if(q.shift)q.shift.travel+=dt*q.v
+   q.t=(q.x-q.e.a.x)*q.e.dx+(q.z-q.e.a.z)*q.e.dz
+   for(let j=0;j<8&&q.e.len-q.t<6;j++){
+    const plan=junction(q)
+    if(q.t<=plan.entry)break
+    q.shift=null
+    if(!plan.next){q.kill=true;q.t=q.e.len;break}
+    q.e=plan.next;q.lane=plan.lane;q.plan=null
+    q.t=(q.x-q.e.a.x)*q.e.dx+(q.z-q.e.a.z)*q.e.dz
    }
-   const p=net.pose(q.e,q.t,q.e===previousEdge?laneOffset:net.lane(q.e,q.lane))
-   // Ease a displaced car back into traffic instead of teleporting it to its lane.
-   let k=1-Math.exp(-dt*7)
-   if(q.rejoin){
-    const distance=Math.hypot(p.x-q.x,p.z-q.z)
-    k=Math.min(k,(q.v+1.9)*dt/Math.max(.01,distance))
-    if(distance<.53&&Math.abs(wrap(p.ang-q.ang))<.15)q.rejoin=false
-   }
-   q.x=lerp(q.x,p.x,k);q.z=lerp(q.z,p.z,k)
-   q.ang+=clamp(wrap(p.ang-q.ang)*(1-Math.exp(-dt*7)),-dt*1.85,dt*1.85)
-   q.vx=q.v*Math.sin(q.ang);q.vz=-q.v*Math.cos(q.ang)
   }
  }
  function slide(q,dt){
@@ -308,7 +437,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   if(q.free<=.001&&q.v<2.5){
    const lane=atLevel(net,q,q.e,edges)
    if(!lane)return
-   q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true
+   q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true;q.shift=null;q.plan=null
    let best=Infinity
    for(let i=0;i<(q.e.r.one?q.e.r.lanes:1);i++){
     const aim=net.pose(q.e,q.t,net.lane(q.e,i)),d=Math.hypot(q.x-aim.x,q.z-aim.z)
@@ -359,5 +488,5 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   }
   return hit
  }
- return {update,init,collide,cars}
+ return {update,init,collide,cars,setDensity,get density(){return density}}
 }

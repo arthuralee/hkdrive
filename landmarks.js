@@ -1,3 +1,6 @@
+import {icc,buildICC} from './tower-icc.js'
+import {harbourSights} from './harbour-sights.js'
+import {culturalSights} from './cultural-sights.js'
 import {lanKwaiFong} from './lkf.js'
 import {soho} from './soho.js'
 import {photoFronts} from './photo-fronts.js'
@@ -587,6 +590,9 @@ export function landmarks(scene, data) {
   soho(scene);
   nathanPodium(scene);
   const omit = new Set();
+  buildTower(scene,data,icc,buildICC)
+  harbourSights(scene,data,omit,makeModel)
+  culturalSights(scene,data,omit,makeModel)
   for(const b of data.buildings)if(towers.has(b.name)){
     buildTower(scene,data,b)
     omit.add(b)

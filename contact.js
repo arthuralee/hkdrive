@@ -153,7 +153,8 @@ export function tyreContact(surface,p,under,dt,probe){
 export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
  let fragile=new Map(),sources=[],pending,faceBase=0
  const point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
- let struck
+ let struck,contacts
+ const wallContact=new WeakMap()
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
  let world,lastX=Infinity,lastZ=Infinity,lastTube=false
@@ -226,10 +227,18 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
    if(!carTree.geometry.boundingBox.intersectsTriangle(local)||!carTree.shapecast(narrow))return false
    const mesh=visibleSource(index)
    if(!mesh)return false
+   if(contacts){
+    wall.getNormal(normal)
+    const horizontal=Math.hypot(normal.x,normal.z)
+    if(horizontal<.5)return false
+    const nx=normal.x/horizontal,nz=normal.z/horizontal
+    local.closestPointToPoint(origin,point)
+    contacts.push({nx,nz,plane:nx*wall.a.x+nz*wall.a.z,point:point.clone()})
+    return false
+   }
    onContact?.(mesh,[wall.a.toArray(),wall.b.toArray(),wall.c.toArray()],pose)
    struck=item
    local.closestPointToPoint(origin,point)
-   wall.getNormal(normal)
    return true
   }
  }
@@ -251,6 +260,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
  }
  const pose={}
  function blocked(p,x,z,angle,under){
+  struck=undefined
   if(!world)return false
   const body=coachwork(p)
   if(!body)return false
@@ -283,6 +293,11 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   // Travel well under a tyre radius per test even for a crash displacement.
   const steps=Math.max(1,Math.ceil(distance/.14))
   let x=from.x,z=from.z,ang=from.ang,impact=0
+  const recent=wallContact.get(p)
+  if(recent){
+   recent.age+=dt
+   if(recent.age>=.16)wallContact.delete(p)
+  }
   for(let i=1;i<=steps;i++){
    const u=i/steps,tx=from.x+dx*u,tz=from.z+dz*u,ta=from.ang+da*u
    let obstruction=blocked(p,tx,tz,ta,under)
@@ -294,33 +309,74 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
     obstruction=blocked(p,tx,tz,ta,under)
    }
    if(!obstruction){x=tx;z=tz;ang=ta;continue}
-   const where=point.clone()
-   // Keep the last non-intersecting pose, slide along the actual face and
-   // cancel only inward momentum. A steering input can still back out.
-   let nx=normal.x,nz=normal.z
-   if(Math.hypot(nx,nz)<.05||Math.abs(nx*dx+nz*dz)<1e-6){nx=dx;nz=dz}
-   const len=Math.hypot(nx,nz)||1
-   nx/=len;nz/=len
-   if(nx*dx+nz*dz<0){nx=-nx;nz=-nz}
-   const along=(p.x-x)*nx+(p.z-z)*nz
-   const sx=p.x-nx*along,sz=p.z-nz*along
-   const slide=Math.hypot(sx-x,sz-z)>1e-6&&!blocked(p,sx,sz,ang,under)
-   if(slide){x=sx;z=sz}
-   const s=Math.sin(ang+(p.slip||0)),c=Math.cos(ang+(p.slip||0))
-   let vx=p.kind?p.vx:s*p.v+c*p.side,vz=p.kind?p.vz:-c*p.v+s*p.side
-   impact=Math.max(0,vx*nx+vz*nz)
-   // A rejected slide (corner or second wall) consumes all movement.
-   // A glancing hit keeps only velocity tangent to the actual surface.
-   const before=Math.hypot(vx,vz)
-   if(!slide){vx=vz=0;impact=before;p.spin=0;p.slip=0}
-   else{
-    vx-=nx*impact;vz-=nz*impact
-    const tangential=Math.hypot(vx,vz)
-    if(tangential<Math.max(.04,.055*before)){vx=vz=0;p.spin=0}
+   let where=point.clone()
+   const previous=wallContact.get(p)
+   const faces=[]
+   contacts=faces
+   blocked(p,tx,tz,ta,under)
+   // A low barrier can touch the underside at its upper edge first.
+   // Inspect the next rejected pose for the upright face at that edge.
+   if(!faces.length)blocked(p,tx+(tx-x),tz+(tz-z),ta+wrap(ta-ang),under)
+   contacts=undefined
+   let nx=0,nz=0,best=-Infinity
+   for(const face of faces){
+    // Two neighboring wall sections can both have a cap at their seam.
+    // Opposed faces on the same plane are inside the joined sections.
+    if(faces.some(other=>face.nx*other.nx+face.nz*other.nz<-.9999&&
+       Math.abs(face.plane+other.plane)<.00025))continue
+    const separation=face.plane-face.nx*x-face.nz*z
+    const sign=Math.sign(separation)||Math.sign(face.nx*dx+face.nz*dz)||1
+    const fx=sign*face.nx,fz=sign*face.nz
+    const into=fx*dx+fz*dz
+    const continuity=previous&&fx*previous.nx+fz*previous.nz>.98
+    const score=into+(continuity?Math.hypot(dx,dz):0)
+    if(score<=best)continue
+    best=score;nx=fx;nz=fz;where=face.point
    }
-   if(!p.kind)onStrike?.(impact,where,'solid')
+   const s=Math.sin(p.ang+(p.slip||0)),c=Math.cos(p.ang+(p.slip||0))
+   let vx=p.kind?p.vx:s*p.v+c*(p.side||0),vz=p.kind?p.vz:-c*p.v+s*(p.side||0)
+   const before=Math.hypot(vx,vz)
+   if(!nx&&!nz&&previous&&previous.age<.12){nx=previous.nx;nz=previous.nz}
+   if(!nx&&!nz){
+    const length=Math.hypot(dx,dz)
+    if(length){nx=dx/length;nz=dz/length}
+   }
+   const closing=vx*nx+vz*nz
+   const inward=closing>1e-6?closing:0
+   vx-=nx*inward;vz-=nz*inward
+   const tangential=Math.hypot(vx,vz)
+   const slide=tangential>=Math.max(.04,.055*before)
+   let pinned=false
+   if(slide){
+    // The tangential route starts from the last clear pose and is swept
+    // in the same increments as the approach, including any steering.
+    const remainingX=p.x-x,remainingZ=p.z-z
+    const into=Math.max(0,remainingX*nx+remainingZ*nz)
+    const alongX=remainingX-nx*into,alongZ=remainingZ-nz*into
+    const startX=x,startZ=z,startAngle=ang
+    const tangent=Math.atan2(vx,-vz)+(p.v<0?Math.PI:0)
+    const turn=wrap(tangent-ang)
+    const correction=p.kind||Math.abs(turn)>Math.PI/3?0:turn*(1-Math.exp(-dt*12))
+    const slices=Math.max(1,Math.ceil((Math.hypot(alongX,alongZ)+Math.abs(correction)*p.len/2)/.14))
+    for(let j=1;j<=slices;j++){
+     const t=j/slices,sx=startX+alongX*t,sz=startZ+alongZ*t,sa=startAngle+correction*t
+     if(correction&&!blocked(p,sx,sz,sa,under))ang=sa
+     else if(blocked(p,sx,sz,ang,under)){pinned=true;break}
+     x=sx;z=sz
+    }
+   }
+   if(!slide||pinned){vx=vz=0;p.spin=0;p.slip=0}
+   const same=previous&&previous.age<.16&&previous.nx*nx+previous.nz*nz>.98
+   const stopped=pinned&&tangential>.04
+   impact=same&&(!stopped||previous.pinned)?0:stopped?before:inward
+   wallContact.set(p,{nx,nz,age:0,pinned:stopped})
+   if(!p.kind&&impact>0)onStrike?.(impact,where,'solid')
    if(p.kind){p.vx=vx;p.vz=vz;p.v=Math.hypot(vx,vz)}
-   else{p.v=vx*s-vz*c;p.side=vx*c+vz*s}
+   else{
+    // Re-express the retained world-space velocity in the corrected heading.
+    const s=Math.sin(ang+(p.slip||0)),c=Math.cos(ang+(p.slip||0))
+    p.v=vx*s-vz*c;p.side=vx*c+vz*s
+   }
    p.spin*=.35
    break
   }

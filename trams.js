@@ -814,7 +814,7 @@ export function trams(scene, data, net) {
   const front = {}
   const rear = {}
   let previousX = Infinity, previousZ = Infinity
-  return (x, z, timeSeconds) => {
+  return (x, z, timeSeconds, density=1) => {
     showTrack(x, z)
     if (Math.hypot(x-previousX,z-previousZ) > 100) {
       const site = referenceTrams.find(stop => Math.hypot(x-stop.x,z-stop.z) < 9)
@@ -823,7 +823,13 @@ export function trams(scene, data, net) {
     previousX = x
     previousZ = z
     const rail=[]
+    let index=0
     for (const car of fleet) {
+      if((++index*.61803398875)%1>=density){
+        if(car.model)car.model.visible=false
+        car.previous=null
+        continue
+      }
       let time = (timeSeconds + car.offset) % car.service.cycle
       let distance = servicePosition(car.service, time)
       if (distance !== null) {

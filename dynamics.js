@@ -4,7 +4,7 @@ import {clamp,lerp} from './net.js'
 
 function parkingSteering(spec,speed){
   if(!spec?.turnRadius)return 0
-  const t=clamp((13-speed)/9,0,1)
+  const t=clamp((15-speed)/9,0,1)
   return t*t*(3-2*t)
 }
 
@@ -32,7 +32,11 @@ export function advance(p,dt,steer,w,s,hand){
   const initial=p.v,heavy=spec?.len>6,wet=p.rain&&!p.e?.r.tunnel
   const grip=wet?.78-.12*clamp(speed/32,0,1):1
   const accel=spec?.accel??7.7,brake=(spec?.brake??12.4)*grip
-  const drag=spec?accel/(spec.top/3.6)-.0024*(spec.top/3.6):.129
+  // Balance drive and drag at the rated speed. A negative linear drag
+  // coefficient would make a high top speed increase drive force with speed.
+  const aero=spec?.id==='sport'?.00136:.0024
+  const top=(spec?.top||155)/3.6
+  const drag=spec?Math.max(0,accel/top-aero*top):.129
   if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-12.2*grip*dt)
   else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-brake*dt);p.reverseWait=.27}
   else if(w){p.v+=dt*(Math.min(9.8*grip,accel*health-speed*drag));p.reverseWait=0}
@@ -41,16 +45,18 @@ export function advance(p,dt,steer,w,s,hand){
   const thrust=(p.v-initial)/Math.max(dt,.0001)
   const grade=incline(p,floorFor(p.e))
   p.v=gravity(p.v,grade,dt)
-  p.v-=p.v*speed*.0024*dt
+  const dragVelocity=spec?.id==='sport'&&w&&!hand&&initial>0?initial:p.v
+  p.v-=dragVelocity*speed*aero*dt
+  if(spec?.id==='sport')p.v=Math.min(top,p.v)
   const parking=parkingSteering(spec,speed)
   const damp=1-Math.exp(-dt*lerp(steer?6.7:10.5,steer?11:13.5,parking))
   p.steer=lerp(p.steer,steer,damp)
   const delta=steeringAngle(spec,speed,p.steer,parking)
-  const yawLimit=lerp(1.33,1.75,parking)
+  const yawLimit=lerp(1.33,2.4,parking)
   let omega=clamp(p.v*Math.tan(delta)/(spec?.wheelbase??2.77),-yawLimit,yawLimit)
   // Longitudinal braking uses part of the available cornering force.
   const braking=clamp(Math.abs(thrust)/brake,0,1)
-  const lateral=(heavy?5.8:spec?.id==='sport'?11:9.7)*grip*Math.sqrt(1-.66*braking**2)
+  const lateral=lerp(heavy?5.8:spec?.id==='sport'?11:9.7,heavy?10.2:14.6,parking)*grip*Math.sqrt(1-.66*braking**2)
   const limit=lateral/Math.max(1,speed)
   const requested=omega
   omega=clamp(omega,-limit,limit)

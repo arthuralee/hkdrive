@@ -6,11 +6,21 @@ A browser-based free drive on an OpenStreetMap road network on Hong Kong Island,
 
 Use Node 22 or newer. Run `npm install`, `npm run build`, `node check.mjs`, and serve `dist/` with an HTTP server. No runtime API, credentials, or third-party requests are required. WebGL 2 is required.
 
-The red Toyota Crown taxi is the default. Press V or use the vehicle menu to switch between the taxi, electric saloon, minibus, double-decker and sport coupé. The garage can repair each vehicle's dented bodywork and restore performance. Damage is kept for the current session. The double-decker uses the driver's view in tunnels. Direct links include `?garage=1`, `?photos=1` and `?tunnels=1`.
+The red Toyota Crown taxi is the default. Press V or use the vehicle menu to switch between the taxi, electric saloon, minibus, double-decker and sport coupé. The garage can repair each vehicle's dented bodywork and restore performance. Damage is kept for the current session. Switching vehicles restores chase view. The double-decker uses a longer, higher camera arm with a lower fallback for tunnels. Direct links include `?garage=1`, `?photos=1` and `?tunnels=1`.
 
 WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. The first four HK Island stops give direct access to Harcourt Road Flyover, Cotton Tree Drive, Magazine Gap Road and the Tamar underpass. Use ?drive=Harcourt, ?drive=CottonTree, ?drive=MagazineGap or ?drive=Tamar for direct starts. The pause menu changes the time of day. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
 
 Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
+
+## Places, pedestrians and traffic
+
+Map → Places lists 139 destinations. The same markers appear on the radar. Search by English or Chinese name, category, or approach street. Each marker has a separate roadside destination on the connected network. A dotted line indicates the final offset. Use `?sight=Hong%20Kong%20Observation%20Wheel&to=Hong%20Kong%20Space%20Museum` for a cross-harbour example. Press the accelerator to leave the opening view. The seven new 3D models are fixed landmarks, including a stationary wheel.
+
+The pause menu saves the traffic percentage locally. Use `?vehicle=sport&traffic=0` for an empty-road test. The full setting estimates busy-hour vehicle density from the [2025 Annual Traffic Census](https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf), [Central cordon weekday pattern](https://atc.td.gov.hk/2024/screenline/HongKongInternalCordon.pdf) and [journey speeds](https://www.td.gov.hk/mini_site/atd/2025/en/section5-17.html). Seven named corridors use representative two-way counts. Other streets use road class and lane count. The estimate uses a fixed 6.6% hour and a local cap of 105 vehicles. Changing the lighting does not change the traffic period.
+
+To update pedestrian paths, run `python3 tools/walkways.py hk.pbf > paths.json` then `node tools/walk-paths.mjs paths.json` and rebuild. Only mapped public ground-level paths clipped to pavement are used for ordinary walkers and queues. The marked East Point crossing runs separately on a signal cycle. Coverage is sparse where footpaths are missing from OSM.
+
+Run `node streetscape-check.mjs` after building for destination routing, landmark placement and pedestrian sampling. Run `node wall-slide-check.mjs`, `node steering-check.mjs` and `node traffic-motion-check.mjs` for wall contact, handling and lane changes.
 
 ## Storefronts and skyline
 

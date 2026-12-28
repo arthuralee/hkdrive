@@ -20,6 +20,7 @@ const data=JSON.parse(fs.readFileSync('data.json'))
 const samples=zlib.gunzipSync(fs.readFileSync('terrain.bin'))
 setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
 data.retail=packRetail(data,planRetail(data))
+data.walkPaths=JSON.parse(fs.readFileSync('walk-paths.json'))
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
@@ -33,7 +34,16 @@ notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of
 notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
 notices+=`
 Generic shop interiors (windows.webp) are generated illustrations. Storefront lettering and trade dress are approximations.\nNamed shops and taxi stands © OpenStreetMap contributors via Geofabrik, ODbL 1.0. The shop extract is available as shop-records.js. Retail placement is approximate and unassigned units use fictional trade names.
+Walking routes and places adapted from OpenStreetMap contributors. Destination points are nearby driveable approaches.
+Traffic estimates use the Transport Department's Annual Traffic Census and journey time survey.
+https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf
+https://atc.td.gov.hk/2024/screenline/HongKongInternalCordon.pdf
+https://www.td.gov.hk/mini_site/atd/2025/en/section5-17.html
 Architectural and shopfront references
+https://www.kpf.com/project/international-commerce-centre
+https://farrells.com/project-details/peak-tower
+https://www.mplus.org.hk/en/the-building/design/
+https://www.ura.org.hk/en/project/heritage-preservation-and-revitalisation/western-market
 https://pcparch.com/work/ifc-hong-kong
 https://www.pcf-p.com/projects/bank-of-china-tower/
 https://www.centralplaza.com.hk/wp-content/uploads/2022/12/Technical-Fitting-Out-Guides-MK-FRD010Rev.7.pdf

@@ -16,8 +16,8 @@ function outsideFrontTyre(p){
     p.z-front*Math.cos(p.ang)-track*Math.sin(p.ang)]
 }
 
-function turningRadius(speed){
-  const p=player()
+function turningRadius(speed,spec=taxi){
+  const p=player(spec)
   p.steer=1
   const from=outsideFrontTyre(p)
   for(let i=0;i<20/dt&&Math.abs(p.ang)<Math.PI;i++){
@@ -50,6 +50,10 @@ for(let i=0;i<30;i++)advance(p,dt,0,false,false,false)
 assert.ok(Math.abs(p.steer)<.04,'Steering recentres after key release')
 
 for(const spec of fleet){
+  for(const speed of [4,-4]){
+    const r=turningRadius(speed,spec)
+    assert(Math.abs(r-spec.turnRadius)<.03,spec.id+' radius '+r)
+  }
   const car=player(spec)
   car.v=20
   advance(car,dt,.2,false,false,false)
@@ -59,7 +63,14 @@ for(const spec of fleet){
   const next=player(spec)
   next.v=20
   advance(next,dt,0,false,true,false)
-  assert.ok(Math.abs(next.v-(20-dt*spec.brake)*(1-20*.0024*dt))<1e-10)
+  assert.ok(Math.abs(next.v-(20-dt*spec.brake)*(1-20*(spec.id==='sport'?.00136:.0024)*dt))<1e-10)
 }
 
 console.log(`Crown front outside tyre radius at 14.4 km/h: ${forward.toFixed(2)} m forward, ${reverse.toFixed(2)} m reverse`)
+
+for(const hz of [30,75,120]){
+ const coupe=player(fleet.find(s=>s.id==='sport'))
+ for(let i=0;i<hz*36;i++)advance(coupe,1/hz,0,true,false,false)
+ console.log(hz,'Hz flat run',coupe.v*3.6)
+ assert(Math.round(coupe.v*3.6)===250)
+}

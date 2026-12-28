@@ -73,7 +73,16 @@ https://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&l
 
 Generic shop interiors (windows.webp) are generated illustrations. Storefront lettering and trade dress are approximations.
 Named shops and taxi stands © OpenStreetMap contributors via Geofabrik, ODbL 1.0. The shop extract is available as shop-records.js. Retail placement is approximate and unassigned units use fictional trade names.
+Walking routes and places adapted from OpenStreetMap contributors. Destination points are nearby driveable approaches.
+Traffic estimates use the Transport Department's Annual Traffic Census and journey time survey.
+https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf
+https://atc.td.gov.hk/2024/screenline/HongKongInternalCordon.pdf
+https://www.td.gov.hk/mini_site/atd/2025/en/section5-17.html
 Architectural and shopfront references
+https://www.kpf.com/project/international-commerce-centre
+https://farrells.com/project-details/peak-tower
+https://www.mplus.org.hk/en/the-building/design/
+https://www.ura.org.hk/en/project/heritage-preservation-and-revitalisation/western-market
 https://pcparch.com/work/ifc-hong-kong
 https://www.pcf-p.com/projects/bank-of-china-tower/
 https://www.centralplaza.com.hk/wp-content/uploads/2022/12/Technical-Fitting-Out-Guides-MK-FRD010Rev.7.pdf
