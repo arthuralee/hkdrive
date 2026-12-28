@@ -153,7 +153,7 @@ export function tyreContact(surface,p,under,dt,probe){
 export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
  let fragile=new Map(),sources=[],pending,faceBase=0
  const point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
- let struck,contacts
+ let struck,contacts,overlap
  const wallContact=new WeakMap()
  const bodies=new Map([['player',chassis(hero)]])
  const normal=new T.Vector3(),ray=new T.Ray()
@@ -227,6 +227,24 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
    if(!carTree.geometry.boundingBox.intersectsTriangle(local)||!carTree.shapecast(narrow))return false
    const mesh=visibleSource(index)
    if(!mesh)return false
+   if(overlap){
+    // The shell may be wider after repair, or a newly loaded barrier
+    // may have appeared while the suspension was settling.
+    if(overlap.allowed)return !overlap.allowed.has(mesh)
+    overlap.sources.add(mesh)
+    wall.getNormal(normal)
+    const h=Math.hypot(normal.x,normal.z)
+    if(h>.5){
+     const side=normal.x*(pose.x-wall.a.x)+normal.z*(pose.z-wall.a.z)
+     const f=(Math.sign(side)||1)/h
+     overlap.add(normal.x*f,normal.z*f)
+    }else{
+     point.set(pose.x,neutral.position.y,pose.z)
+     wall.closestPointToPoint(point,point)
+     overlap.add(pose.x-point.x,pose.z-point.z)
+    }
+    return false
+   }
    if(contacts){
     wall.getNormal(normal)
     const horizontal=Math.hypot(normal.x,normal.z)
@@ -287,6 +305,57 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   const hit=firstVisibleHit(radius)
   return hit?radius-hit.distance:0
  }
+ // Only resolve an existing overlap. Sweep away from the contacted faces,
+ // stopping at the first clear pose. Never cross a second wall to escape.
+ function separate(p,from,under,previous,attempt){
+  const {x,z,ang}=from,sources=new Set(),directions=[]
+  function add(a,b){
+   const l=Math.hypot(a,b)
+   if(l<1e-6||directions.some(([u,v])=>a*u+b*v>.995*l))return
+   directions.push([a/l,b/l])
+  }
+  try{
+   overlap={sources,add}
+   blocked(p,x,z,ang,under)
+   // A mirror or a detached bumper can sit on the far side of a
+   // thin face even when the chassis is clear. Only release it in
+   // the requested direction if the vehicle is already moving away.
+   const caught=!sources.size
+   if(caught){
+    if(!attempt)return false
+    blocked(p,attempt.x,attempt.z,ang,under)
+    if(!sources.size)return false
+   }
+   const [a,b]=directions.reduce(([ax,az],[u,v])=>[ax+u,az+v],[0,0])
+   add(a,b)
+   if(previous)add(-previous.nx,-previous.nz)
+   if(!directions.length)return false
+   const paths=directions.filter(([u,v])=>{
+    if(u*a+v*b< -1e-5)return false
+    if(!caught)return true
+    const dx=attempt.x-x,dz=attempt.z-z
+    return u*dx+v*dz>.25*Math.hypot(dx,dz)&&a*dx+b*dz>0
+   })
+   // Checking in order of distance gives the smallest correction, including
+   // at corners. The limit covers the maximum visual crumple depth.
+   for(let i=1;i<=32&&paths.length;i++){
+    for(let j=paths.length-1;j>=0;j--){
+     const [u,v]=paths[j],sx=x+i*.025*u,sz=z+i*.025*v
+     overlap={allowed:sources}
+     if(blocked(p,sx,sz,ang,under)){paths.splice(j,1);continue}
+     overlap=undefined
+     if(blocked(p,sx,sz,ang,under))continue
+     // Avoid accepting a narrow gap between the bumper and the body.
+     if(blocked(p,sx+.015*u,sz+.015*v,ang,under)||blocked(p,sx+.045*u,sz+.045*v,ang,under))continue
+     p.x=sx;p.z=sz;p.ang=ang
+     p.v=p.side=p.spin=p.slip=p.reverseWait=0
+     wallContact.delete(p)
+     return true
+    }
+   }
+   return false
+  }finally{overlap=undefined}
+ }
  function move(p,from,under,dt){
   const contact=wallContact.get(p)
   // While scraping, a held turn into the wall can undo the heading
@@ -320,6 +389,21 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
    }
    if(!obstruction){x=tx;z=tz;ang=ta;continue}
    let where=point.clone()
+   if(i===1&&!p.kind){
+    // A damaged vehicle that already intersects the scene would reject even
+    // the first millimetre of reverse travel and keep reporting impacts.
+    if(separate(p,from,under,recent,Math.abs(p.v)<2?{x:tx,z:tz}:null))return 0
+    // At parking speed the outer corner may swing into the rail before
+    // the tyres can pull clear. Unwind just that blocked steering step.
+    if(Math.abs(p.v)<2&&Math.abs(da)>1e-8){
+     const s=Math.sin(ang),c=Math.cos(ang),travel=(tx-x)*s-(tz-z)*c
+     const sx=x+s*travel,sz=z-c*travel
+     if(Math.abs(travel)>1e-6&&!blocked(p,sx,sz,ang,under)){
+      x=sx;z=sz;p.steer=p.spin=p.side=0
+      break
+     }
+    }
+   }
    const previous=wallContact.get(p)
    const faces=[]
    contacts=faces
@@ -376,6 +460,17 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
     }
    }
    if(!slide||pinned){vx=vz=0;p.spin=0;p.slip=0}
+   if(!p.kind&&inward>5&&(!slide||pinned)){
+    // Let the chassis settle a few centimetres off the face on a hard
+    // stop. Sweep the recoil as well, so a wall behind still stops it.
+    const recoil=Math.min(.065,.0014*inward)
+    for(let j=0;j<4;j++){
+     const sx=x-nx*recoil/4,sz=z-nz*recoil/4
+     if(blocked(p,sx,sz,ang,under))break
+     x=sx;z=sz
+    }
+    p.reverseWait=0
+   }
    const same=previous&&previous.age<.16&&previous.nx*nx+previous.nz*nz>.98
    const stopped=pinned&&tangential>.04
    impact=same&&(!stopped||previous.pinned)?0:stopped?before:inward

@@ -1,5 +1,6 @@
-import {drapePolygon} from './drape.js'
-import {rampLevel} from './ramp-grade.js'
+import {adjoiningDecks,edgeState} from './deck-edges.js'
+import {drapeDeckBand} from './ramp-openings.js'
+import {deckNetworks,rampLevel} from './ramp-grade.js'
 // Shared deck heights from tools/flyovers.py and tools/landsd_fit.py. Keep bridge
 // lanes separate from the street underneath even where they share an x/z.
 import * as T from 'three'
@@ -12,55 +13,182 @@ import {edgeMarking, laneBoundaries, markedIntervals, pairedOffsets} from './roa
 import {roadSurface,wornPaint,bridgeConcrete} from './road-surface.js'
 import {laneStyleCode} from './road-layout.js'
 
+// Match the two triangles of the rendered wearing surface, including mitres
+// and flares. A centreline projection gives the wrong station at a mitre.
+const deckProfiles=new WeakMap(),deckFootprints=new WeakMap()
+function deckFootprint(e){
+ const net=deckNetworks.get(e)
+ if(!net)return
+ let profile=deckProfiles.get(e.r)
+ if(profile?.net!==net){
+  const section=sections(e.r,net,deckJoints(net))
+  const spans=new Map()
+  section.nodes.forEach((node,i)=>{
+   if(i)spans.set(node.x+','+node.z+':'+section.nodes[i-1].x+','+section.nodes[i-1].z,i)
+  })
+  profile={net,section,spans}
+  deckProfiles.set(e.r,profile)
+ }
+ const {section,spans}=profile
+ const i=spans.get(e.b.x+','+e.b.z+':'+e.a.x+','+e.a.z)??spans.get(e.a.x+','+e.a.z+':'+e.b.x+','+e.b.z)
+ if(!i)return
+ const at=deckSpan(e.r,i,section),w=e.r.w/2+.34
+ const A=section.nodes[i-1],B=section.nodes[i]
+ function face(p,q,r,first,lo,hi){
+  const ux=q[0]-p[0],uz=q[2]-p[2],vx=r[0]-p[0],vz=r[2]-p[2]
+  const den=ux*vz-uz*vx
+  if(Math.abs(den)<1e-9)return ()=>undefined
+  return (x,z)=>{
+   const dx=x-p[0],dz=z-p[2]
+   const u=(dx*vz-dz*vx)/den,v=(ux*dz-uz*dx)/den
+   if(u < -1e-6||v < -1e-6||u+v>1.000001)return
+   const t=lo+(hi-lo)*(first?v:1-v)
+   const y=A.fitted+(B.fitted-A.fitted)*t
+   return e.landing?rampLevel(A,B,t,x,z,y):y
+  }
+ }
+ const count=e.landing?Math.ceil(e.len/(e.r.regional?2.6:1.35)):1
+ const strips=[]
+ for(let j=0;j<count;j++){
+  const lo=j/count,hi=(j+1)/count
+  const a=at(lo,-w),b=at(lo,w),c=at(hi,w),d=at(hi,-w)
+  const minX=Math.min(a[0],b[0],c[0],d[0])-1e-6,maxX=Math.max(a[0],b[0],c[0],d[0])+1e-6
+  const minZ=Math.min(a[2],b[2],c[2],d[2])-1e-6,maxZ=Math.max(a[2],b[2],c[2],d[2])+1e-6
+  strips.push({minX,maxX,minZ,maxZ,first:face(a,b,c,true,lo,hi),second:face(c,d,a,false,lo,hi)})
+ }
+ const support=(x,z)=>{
+  let y=-Infinity
+  for(const {minX,maxX,minZ,maxZ,first,second} of strips){
+   if(x<minX||x>maxX||z<minZ||z>maxZ)continue
+   y=Math.max(y,first(x,z)??-Infinity,second(x,z)??-Infinity)
+  }
+  return y===-Infinity?undefined:y
+ }
+ deckFootprints.set(e,support)
+ if(e.rev)deckFootprints.set(e.rev,support)
+ // The direction of the pavement at a wheel position changes across
+ // a taper. Interpolate the two mitres to recover the local tangent.
+ const [ax,,az]=at(0,0),[bx,,bz]=at(1,0)
+ const [u,,v]=at(0,w-.34),[U,,V]=at(1,w-.34)
+ const dx=bx-ax,dz=bz-az,ux=u-ax,uz=v-az,hx=U-bx-ux,hz=V-bz-uz
+ support.course=(x,z)=>{
+  const a=x-ax,b=z-az
+  let t=(a*dx+b*dz)/(dx*dx+dz*dz),f=0
+  for(let j=0;j<3;j++){
+   const ex=ux+t*hx,ez=uz+t*hz
+   f=(a*dz-b*dx)/(ex*dz-ez*dx)
+   const X=dx+f*hx,Z=dz+f*hz
+   t=((a-f*ux)*X+(b-f*uz)*Z)/(X*X+Z*Z)
+  }
+  return Math.atan2(dx+f*hx,-dz-f*hz)
+ }
+ return support
+}
+function deckFloor(e,x,z){
+ return (deckFootprints.get(e)||deckFootprint(e))?.(x,z)
+}
 export function roadY(e,x,z,extend=0){
  if(e?.r.bore)return aberdeenFloor(e.r)(x,z)
  if(!e?.r.deck)return e?.r.tunnel?boreHeight(x,z):height(x,z)
+ const covered=deckFloor(e,x,z)
+ if(covered!==undefined)return covered
  const t=Math.min(e.len+extend,Math.max(-extend,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz))
  if(e.landing&&(t<0&&e.a.atGrade||t>e.len&&e.b.atGrade))return height(x,z)
  return e.landing?rampLevel(e.a,e.b,t/e.len,x,z,e.y0+t*e.slope):e.y0+t*e.slope
 }
+function deckSupport(e,x,z){
+  const cover=deckFloor(e,x,z)
+  if(cover!==undefined)return cover
+  // An axle can reach a neighbouring section while the centre of the
+  // vehicle is still on this section or even two short spans back.
+  const t=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz
+  let node=t<e.len/2?e.a:e.b,span=e
+  for(let i=0;i<5;i++){
+   const next=node===span.a?span.before||span.supportBefore:span.after||span.supportAfter
+   if(!next)break
+   const y=deckFloor(next,x,z)
+   if(y!==undefined)return y
+   node=next.a===node?next.b:next.a
+   span=next
+  }
+  const other=t<e.len/2?e.b:e.a
+  const next=other===e.a?e.before||e.supportBefore:e.after||e.supportAfter
+  return next&&deckFloor(next,x,z)
+}
 export function floorFor(e){
  if(e?.r.bore)return aberdeenFloor(e.r)
  if(!e?.r.deck)return e?.r.tunnel?boreHeight:height
- return (x,z)=>{
-  // Follow the adjoining slab under the front or rear axle instead of
-  // extending a single tangent across changes of grade.
-  const t=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz
-  const h=height(x,z)
-  const section=t<0&&(e.before||e.supportBefore)||t>e.len&&(e.after||e.supportAfter)||e
-  let y=roadY(section,x,z,7)
-  return Math.max(h,y)
- }
+ return (x,z)=>deckSupport(e,x,z)??roadY(e,x,z,7)
 }
-export function atLevel(net,p,from,edges){
+export function atLevel(net,p,from,edges,previous){
  // Select the nearest reachable surface at the current elevation, with a preference for staying on the current street.
  // Compare both supports directly beneath the car. Measuring the height at
  // a distant centreline can promote a street car onto an overhead deck
  // while crossing a verge, even if the deck is well outside its footprint.
- const y=floorFor(from)(p.x,p.z)
+ const {x,z}=p
+ const fromDeck=from.r.deck?deckFloor(from,x,z):undefined
+ const floor=floorFor(from)
+ const current=fromDeck??floor(x,z)
+ // At a staggered regional split the projection onto the previous edge can
+ // already be on the lower branch. Bound that estimate by actual travel.
+ // The surveyed core has steep short landings that use the exact deck grade.
+ const track=from.r.regional&&from.r.deck&&previous
+ const prior=track?floor(previous.x,previous.z):current
+ const reach=track ? .075+.24*Math.hypot(x-previous.x,z-previous.z) : Infinity
+ const y=Math.max(prior-reach,Math.min(prior+reach,current))
+ // At a fork, two ramps can occupy the same pavement for several
+ // metres while their gradients diverge. Actual travel direction resolves
+ // the branch earlier than proximity to a centreline, especially for
+ // vehicles in an outside lane of a wide carriageway.
+ const vx=x-previous?.x,vz=z-previous?.z,travel=Math.hypot(vx,vz)
+ const direction=travel>.01?Math.atan2(vx,-vz):p.ang
+ const navigating=from.r.deck||edges.some(e=>e.r.deck&&deckFloor(e,x,z)!==undefined)
+ const moving=navigating&&direction!=null
  let cost=Infinity,result
  for(const e of edges){
   const q=net.nearest(p.x,p.z,p.ang,null,[e])
-  if(!q)continue
+  if(!q||q.d>cost+2.17+(navigating?e.r.w/2:0))continue
   const stacked=from.r.deck||e.r.deck
-  if(e.r.deck&&!from.r.deck&&q.d>e.r.w/2+.36)continue
-  const delta=stacked?Math.abs(floorFor(q.e)(p.x,p.z)-y):0
+  const deck=e.r.deck?deckFloor(q.e,x,z):undefined
+  if(e.r.deck&&!from.r.deck&&deck===undefined&&q.d>e.r.w/2+.36)continue
+  const delta=stacked?Math.abs((deck??floorFor(q.e)(x,z))-y):0
   const heading=1-Math.cos(p.ang-q.e.ang)
   const link=(e.a===from.a||e.a===from.b||e.b===from.a||e.b===from.b)
   // Even roads that share an endpoint can be many metres apart at the
   // other end. A connection in the graph is not evidence of local contact.
-  if(stacked&&delta>1.1)continue
+  const adjoiningDeck=from.r.deck&&e.r.deck&&link&&deck!==undefined&&typeof fromDeck!=='number'
+  if(stacked&&delta>1.1&&!adjoiningDeck)continue
+  // Stay on a physically supported deck through parallel and skew
+  // overlaps. A real split is level at the transfer, even along its edge.
+  const fork=link&&from.r!==e.r&&delta<.5&&heading<.17&&(fromDeck!==undefined||deck!==undefined)
+  if(fromDeck!==undefined&&Math.abs(current-y)<.001&&from.r!==e.r&&delta>.24&&!fork)continue
   const changesLevel=!!from.r.deck!==!!e.r.deck
   // Staying on a surface approach beyond its endpoint lets a rising deck
   // get above the tyres. Use the same continuity score through the seam
   // when a bend has only one legal continuation and there is no fork.
   const single=changesLevel&&from.b===q.e.a&&delta<.45&&heading<.12&&
    from.r.en&&from.r.en===q.e.r.en&&net.options(from).length===1&&net.options(from)[0]===q.e
-  const continuity=(!changesLevel||heading<.01||single)&&from.r.en&&e.r.en===from.r.en&&q.d<e.r.w/2&&heading<.28
+  const sameStreet=from.r===e.r||from.r.en&&e.r.en===from.r.en
+  const continuity=(!changesLevel||heading<.01||single)&&sameStreet&&(deck!==undefined||q.d<e.r.w/2)&&heading<.28
   // At the foot of a ramp, heading predicts which branch the car will
   // follow while both pavements are still at almost the same elevation.
   const drift=!single&&e.r.deck&&!from.r.deck&&link?6*Math.abs(Math.sin(p.ang-q.e.ang)):0
-  const score=q.d+(link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading+drift-(link?.12:0)-(continuity?2.05:0)
+  // Prefer the deck whose actual cross section covers the vehicle. Near
+  // joins an adjacent link's centreline can be closer on the map.
+  const footprint=navigating?(e.r.deck?(deck===undefined?4:0):fromDeck!==undefined?1.5:0):0
+  // Stay with the covered branch at a shallow fork unless the vehicle
+  // has moved measurably closer to the adjoining lane. Heading still
+  // admits crossings and deliberate lane changes across a level merge.
+  const weave=fromDeck!==undefined&&Math.abs(current-y)<.001&&e.r.deck&&from.r!==e.r&&heading<.12?.75:0
+  const smooth=track?delta*3.8:0
+  const axis=deck!==undefined&&travel>.01?deckFootprints.get(q.e).course(x,z):q.e.ang
+  const along=direction-axis
+  const course=moving?Math.min(7,42*Math.abs(Math.sin(along))):0
+  // A wider deck can have an outer lane a long way from its centre.
+  const lateral=navigating?Math.max(q.d*.15,q.d-e.r.w/2+1):q.d
+  const diverging=travel>.01&&fromDeck!==undefined&&from.a.out.length>1&&from.a===e.a
+  const held=from.r===e.r&&deck!==undefined?1.3:0
+  const score=diverging&&deck!==undefined?course+lateral+.5*delta:course+lateral-held+(adjoiningDeck||link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading+drift+footprint+weave+smooth-(link?.12:0)-(continuity?2.05:0)
   if(score<cost){result=q;cost=score}
  }
  return result
@@ -78,7 +206,7 @@ function deckMaterials(world){
 
 const regionalTileSize=260
 
-function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false){
+function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit){
  const streamed=Boolean(spanGroups)
  const abutments=regional?null:deckAbutments(data,net,joints,roadY)
  const tiles=new Map(),C=new T.Color(),size=regional?regionalTileSize:185
@@ -102,6 +230,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    if(!length)continue
    const cx=(x+X)/2,cz=(z+Z)/2
    const parts=group(cx,cz)
+   const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
    const pt=deckSpan(r,i,section)
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
@@ -159,27 +288,13 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
      if(k===0)slab([[...a,t0,h,u],[...b,t0,g,v],[...c,t1,g,v],[...d,t1,h,u]])
      return
     }
-    // Split at the same terrain triangle boundaries as the street below.
-    // A flat quad spanning multiple cells can hover even with perfect ends.
+    // Follow the same terrain cuts as the street and its openings.
     const A=section.nodes[i-1],B=section.nodes[i]
-    const steps=Math.ceil((t1-t0)*length/(regional?2.6:1.35))
-    function vertex(t,s,offset){
-     const [px,,pz]=pt(t,s)
-     return [px,0,pz,t,offset,s]
-    }
     C.setHex(color)
-    for(let j=0;j<steps;j++){
-     const a=t0+(t1-t0)*j/steps,b=t0+(t1-t0)*(j+1)/steps
-     drapePolygon([vertex(a,u,h),vertex(a,v,g),vertex(b,v,g),vertex(b,u,h)],piece=>{
-      for(const p of piece){
-       const [px,,pz,t,offset]=p
-       p[1]=rampLevel(A,B,t,px,pz,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
-      }
-      for(let l=2;l<piece.length;l++)for(const p of [piece[0],piece[l-1],piece[l]])
-       push(k,p)
-      if(k===0){slab(piece);C.setHex(color)}
-     })
-    }
+    drapeDeckBand(pt,A,B,length,regional,u,v,h,g,t0,t1,k===0,piece=>{
+     for(let l=2;l<piece.length;l++)for(const p of [piece[0],piece[l-1],piece[l]])push(k,p)
+     if(k===0){slab(piece);C.setHex(color)}
+    })
    }
    abutments?.span(r,i,pt,length,around,quad)
    const depth=Math.max(.12,Math.min(1.1,clear*.29))
@@ -224,7 +339,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    }
    const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
    const high=green?2.35:.84
-   const count=Math.ceil(length/(regional?2.2:.85))
+   const adjacent=adjoiningDecks(net,joints,r,i,pt,around)
    function mark(offset, width, style, colour, from=0, to=1){
     for(const [a,b] of markedIntervals(traveled+from*length,traveled+to*length,style)){
      for(const delta of pairedOffsets(style)){
@@ -239,28 +354,29 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
     }
     let begin=-1
     const u=s*(w+.06),v=s*(w+.34)
+    // Protect the entire edge, not just its centre. Subdivide the longer
+    // of the outer edge and centreline, including on the outside of a bend.
+    const a=pt(0,v),b=pt(1,v)
+    const count=3*Math.ceil(Math.max(length,Math.hypot(a[0]-b[0],a[2]-b[2])))
     for(let j=0;j<=count;j++){
      let state='end'
      if(j<count){
       const t=(j+.5)/count,[px,py,pz]=pt(t,u,0)
-      const drop=py-height(px,pz)
-      const rise=pt(t,0)[1]-height(x+(X-x)*t,z+(Z-z)*t)
-      const exposed=(drop>.42||rise>.44)&&(!r.easternTunnelLink||r.mappedBridge)
-      const opening=conflict(px,pz,.54,false,py)
-      state=opening?'merge':exposed?'rail':'grade'
+      state=edgeState(pt,adjacent,r,s,t)
       if(landing && state==='grade' && !conflict(px,pz,.88,false,py))
        edge(j/count,(j+1)/count)
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
      }
      if(state==='rail'&&begin<0)begin=j
-     if(begin<0||state==='rail')continue
+     // Don't stretch one straight panel across a curved transition.
+     if(begin<0||state==='rail'&&(!landing||j-begin<3&&Math.abs(pt(j/count,v)[1]-pt(begin/count,v)[1])<.2))continue
      const f=begin/count,g=j/count
-     begin=-1
+     begin=state==='rail'?j:-1
      const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)
      edge(f,g)
      // The underlying slab continues beyond the rail ends.
-     strip(2,u,u,0,high,green?0x75ab92:0xa3a29b)
-     strip(2,v,v,high,0,green?0x55957d:0xcac7bc)
+     strip(2,u,u,-.045,high,green?0x75ab92:0xa3a29b)
+     strip(2,v,v,high,-.045,green?0x55957d:0xcac7bc)
      strip(2,u,v,high,high,0xd3d1c8)
      strip(2,u-s*.02,u-s*.02,.14,.21,0x6b6966)
      for(const t of [f,g])quad(2,pt(t,u,0),pt(t,v,0),pt(t,v,high),pt(t,u,high),concrete)
@@ -287,6 +403,8 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
      quad(2,q(j,top,.86),q(j+1,top,.86),q(j+1,cy-depth+.35,1.64),q(j,cy-depth+.35,1.64),0xaaa9a4)
     }
    }
+   if(slabAudit)slabAudit(r,i,parts[0],topStart,parts[6],slabStart)
+   audit?.span?.(r,i,parts[2],beamStart)
   }
  }
  abutments?.finish()
@@ -319,7 +437,7 @@ export function carriageways(world,data,net,audit){
  }}
 }
 
-export function regionalDecks(world,data,net,regional=true){
+export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=null){
  const size=regional?regionalTileSize:140,active=new Map(),tiles=new Map(),coverage=new Map()
  const key=(x,z)=>x+','+z
  const cell=p=>Math.floor(p/size)
@@ -352,7 +470,7 @@ export function regionalDecks(world,data,net,regional=true){
  function build(owner){
   materials??=deckMaterials(world)
   joints??=deckJoints(net)
-  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),null,regional))
+  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),audit,regional,slabAudit))
  }
  function update(x,z){
   if(!tiles.size)return
@@ -375,6 +493,14 @@ export function regionalDecks(world,data,net,regional=true){
   }
   // Build distant scenery incrementally while the closest road is already usable.
   if(pending.length)build(pending.pop()[0])
+ }
+ // Audit the actual streamed partition, including any spans that cross
+ // tile boundaries, once per owner and without retaining the entire city.
+ update.auditAll=()=>{
+  for(const owner of tiles.keys()){
+   if(!active.has(owner))build(owner)
+   remove(owner,active.get(owner))
+  }
  }
  update.dispose=()=>{
   for(const [owner,meshes] of active)remove(owner,meshes)

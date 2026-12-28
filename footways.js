@@ -316,7 +316,7 @@ export function footwayTile(index,x,z,openings,material){
  }
  function face(id,points,wall=false){
   function finish(piece){
-   if(openings)openings.clip(piece,p=>emit(id,p))
+   if(openings)openings.clip(piece,p=>emit(id,p),0,false)
    else emit(id,piece)
   }
   if(wall)finish(points)

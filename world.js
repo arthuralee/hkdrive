@@ -172,7 +172,7 @@ export function surface(scene,data,net){
       }
       for(let j=2;j<piece.length;j++)idx.push(start,start+j-1,start+j)
      }
-     function drape(poly){drapePolygon(poly,kind&&openings?piece=>openings.clip(piece,emit):emit)}
+     function drape(poly){drapePolygon(poly,openings?piece=>openings.clip(piece,emit,0,kind===0):emit)}
      if(kind===1)footway.pavement(points,drape)
      else drape(points)
     }

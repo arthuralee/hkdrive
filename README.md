@@ -162,3 +162,12 @@ Run `node aberdeen-check.mjs` to exercise both lanes in each bore. The horizonta
 Start near the Moreton Terrace crossing with `?start=Moreton%20Terrace`. Run `node flyover-check.mjs --vehicle=taxi --moreton --ways=569668760` for off-axis approaches with and without crash damage. Run `node flyover-check.mjs --all-roads --vehicle=taxi --pose-only --step=2 --output=/tmp/lanes.json` to check positions along the entire surface network, including every deck. Pass `--ways=ID,ID` without `--pose-only` for a continuous sweep on selected roads. The separate tunnel tests cover both directions through the eastern extension.
 
 Start with GPS guidance through the new tunnels using `?drive=tunnel-1112652863&to=tunnel-1120940584`. The restored tunnel survey combines `raw.json` with `tools/tunnel-links.json` and `tools/eastern-tunnel-links.json`, compact supplements from the same OSM source for approaches extending beyond the original extract. The simulator estimates bore grades and clearance geometry between mapped portals. The import is part of `tools/rebuild_roads.py`.
+
+## Structure and crash regression suite
+
+Run `npm run build` and `npm run test:structures` from the project root. The suite updates `structure-results.json` and its copy in `dist`. Open `/structure-audit.html` for the latest measurements. The per-test JSON files are written in the parent directory. Any finding gives a nonzero exit status.
+
+- The barrier, deck shell, terrain and tunnel audits probe generated geometry at intervals no longer than one metre, with additional checks at joins. At-grade boundaries, adjacent pavement and legitimate tunnel openings are counted separately.
+- The support sweep carries road selection across every lane of each mapped way. It uses the taxi and double-decker and isolates road support from scenery. It flags differences above 18 cm and a seated chassis more than 40 cm below the lane.
+- The building test checks a clearance envelope for all portals. The Cheung Tsing regression additionally loads the local buildings, approach decks and tunnel meshes, then checks every vehicle against the collision engine at 50 cm intervals near each mouth.
+- Run `node barrier-check.mjs`, `node wall-slide-check.mjs` and `node contact-check.mjs` for hard impacts, reversing after crumpling or repair, late-loading barriers, grazing contacts and curb traversal.

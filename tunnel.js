@@ -46,9 +46,14 @@ function regionalTubes(scene,data,net,hillside){
  }
 }
 export function crossing(scene,data,net){
- const group=new T.Group(),mouths=new T.Group()
+ return buildCrossing(scene,data,net).update
+}
+
+export function buildCrossing(scene,data,net){
+ const group=new T.Group(),mouths=new T.Group(),openings=new T.Group()
  scene.add(group,mouths)
- const hillside=aberdeenTubes(scene,net?{roads:data.roads.filter(r=>!r.regional)}:data)
+ const originalBores=new Set(data.roads.filter(r=>r.bore&&!r.regional).map(r=>r.bore))
+ const hillside=aberdeenTubes(scene,net?{roads:data.roads.filter(r=>!r.regional||originalBores.has(r.bore))}:data)
  const stream=net&&regionalTubes(scene,data,net,hillside)
  const box=new T.BoxGeometry(),matrix=new T.Matrix4(),quaternion=new T.Quaternion(),up=new T.Vector3(0,1,0)
  const buckets=new Map()
@@ -118,23 +123,23 @@ export function crossing(scene,data,net){
     return elevations.get(station)
    }
    function piece(offset,y,station,w,h,depth,color,root=group){
-    // The inner portal supports can extend across an adjacent approach.
-    // Keep the opening shared until the separate carriageways diverge.
-    if(northJunction&&Math.abs(offset)>.5&&y<5&&
-       [-.5,0,.5].some(t=>adjacentApproaches.some(q=>nearRoad(q,x+dx*(station+depth*t)-dz*offset,z+dz*(station+depth*t)+dx*offset,w/2))))return
+    // Preserve the shared northern approach and the at-grade Hung Hing
+    // connection. Record the intentional openings for the enclosure audit.
+    const crosses=(roads,margin)=>[-.5,0,.5].some(t=>roads.some(q=>
+     nearRoad(q,x+dx*(station+depth*t)-dz*offset,z+dz*(station+depth*t)+dx*offset,margin)))
+    const isOpen=y<5&&(southJunction&&Math.abs(offset)>halfAt(station)-.8&&crosses([hungHing],w/2+.3)||
+     northJunction&&Math.abs(offset)>.5&&crosses(adjacentApproaches,w/2))
     const start=elevation(station-depth/2),end=elevation(station+depth/2)
-    beam(root,x+dx*station-dz*offset,y+(start+end)/2,z+dz*station+dx*offset,w,h,depth,a,color,start-end)
+    const emit=target=>beam(target,x+dx*station-dz*offset,y+(start+end)/2,z+dz*station+dx*offset,w,h,depth,a,color,start-end)
+    if(!isOpen)emit(root)
+    else if(root===group&&h===5.73)emit(openings)
    }
    const n=Math.max(1,Math.ceil(len/(southJunction?3:12)))
    for(let j=0;j<n;j++){
     let l=len/n,t=(j+.5)*l,base=0x605951
     const half=Math.max(halfAt(t-l/2),halfAt(t+l/2))
-    // The landing is still at surface grade where Hung Hing Road crosses.
-    // Leave the crossing open, with the bore shell resuming on both sides.
-    if(southJunction&&[-.6,0,.6].some(u=>[-1,-.5,0,.5,1].some(v=>{
-     const s=t+u*l,o=v*(half+.45)
-     return nearRoad(hungHing,x+dx*s-dz*o,z+dz*s+dx*o,.9)
-    })))continue
+    // Keep Hung Hing Road clear where it crosses the landing at grade.
+    // Its opening only interrupts the side lining; the slabs span the crossing.
     // Overlap slabs across the outside of bends so the water below
     // cannot show through the wedge between rotated floor sections.
     piece(0,.14,t,half*2,.12,l+.85,base)
@@ -198,7 +203,7 @@ export function crossing(scene,data,net){
   }
  }
  const harbourEnds=[{x:1092,z:1119,dx:0,dz:1},{x:1344,z:2891,dx:0,dz:-1}]
- return (p,n,world,traffic)=>{
+ function update(p,n,world,traffic){
   const under=!!n?.e.r.tunnel
   const active=n?.e.r.bore
   stream?.(p,active)
@@ -250,6 +255,7 @@ export function crossing(scene,data,net){
   }
   return under
  }
+ return {group,hillside,openings,update}
 }
 
 // During the approach, draw the city beyond the opening into the same
@@ -294,12 +300,15 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
  if(!target){
   target=new T.WebGLRenderTarget(768,432)
   const mat=new T.ShaderMaterial({
-   uniforms:{interior:{value:target.texture}},side:T.DoubleSide,
-   vertexShader:`varying vec4 screen;
-   void main(){screen=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=screen;}`,
-   fragmentShader:`uniform sampler2D interior;
+   uniforms:{interior:{value:target.texture},span:{value:0}},side:T.DoubleSide,
+   vertexShader:`varying vec4 screen; varying vec2 aperture;
+   void main(){aperture=uv;screen=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position=screen;}`,
+   fragmentShader:`uniform sampler2D interior; uniform float span; varying vec2 aperture;
    varying vec4 screen;
    void main(){
+    float h=aperture.y*5.1;
+    float inset=max(0.,min(0.48,(h-3.95)*0.48/0.99))+max(0.,(h-4.94)*0.77/0.51);
+    if(min(aperture.x,1.-aperture.x)*span<inset)discard;
     gl_FragColor=texture2D(interior,screen.xy/screen.w*.5+.5);
     #include <colorspace_fragment>
    }`})
@@ -319,6 +328,7 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
   renderer.autoClear=false
   windowMesh.position.set(x-dx*.05,y+2.55,z-dz*.05)
   windowMesh.rotation.y=Math.atan2(-dx,-dz)
+  windowMesh.material.uniforms.span.value=width
   windowMesh.scale.set(width,5.1,1)
   renderer.render(windowMesh,camera)
  }finally{

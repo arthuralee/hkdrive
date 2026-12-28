@@ -3,6 +3,7 @@
 import {height,terrainVersion} from './elevation.js'
 
 const prepared=new WeakMap()
+export const deckNetworks=new WeakMap()
 export function fitRamps(net) {
  if(!terrainVersion || prepared.get(net)===terrainVersion)return
  prepared.set(net,terrainVersion)
@@ -22,6 +23,10 @@ export function fitRamps(net) {
   n.fitted=n.design; n.base=height(n.x,n.z)
   n.seam=Infinity
   n.apron=Infinity
+  // A through deck can share an OSM node with the street far below it.
+  // Only actual near-grade connections should slope into the ground.
+  n.mappedGrade??=!!n.atGrade
+  n.atGrade=n.mappedGrade&&!(list.length>1&&n.design-n.base>=4.15)
   if(!n.atGrade)continue
   n.seam=0
   // At a fork, a shoulder of one arm can reach several metres along
@@ -104,6 +109,7 @@ export function fitRamps(net) {
  }
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){
+   deckNetworks.set(leg,net)
    if(!leg.before&&!leg.a.atGrade)leg.supportBefore=continuation(leg,leg.a,-1)
    if(!leg.after&&!leg.b.atGrade)leg.supportAfter=continuation(leg,leg.b,1)
    leg.y0=leg.a.fitted
@@ -123,7 +129,9 @@ export function rampLevel(a,b,t,x,z,y){
  const center=a.base+(b.base-a.base)*t
  // Ease in the rise so staggered carriageways meet without a lip.
  const seam=(1-t)*Math.min(14,a.seam)+t*Math.min(14,b.seam)
- const rise=Math.max(0,y-center+(center-ground)*d*d*(3-2*d))
+ // Finish at the design profile even when a coarse terrain cell projects
+ // above it. Clamping here leaves a vertical crack at the first open span.
+ const rise=y-center+(center-ground)*d*d*(3-2*d)
  const blend=Math.min(1,Math.max(along,seam-3.5)/3.5)
  return ground+rise-rise*(1-blend)**2
 }

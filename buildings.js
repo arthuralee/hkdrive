@@ -1,3 +1,4 @@
+import {cutFaces} from './building-clearance.js'
 import {nightFactor} from './world.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
@@ -386,20 +387,23 @@ class Batch {
     const glazing = glass === undefined ? null : this.channels(glass);
     const signAspect = tile>=64+retailAtlas.interiors
       ? Math.min(255, Math.round(255/16*Math.hypot(abX,abZ)/Math.max(.01,Math.abs(acY)))) : 0;
-    const base = this.tiles.length;
-    for (let i = 0; i < points.length; i++) {
-      const [x, y, z] = points[i];
-      this.positions.push(x - this.x, y, z - this.z);
-      this.normals.push(Math.round(nx / length * 127), Math.round(ny / length * 127), Math.round(nz / length * 127));
-      if (roof) this.uv.push(x / 4, z / 4);
-      else this.uv.push(i === 1 || i === 2 ? uScale : 0, i >= 2 ? vScale : 0);
-      this.colors.push(tint[0], tint[1], tint[2]);
-      if (glazing) this.facadeGlass.push(glazing[0], glazing[1], glazing[2], 255);
-      else this.facadeGlass.push(signAspect, 0, 0, 0);
-      this.tiles.push(tile);
+    const parts=this.boxes && cutFaces(points,this.boxes,uScale,vScale);
+    for(const poly of parts ?? [points]){
+      const base = this.tiles.length;
+      for (let i = 0; i < poly.length; i++) {
+        const [x, y, z] = poly[i];
+        this.positions.push(x - this.x, y, z - this.z);
+        this.normals.push(Math.round(nx / length * 127), Math.round(ny / length * 127), Math.round(nz / length * 127));
+        if (roof) this.uv.push(x / 4, z / 4);
+        else if (poly[i].length===5) this.uv.push(poly[i][3],poly[i][4]);
+        else this.uv.push(i === 1 || i === 2 ? uScale : 0, i >= 2 ? vScale : 0);
+        this.colors.push(tint[0], tint[1], tint[2]);
+        if (glazing) this.facadeGlass.push(glazing[0], glazing[1], glazing[2], 255);
+        else this.facadeGlass.push(signAspect, 0, 0, 0);
+        this.tiles.push(tile);
+      }
+      for(let i=2;i<poly.length;i++) this.indices.push(base,base+i-1,base+i);
     }
-    this.indices.push(base, base + 1, base + 2);
-    if (points.length === 4) this.indices.push(base, base + 2, base + 3);
   }
 
   mesh(material) {
@@ -931,6 +935,12 @@ function prepareBuilding(building, findRoad) {
       seed: Math.floor(random() * 4294967296),
     });
   });
+  // These two long footprints straddle the twin Cheung Tsing bores.
+  // Give the portal structures a concrete face and ventilation screens.
+  if (building.regional && (key==='-6101.2,-4225.2'||key==='-7650.9,-3875.1')) {
+    const roof = (key==='-6101.2,-4225.2' ? 37.48 : 50.37) + 12.8;
+    return {points,center,base:roof-12.8,height:12.8,headhouse:true,area:Math.abs(area),seed,style,edges};
+  }
   const foundations = underpass?.foundationSides.map(side => foundationFootprint(points, side));
   return {points, center, base: underpass?.soffit ?? base, height: underpass ? Math.max(ground + 1, base + height - underpass.soffit) : height,
     openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
@@ -938,6 +948,28 @@ function prepareBuilding(building, findRoad) {
 
 function drawBuilding(batch, building, details, artwork) {
   const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
+  if (building.headhouse) {
+    const top=base+height;
+    for(const edge of edges){
+      const w=edge.length;
+      if(!details){
+        panel(batch,edge,0,w,Math.min(edge.minGrade-.4,base-4),top,0,26,0xaba698,w/4,4);
+        beam(batch,edge,0,w,top-.3,top+.04,-.08,.22,0,0x766f62);
+      } else if(w>3) {
+        const n=Math.ceil(w/6);
+        for(let i=0;i<n;i++){
+          const l=w*i/n+.35,r=w*(i+1)/n-.35;
+          panel(batch,edge,l,r,top-4.6,top-1,.03,0,0x343937,1,1);
+          for(let j=0;j<10;j++){
+            const y=top-4.55+j*.35;
+            beam(batch,edge,l,r,y,y+.16,.04,.19,0,0x757873);
+          }
+        }
+      }
+    }
+    if(!details) rooftop(batch,points,center,top,area,edges,randomSource(seed),style,false,height);
+    return;
+  }
   if (foundations && !details) for (const shape of foundations) {
     for (let i = 0; i < shape.length; i++) {
       const a = shape[i], b = shape[(i + 1) % shape.length];
@@ -1069,6 +1101,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
       const block=prepareBuilding(b,findRoad);
       if(!block) continue;
       retail.edges.get(b)?.forEach(([i,bays])=>{block.edges[i].retail=bays});
+      batch.boxes=options.clearance?.near(block.points);
       drawBuilding(batch,block,detail,artwork);
       if(++count%3===0) yield;
     }

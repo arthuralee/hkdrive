@@ -1,3 +1,4 @@
+import {buildingClearance} from './building-clearance.js'
 import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
 import {findSight} from './sights.js'
@@ -180,7 +181,7 @@ async function main(){
  const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,retail})
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,retail,clearance:buildingClearance(data.roads,net)})
  const models=new Map()
  function getModel(spec){
   if(!models.has(spec))models.set(spec,makePlayerVehicle(spec.id))
@@ -332,7 +333,7 @@ async function main(){
   trafficSim.update(dt,sim,near.e)
   crash(trafficSim.collide(near.e))
   const segments=net.driveable(p.x,p.z,near.e)
-  const next=atLevel(net,p,near.e,segments)
+  const next=atLevel(net,p,near.e,segments,prev)
   p.e=next?.e||near.e
   // Crossing a portal can happen between rendered frames. Switch the
   // collision layer before accepting the first step on the new surface.
@@ -351,7 +352,7 @@ async function main(){
   if(dirty){contact.setPlayer(hero);dirty=false}
   // Retain only actual travel when another body repeatedly pins us.
   if(moved<.0001&&Math.abs(p.v)>.025){p.v=p.side=p.spin=0}
-  const actual=atLevel(net,p,near.e,net.driveable(p.x,p.z,near.e))||near
+  const actual=atLevel(net,p,near.e,net.driveable(p.x,p.z,near.e),prev)||near
   if(layer(actual.e)!==layer(p.e)){
    tunnel(p,actual,world,trafficSim)
    contact.refresh(p.x,p.z,!!actual.e.r.tunnel,true,actual.e)
