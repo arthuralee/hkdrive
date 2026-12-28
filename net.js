@@ -30,7 +30,7 @@ export function network(data){
   let dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
   let e={a,b,r,len,dx:dx/len,dz:dz/len,ang:Math.atan2(dx,-dz),id:links.length};a.out.push(e);links.push(e);return e
  }
- const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*1000;
+ const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*4096;
  for(const r of data.roads){
   separateQueensway(r)
   if(r.bore)r.portals.forEach(({approach,end},i)=>{
@@ -70,7 +70,7 @@ export function network(data){
  function around(x,z,n=1){
   const k=cell(x,z),list=new Set
   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
-   const c=grid.get(k+j*1000+i);if(c)for(let e of c)list.add(e)
+   const c=grid.get(k+j*4096+i);if(c)for(let e of c)list.add(e)
   }
   return [...list]
  }
@@ -96,7 +96,7 @@ export function network(data){
   }
   const edges=around(x,z)
   if(from.r.bore){
-   const exit=exits.get(from.r.bore).find(p=>p.road===from.r&&inward(p)<0&&atPortal(p))
+   const exit=(exits.get(from.r.bore)||[]).find(p=>p.road===from.r&&inward(p)<0&&atPortal(p))
    return exit?edges.filter(e=>e.r.id===exit.approach):edges.filter(e=>e.r.bore===from.r.bore)
   }
   const entry=portals.get(from.r.id)?.find(p=>inward(p)>=0&&inward(p)<25&&atPortal(p))

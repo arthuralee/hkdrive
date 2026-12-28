@@ -1,3 +1,5 @@
+import {regionSights} from './regional-places.js'
+
 // Category, English and local names, OSM feature location, then a separate
 // pickup point on the connected street network. Never route inside a building.
 const records=[
@@ -152,10 +154,10 @@ const cache=new WeakMap()
 export function destinations(net){
  if(!cache.has(net)){
   const list=[]
-  for(const [type,name,zh,x,z,street,ax,az,alias=''] of records){
-   const stop=net.nearest(ax,az,null,e=>e.r.en===street&&!e.r.tunnel&&!e.r.deck)
+  for(const [rows,regional] of [[records,false],[regionSights,true]])for(const [type,name,zh,x,z,street,ax,az,alias=''] of rows){
+   const stop=net.nearest(ax,az,null,e=>Boolean(e.r.regional)===regional&&e.r.en===street&&!e.r.deck&&!(regional?e.r.covered:e.r.tunnel))
    if(!stop||stop.d>2)continue
-   stop.poi={name,zh,x,z,type,alias,search:[name,zh,type,alias,street].join(' ').toLowerCase()}
+   stop.poi={name,zh,x,z,type,alias,regional,search:[name,zh,type,alias,street].join(' ').toLowerCase()}
    list.push(stop)
   }
   cache.set(net,list)

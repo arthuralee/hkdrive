@@ -4,8 +4,10 @@ import {fitRamps,rampLevel} from './ramp-grade.js'
 // Long vehicles sweep the outside of the tight Lam Tin bridge curves.
 // Share the enlarged section at a join and taper both sides into it.
 const pavedHalf=r=>r.w*.5+(r.easternTunnelLink&&r.mappedBridge?.95:0)
+const jointCache=new WeakMap()
 export function deckJoints(net){
  fitRamps(net)
+ if(jointCache.has(net))return jointCache.get(net)
  const legs=new Map(),ends=new Map()
  function add(n,e,sign){
   let list=legs.get(n)
@@ -37,7 +39,9 @@ export function deckJoints(net){
    if(next)joint.w=Math.max(joint.w,next.w)
   }
  }
- return {legs,ends}
+ const joints={legs,ends}
+ jointCache.set(net,joints)
+ return joints
 }
 export function sections(r,net,joints){
  const pts=r.p,lengths=[0]
@@ -102,7 +106,9 @@ export function deckSpan(r,i,{normals,widths,nodes}){
 export const approachLength=135
 
 // Extend the grade join through way splits, but stop before the open spans.
+const distanceCache=new WeakMap()
 export function approachDistances({legs}){
+ if(distanceCache.has(legs))return distanceCache.get(legs)
  const distances=new Map()
  let front=[]
  for(const node of legs.keys()){
@@ -123,5 +129,6 @@ export function approachDistances({legs}){
   }
   front=next
  }
+ distanceCache.set(legs,distances)
  return distances
 }

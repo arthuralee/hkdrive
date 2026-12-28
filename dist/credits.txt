@@ -3,6 +3,8 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 The adapted database is available in this directory as kowloon.bin (gzip compressed JSON).
 
+Additional adapted OSM regional roads, buildings, land and surface tiles: regional-roads.bin, regional-buildings.bin, regional-land.bin, regional-paths.bin, regional-tiles.bin (gzip JSON) and surface-0.bin (concatenated gzip JSON). Regional DTM: regional-terrain.bin, resampled 20 m with core corrections. Bridge and tunnel profiles beyond the surveyed network are estimates.
+
 Storefront photography via Wikimedia Commons. Images converted to WebP and resized. Signs, shop windows and building finishes were cropped and perspective-corrected on 3D geometry. Adapted textures retain the source licenses below.
 HK 中環 Central 蘭桂坊 Lan Kwai Fong D'Aguilar Street California Tower February 2023 SS2 01.jpg — Dorefuom 993 · CC BY-SA 4.0
 https://commons.wikimedia.org/wiki/File:HK_%E4%B8%AD%E7%92%B0_Central_%E8%98%AD%E6%A1%82%E5%9D%8A_Lan_Kwai_Fong_D'Aguilar_Street_California_Tower_February_2023_SS2_01.jpg

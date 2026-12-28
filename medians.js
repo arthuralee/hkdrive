@@ -15,7 +15,8 @@ export function medianSurface(net,data){
  const openings=rampOpenings(data)
  const tiles=new Map(data.chunks.map(([x,z,walk,road,grass])=>[cell(x,z),{walk,road,grass}]))
  function heightAt(x,z){
-  const tile=tiles.get(cell(x,z))
+  const local=data.regionalChunk?.(x,z)
+  const tile=local?{walk:local[2],road:local[3],grass:local[4]}:tiles.get(cell(x,z))
   if(!tile)return null
   if(openings?.contains(x,z))return 0
   if(tile.road.some(p=>inPolygon(p,x,z)))return 0

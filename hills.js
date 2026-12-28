@@ -11,21 +11,30 @@ export function hills(data,material,grass){
   cover[j*w+i]=Math.max(0,Math.min(255,(y-12)*8))
  }
  for(const {p} of data.buildings){
-  let l=w,r=0,t=h,b=0
+  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
   for(const [x,z] of p){
    const i=(x+5800)/10,j=(z+3000)/10
    l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,j);b=Math.max(b,j)
   }
-  for(let j=Math.floor(t);j<=Math.ceil(b);j++)cover.fill(0,j*w+Math.floor(l),j*w+Math.ceil(r)+1)
+  if(r<0||b<0||l>=w||t>=h)continue
+  const left=Math.max(0,Math.floor(l)),right=Math.min(w,Math.ceil(r)+1)
+  for(let j=Math.max(0,Math.floor(t));j<Math.min(h,Math.ceil(b)+1);j++){
+   cover.fill(0,j*w+left,j*w+right)
+  }
  }
  for(const r of data.roads){
-  if(r.tunnel)continue
+  if(r.tunnel||r.covered)continue
   let [x,z]=r.p[0]
   for(const [X,Z] of r.p.slice(1)){
+   if(Math.max(x,X)<-5890||Math.min(x,X)>9490||Math.max(z,Z)<-3090||Math.min(z,Z)>11090){
+    x=X;z=Z
+    continue
+   }
    const n=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/5))
    for(let a=0;a<=n;a++){
     const u=(x+(X-x)*a/n+5800)/10,v=(z+(Z-z)*a/n+3000)/10
-    for(let j=Math.floor(v)-2;j<=v+3;j++)for(let i=Math.floor(u)-2;i<=u+3;i++){
+    for(let j=Math.max(0,Math.floor(v)-2);j<h&&j<=v+3;j++)
+    for(let i=Math.max(0,Math.floor(u)-2);i<w&&i<=u+3;i++){
      const d=Math.hypot(i-u,j-v)*10-r.w/2
      cover[j*w+i]=Math.min(cover[j*w+i],Math.max(0,(d-1.5)*38))
     }
@@ -37,7 +46,7 @@ export function hills(data,material,grass){
  // Build the bank margins at 1 m and leave clear strips beside roads.
  const width=2048,depth=1536,edge=new Uint8Array(width*depth)
  for(const r of data.roads){
-  if(r.tunnel)continue
+  if(r.tunnel||r.covered)continue
   const spine=(r.en==='Peak Road'||r.en==='Magazine Gap Road')&&r.kind==='secondary'
   const radius=Math.ceil(r.w/2+5)
   for(let l=1;l<r.p.length;l++){
@@ -88,7 +97,10 @@ export function hills(data,material,grass){
   shader.fragmentShader='uniform sampler2D grass; uniform sampler2D bankCover; uniform sampler2D banks; uniform float terrainWetness;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 grid=(vMapUv*.5+vec2(580.5,300.5))/vec2(1521.,1401.);
-   float amount=smoothstep(.14,.85,texture2D(bankCover,grid).r);
+   float amount=0.;
+   if(all(greaterThanEqual(grid,vec2(0.)))&&all(lessThanEqual(grid,vec2(1.)))){
+     amount=smoothstep(.14,.85,texture2D(bankCover,grid).r);
+   }
    vec2 shoulder=(vMapUv*5.+vec2(2200.5,-3799.5))/vec2(2048.,1536.);
    vec2 bank=vec2(0.);
    if(all(greaterThan(shoulder,vec2(0.)))&&all(lessThan(shoulder,vec2(1.)))){

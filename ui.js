@@ -2,7 +2,7 @@ import {destinations,badge,categories} from './sights.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {height} from './elevation.js'
 import {deckStarts} from './deck-starts.js'
-import {places,locate,district} from './places.js'
+import {allPlaces as places,locate,district,placeRegion,roadRegion} from './places.js'
 import {clamp,wrap} from './net.js'
 export const $=id=>document.getElementById(id)
 const svg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
@@ -26,58 +26,111 @@ function speedometer(kph,top){
  c.restore()
 }
 function drawPath(c,pts){c.beginPath();for(let [x,z] of pts)c.lineTo(x,z)}
-function basemap(d){
- const tiles=new Map(),cache=new Map(),all={land:[],roads:[],buildings:[]}
+const atlasBounds=[-36000,-28000,26000,13000]
+const territoryLabels=new Set(['Central','Causeway Bay','The Peak','Tsim Sha Tsui','Kwun Tong','Mei Foo','Tseung Kwan O','Sai Kung','Sha Tin','Ma On Shan','Tai Po','Sheung Shui','Sha Tau Kok','Tsuen Wan','Tsing Yi','Tuen Mun','Yuen Long','Tin Shui Wai','Hong Kong International Airport','Tung Chung','Tai O','Mui Wo'])
+const tileSize=512
+function basemap(data){
+ const tiles=new Map(),detail=new Map(),midrange=new Map()
+ const overviewData={land:[],coast:[],roads:[],buildings:[]}
+ const major=r=>/^(motorway|trunk|primary)(?:_link)?$/.test(r.kind)
  function register(key,item,x1,z1,x2,z2){
-  if(key!=='buildings')all[key].push(item)
-  for(let a=Math.floor((x1-14)/512);a<=Math.floor((x2+14)/512);a++)
-  for(let b=Math.floor((z1-14)/512);b<=Math.floor((z2+14)/512);b++){
-   const id=a+b*1000;if(!tiles.has(id))tiles.set(id,{land:[],roads:[],buildings:[]})
+  if(key!=='buildings')overviewData[key].push(item)
+  for(let a=Math.floor((x1-14)/tileSize);a<=Math.floor((x2+14)/tileSize);a++)
+  for(let b=Math.floor((z1-14)/tileSize);b<=Math.floor((z2+14)/tileSize);b++){
+   const id=a+b*1000
+   if(!tiles.has(id))tiles.set(id,{land:[],coast:[],roads:[],buildings:[]})
    tiles.get(id)[key].push(item)
   }
  }
- for(let chunk of d.chunks)register('land',chunk,chunk[0],chunk[1],chunk[0]+200,chunk[1]+200)
- for(let [k,list] of [['roads',d.roads],['buildings',d.buildings]])for(let v of list){
+ function bounds(points){
   let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
-  for(let [x,z] of v.p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
-  register(k,v,l,t,r,b)
+  for(let [x,z] of points){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
+  return [l,t,r,b]
  }
- function tile(d,x,z,w,h,scale){
-  const canvas=document.createElement('canvas');canvas.width=w*scale;canvas.height=h*scale
-  const c=canvas.getContext('2d');c.scale(scale,scale);c.translate(-x,-z);c.fillStyle='#1b475b';c.fillRect(x,z,w,h)
-  for(let [x,z,s,a,g] of d.land)for(let [arr,col] of [[s,'#26343d'],[a,'#26343d'],[g,'#275149']]){
-   c.fillStyle=col;for(let poly of arr){c.beginPath();for(let ring of poly){if(!ring.length)continue;c.moveTo(...ring[0]);for(let p of ring)c.lineTo(...p);c.closePath()}c.fill('evenodd')}
+ for(const polygon of data.regionalLand||[]){
+  const path=new Path2D()
+  for(const ring of polygon){
+   if(!ring.length)continue
+   path.moveTo(...ring[0])
+   for(const point of ring)path.lineTo(...point)
+   path.closePath()
   }
-  c.fillStyle='#3d4d57';for(let b of d.buildings){drawPath(c,b.p);c.fill()}
+  if(polygon[0]?.length)register('coast',path,...bounds(polygon[0]))
+ }
+ for(const chunk of data.chunks)register('land',chunk,chunk[0],chunk[1],chunk[0]+200,chunk[1]+200)
+ for(const [key,list] of [['roads',data.roads],['buildings',data.buildings]])for(const item of list){
+  if(item.p.length)register(key,item,...bounds(item.p))
+ }
+ function raster(tile,x,z,w,h,scale){
+  const canvas=document.createElement('canvas')
+  canvas.width=Math.ceil(w*scale);canvas.height=Math.ceil(h*scale)
+  const c=canvas.getContext('2d');c.scale(canvas.width/w,canvas.height/h);c.translate(-x,-z)
+  c.fillStyle='#1b475b';c.fillRect(x,z,w,h)
+  c.fillStyle='#26343d'
+  for(const polygon of tile.coast)c.fill(polygon,'evenodd')
+  for(const [,,s,a,g] of tile.land)for(const [polygons,color] of [[s,'#26343d'],[a,'#26343d'],[g,'#275149']]){
+   c.fillStyle=color
+   for(const polygon of polygons){
+    c.beginPath()
+    for(const ring of polygon){
+     if(!ring.length)continue
+     c.moveTo(...ring[0]);for(const point of ring)c.lineTo(...point);c.closePath()
+    }
+    c.fill('evenodd')
+   }
+  }
+  if(scale>.4){
+   c.fillStyle='#3d4d57'
+   for(const b of tile.buildings){drawPath(c,b.p);c.fill()}
+  }
   c.lineJoin=c.lineCap='round'
-  for(let i of [1,0])for(let r of d.roads){
-   let major=/^(primary|trunk)$/.test(r.kind)
-   if(scale<1&&!major&&i)continue
-   c.lineWidth=Math.max(5,r.w)+(scale<1&&major?4:0)+i*3
-   c.strokeStyle=i?'#16242d':r.tunnel?'#65d5e0':major?'#e4eaef':scale<1?'#728996':'#a1b1ba'
+  // At territory scale, draw primary routes above the fainter local network.
+  for(const layer of ['outline','local','major'])for(const r of tile.roads){
+   const arterial=major(r)
+   if(layer==='outline'&&scale<.4||layer==='major'&&!arterial||layer==='local'&&arterial)continue
+   const w=Math.max(5,r.w)
+   c.lineWidth=layer==='outline'?w+3:scale<.1?(arterial?Math.max(w,20):Math.max(w,9)):w
+   c.strokeStyle=layer==='outline'?'#16242d':(r.tunnel||r.covered)?'#65d5e0':arterial?'#e4eaef':scale<.4?'#728996':'#a1b1ba'
    drawPath(c,r.p);c.stroke()
   }
   return canvas
  }
  let overview
  return (c,w,h,x,z,scale,full)=>{
-  if(full&&scale<.47){overview??=tile(all,-5600,-2800,14800,13600,.2);c.drawImage(overview,-5600,-2800,14800,13600);return}
-  let hw=(full?w:Math.hypot(w,h))/scale/2,hh=(full?h:Math.hypot(w,h))/scale/2
-  for(let i=Math.floor((x-hw)/512);i<=Math.floor((x+hw)/512);i++)
-  for(let j=Math.floor((z-hh)/512);j<=Math.floor((z+hh)/512);j++){
-   let id=i+j*1000;if(!tiles.has(id))continue
-   if(!cache.has(id)){
-    if(cache.size>=28)cache.delete(cache.keys().next().value)
-    cache.set(id,tile(tiles.get(id),i*512-1,j*512-1,514,514,1))
-   }
-   c.drawImage(cache.get(id),i*512-1,j*512-1)
+  if(full&&scale<.12){
+   const [l,t,r,b]=atlasBounds
+   overview??=raster(overviewData,l,t,r-l,b-t,.054)
+   c.drawImage(overview,l,t,r-l,b-t)
+   return null
   }
+  const hw=(full?w:Math.hypot(w,h))/scale/2,hh=(full?h:Math.hypot(w,h))/scale/2
+  const useMidrange=full&&scale<.43
+  const cache=useMidrange?midrange:detail
+  const named=full&&scale>=.47?new Set():null
+  for(let i=Math.floor((x-hw)/tileSize);i<=Math.floor((x+hw)/tileSize);i++)
+  for(let j=Math.floor((z-hh)/tileSize);j<=Math.floor((z+hh)/tileSize);j++){
+   const id=i+j*1000,tile=tiles.get(id)
+   const dx=i*tileSize-1,dz=j*tileSize-1
+   if(!tile){
+    c.fillStyle='#1b475b';c.fillRect(dx,dz,tileSize+2,tileSize+2)
+    continue
+   }
+   let image=cache.get(id)
+   if(image)cache.delete(id)
+   else image=raster(tile,dx,dz,tileSize+2,tileSize+2,useMidrange?.27:1)
+   cache.set(id,image)
+   c.drawImage(image,dx,dz,tileSize+2,tileSize+2)
+   if(named)for(const road of tile.roads)named.add(road)
+  }
+  while(cache.size>(useMidrange?280:72))cache.delete(cache.keys().next().value)
+  return named
  }
 }
 export function createUI(data,net,player,warp,change,stops){
  const base=basemap(data),mini=$('radar').getContext('2d'),big=$('big').getContext('2d'),map=$('atlas')
  let selected=null,preview=null,goal=null,route=null,near=null,zoom=.56,mx=0,mz=0,ref=0,km=-1,dialTop=0,label='',lastCalc=0
  const sights=destinations(net),hits=[]
+ const overviewLabels=places.filter(p=>territoryLabels.has(p[0]))
  // The full map uses CSS pixels for icon sizes and hit targets. Keep
  // the small rotating radar clear of text and rotate its symbols upright.
  function drawSights(c,w,h,x,z,scale,full,angle,dest,occupied){
@@ -132,7 +185,7 @@ export function createUI(data,net,player,warp,change,stops){
  function draw(c,w,h,x,z,angle,scale,full){
   c.save();c.fillStyle='#204658';c.fillRect(0,0,w,h)
   c.translate(w/2,h/2);c.rotate(-angle);c.scale(scale,scale);c.translate(-x,-z)
-  base(c,w,h,x,z,scale,full)
+  const named=base(c,w,h,x,z,scale,full)
   let path=full?preview:route,dest=full?selected:goal
   if(path){
    c.beginPath();for(let p of path.points)c.lineTo(p.x,p.z)
@@ -145,7 +198,7 @@ export function createUI(data,net,player,warp,change,stops){
    let used=new Set
    c.lineJoin='round';c.textAlign='center'
    if(scale<.47){
-    for(let [name,,street,px,pz] of places){
+    for(let [name,,,px,pz] of (scale<.042?overviewLabels:places)){
      if([player,selected].some(q=>q&&Math.abs(q.x-px)*scale<55&&Math.abs(q.z-pz)*scale<25))pz-=30/scale
      let sx=(px-x)*scale,sy=(pz-z)*scale
      if(used.has(name)||Math.abs(sx)>w/2-40||Math.abs(sy)>h/2-14||occupied.some(([a,b])=>Math.abs(sx-a)<106&&Math.abs(sy-b)<31))continue
@@ -153,7 +206,7 @@ export function createUI(data,net,player,warp,change,stops){
      c.font='bold '+13/scale+'px Arial';c.lineWidth=4/scale;c.strokeStyle='#142633';c.strokeText(name,px,pz);c.fillStyle='#fff';c.fillText(name,px,pz)
     }
    }
-   if(scale>=.47)for(let r of data.roads){
+   if(named)for(let r of named){
     if(!r.en||used.has(r.en)||scale<.65&&r.kind!=='primary'||scale<1.4&&!/primary|secondary/.test(r.kind))continue
     let [ax,az]=r.p[0],[bx,bz]=r.p.at(-1);if(Math.hypot(bx-ax,bz-az)<28)continue;let px=(ax+bx)/2,pz=(az+bz)/2,sx=(px-x)*scale,sy=(pz-z)*scale
     if(Math.abs(sx)>w/2-73||Math.abs(sy)>h/2-25||occupied.some(([a,b])=>Math.abs(sx-a)<150&&Math.abs(sy-b)<39))continue
@@ -194,7 +247,7 @@ export function createUI(data,net,player,warp,change,stops){
   if(s?.profile)sourceLink('photoLink',s.profile)
   selected=s;preview=plan(s)
   $('target').textContent=s?s.e.r.en||s.e.r.zh||'Side street':'Free drive'
-  $('info').textContent=s?(s.e.r.zh+' · '+(preview?distance(preview.len)+' via mapped streets':'No through route found')):'Tap a place or road to plan a route. Drag to pan.'
+  $('info').textContent=s?([s.e.r.zh,preview?distance(preview.len)+' via mapped streets':'No through route found'].filter(Boolean).join(' · ')):'Tap a place or road to plan a route. Drag to pan.'
   if(s?.profile)$('info').textContent=s.profile.spot
   if(s?.poi){
    $('target').textContent=s.poi.name
@@ -206,7 +259,7 @@ export function createUI(data,net,player,warp,change,stops){
    if(preview){
     const pts=s.poi?[...preview.points,s.poi]:preview.points,xx=pts.map(p=>p.x),zz=pts.map(p=>p.z)
     const l=Math.min(...xx),r=Math.max(...xx),a=Math.min(...zz),b=Math.max(...zz)
-    mx=(l+r)/2;mz=(a+b)/2;zoom=clamp(Math.min((big.canvas.clientWidth-82)/(r-l+20),(big.canvas.clientHeight-92)/(b-a+20)),.027,1.12)
+    mx=(l+r)/2;mz=(a+b)/2;zoom=clamp(Math.min((big.canvas.clientWidth-82)/(r-l+20),(big.canvas.clientHeight-92)/(b-a+20)),.004,1.12)
    }
   }
   redraw()
@@ -217,7 +270,9 @@ export function createUI(data,net,player,warp,change,stops){
   if(!names.has(e.r.en))names.set(e.r.en,[])
   names.get(e.r.en).push(e)
  }
- const favorites=deckStarts(net).map(s=>[s.place,s]).concat(places.map(p=>[p,locate(net,p)]).filter(([p,s])=>s))
+ const streetNames=[...names].sort(([a],[b])=>a.localeCompare(b))
+ const favorites=deckStarts(net).map(s=>[s.place,s]).concat(places.map(p=>[p,locate(net,p,names)]).filter(([,s])=>s))
+ const isLocalTab=()=>region<2||region===5
  let region=0
  function search(){
   const v=$('search').value.trim().toLowerCase(),results=$('results');results.replaceChildren()
@@ -229,7 +284,7 @@ export function createUI(data,net,player,warp,change,stops){
     select(s,true);$('target').textContent=label
    };results.append(b)
   }
-  if(region===4||v&&region<2){
+  if(region===4||v&&isLocalTab()){
    const rank=({poi:p})=>v&&[p.name,p.zh].some(n=>n.toLowerCase()===v)?-1:p.type==='Landmark'?0:1
    const d=({poi:p})=>Math.hypot(p.x-player.x,p.z-player.z)
    for(const s of sights.filter(s=>s.poi.search.includes(v)).sort((a,b)=>rank(a)-rank(b)||d(a)-d(b))){
@@ -247,11 +302,11 @@ export function createUI(data,net,player,warp,change,stops){
     if(v&&!(p.road+' '+s.e.r.zh+' '+p.spot).toLowerCase().includes(v))continue
     button(p.road+'  '+s.e.r.zh,p.spot,s)
    }
-  }else if(region<2)for(let [p,s] of favorites){
-   if(v?!p.join(' ').toLowerCase().includes(v):p[0]!=='Victoria Harbour'&&Number(p[4]<1930)!==region)continue
+  }else if(isLocalTab())for(const [p,s] of favorites){
+   if(v?!p.slice(0,7).join(' ').toLowerCase().includes(v):placeRegion(p)!==region&&!(p[0]==='Victoria Harbour'&&region<2))continue
    button(p[0]+'  '+p[1],p[2]+(p[6]?' · '+p[6]:''),s)
   }
-  if(v&&region<2)for(let [name,es] of [...names].sort(([a],[b])=>a.localeCompare(b))){
+  if(v&&isLocalTab())for(const [name,es] of streetNames){
    if(!(name+' '+es[0].r.zh).toLowerCase().includes(v))continue
    const e=es.reduce((a,b)=>a.len>b.len?a:b)
    let s=net.nearest((e.a.x+e.b.x)/2,(e.a.z+e.b.z)/2,null,null,es)
@@ -263,12 +318,12 @@ export function createUI(data,net,player,warp,change,stops){
   $('poiTab').classList.toggle('active',region===4)
   $('tunnelTab').classList.toggle('active',region===3)
   $('photoTab').classList.toggle('active',region===2)
-  $('hkTab').classList.toggle('active',region===0&&!v);$('klTab').classList.toggle('active',region===1&&!v)
+  $('hkTab').classList.toggle('active',region===0&&!v);$('klTab').classList.toggle('active',region===1&&!v);$('ntTab').classList.toggle('active',region===5&&!v)
  }
  function regionView(i){
   region=i;$('search').value='';search()
-  mx=i?250:1380;mz=i?-230:5440
-  zoom=Math.min(big.canvas.clientWidth/(i?3700:14900),big.canvas.clientHeight/(i?5000:9700));redraw()
+  const [x,z,w,h]=i===5?[-4500,-10400,57000,34700]:i===1?[2400,-1650,12600,7800]:[1380,5440,14900,9700]
+  mx=x;mz=z;zoom=Math.min(big.canvas.clientWidth/w,big.canvas.clientHeight/h);redraw()
  }
  function showPhoto(s){
   const p=s?.profile
@@ -301,20 +356,25 @@ export function createUI(data,net,player,warp,change,stops){
   mx=player.x;mz=player.z;zoom=.38;redraw()
  }
  $('photoTab').onclick=photos
- $('hkTab').onclick=()=>regionView(0);$('klTab').onclick=()=>regionView(1)
+ $('hkTab').onclick=()=>regionView(0);$('klTab').onclick=()=>regionView(1);$('ntTab').onclick=()=>regionView(5)
+ $('overview').onclick=()=>{
+  const [l,t,r,b]=atlasBounds
+  mx=(l+r)/2;mz=(t+b)/2
+  zoom=Math.min(big.canvas.clientWidth/(r-l),big.canvas.clientHeight/(b-t));redraw()
+ }
  $('search').oninput=search
- function open(guide=false){change('atlas');if(guide===true){photos();return}region=Number(player.z<1930&&player.x<2000&&player.x>-1200);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
+ function open(guide=false){change('atlas');if(guide===true){photos();return}region=roadRegion(player,player.e?.r);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
  $('map').onclick=$('mini').onclick=open
  $('jump').onclick=()=>{if(selected){goal=route=null;warp(selected);change('')}}
  $('nav').onclick=()=>{if(preview){goal=selected;route=preview;change('')}}
  $('clear').onclick=()=>{goal=route=null;select(null)}
  $('center').onclick=()=>{mx=player.x;mz=player.z;zoom=.77;redraw()}
- function adjust(k){zoom=clamp(zoom*k,.021,4);redraw()}
+ function adjust(k){zoom=clamp(zoom*k,.004,4);redraw()}
  $('plus').onclick=()=>adjust(1.5);$('minus').onclick=()=>adjust(1/1.5)
  big.canvas.onwheel=e=>{e.preventDefault();adjust(Math.exp(-e.deltaY*.002))}
  let drag
  big.canvas.onpointerdown=e=>{big.canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,mx,mz]}
- big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,-5600,9300);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,-2540,10600);redraw()}
+ big.canvas.onpointermove=e=>{if(!drag)return;mx=clamp(drag[2]-(e.clientX-drag[0])/zoom,atlasBounds[0],atlasBounds[2]);mz=clamp(drag[3]-(e.clientY-drag[1])/zoom,atlasBounds[1],atlasBounds[3]);redraw()}
  big.canvas.onpointerup=e=>{
   if(drag&&Math.hypot(drag[0]-e.clientX,drag[1]-e.clientY)<6){
    let b=big.canvas.getBoundingClientRect(),x=mx+(e.clientX-b.x-b.width/2)/zoom,z=mz+(e.clientY-b.y-b.height/2)/zoom

@@ -4,7 +4,7 @@ import {clamp,lerp} from './net.js'
 
 function parkingSteering(spec,speed){
   if(!spec?.turnRadius)return 0
-  const t=clamp((15-speed)/9,0,1)
+  const t=clamp((13-speed)/9,0,1)
   return t*t*(3-2*t)
 }
 
@@ -49,14 +49,18 @@ export function advance(p,dt,steer,w,s,hand){
   p.v-=dragVelocity*speed*aero*dt
   if(spec?.id==='sport')p.v=Math.min(top,p.v)
   const parking=parkingSteering(spec,speed)
-  const damp=1-Math.exp(-dt*lerp(steer?6.7:10.5,steer?11:13.5,parking))
-  p.steer=lerp(p.steer,steer,damp)
+  // Full steering was limited by lateral acceleration at speed. Restore the
+  // original parking geometry and progressively assist turns above 28 km/h.
+  const t=clamp((speed*3.6-28)/22,0,1)
+  const assist=t*t*(3-2*t)
+  const responseRate=lerp(steer?6.7:10.5,steer?11:13.5,parking)+assist*(steer?1.1:4)
+  p.steer=lerp(p.steer,steer,1-Math.exp(-dt*responseRate))
   const delta=steeringAngle(spec,speed,p.steer,parking)
-  const yawLimit=lerp(1.33,2.4,parking)
+  const yawLimit=lerp(1.33,1.75,parking)
   let omega=clamp(p.v*Math.tan(delta)/(spec?.wheelbase??2.77),-yawLimit,yawLimit)
-  // Longitudinal braking uses part of the available cornering force.
   const braking=clamp(Math.abs(thrust)/brake,0,1)
-  const lateral=lerp(heavy?5.8:spec?.id==='sport'?11:9.7,heavy?10.2:14.6,parking)*grip*Math.sqrt(1-.66*braking**2)
+  const base=heavy?5.8:spec?.id==='sport'?11:9.7
+  const lateral=base*(1+assist*(heavy?.47:.40))*grip*Math.sqrt(1-.66*braking**2)
   const limit=lateral/Math.max(1,speed)
   const requested=omega
   omega=clamp(omega,-limit,limit)

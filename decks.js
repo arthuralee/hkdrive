@@ -66,23 +66,38 @@ export function atLevel(net,p,from,edges){
  return result
 }
 
-export function carriageways(world,data,net,audit){
- const joints=deckJoints(net)
- const abutments=deckAbutments(data,net,joints,roadY)
- const tiles=new Map(),C=new T.Color()
+function deckMaterials(world){
+ const concrete=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
+ const asphalt=world.userData.asphalt?.clone()||new T.MeshLambertMaterial({side:T.DoubleSide})
+ roadSurface(asphalt,{deck:true})
+ const paint=concrete.clone()
+ wornPaint(paint)
+ bridgeConcrete(concrete)
+ return {asphalt,paint,concrete}
+}
+
+const regionalTileSize=260
+
+function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false){
+ const streamed=Boolean(spanGroups)
+ const abutments=regional?null:deckAbutments(data,net,joints,roadY)
+ const tiles=new Map(),C=new T.Color(),size=regional?regionalTileSize:185
  function group(x,z){
-  const k=Math.floor(x/185)+1000*Math.floor(z/185)
+  const k=Math.floor(x/size)+1000*Math.floor(z/size)
   if(!tiles.has(k))tiles.set(k,[[],[],[],[],[],[],[]])
   return tiles.get(k)
  }
  const asphalt=0x575961,white=0xe0dfd6,yellow=0xe5b748,concrete=0xb8b6ae
- for(const r of data.roads){
+ for(const r of (streamed?spanGroups.keys():data.roads)){
   if(!r.deck)continue
   const pts=r.p,w=r.w/2
   const edges=[edgeMarking(r,-1),edgeMarking(r,1)], boundaries=laneBoundaries(r),code=laneStyleCode(r,true)
   const section=sections(r,net,joints),{widths,start,end}=section
-  let traveled=0
-  for(let i=1;i<pts.length;i++){
+  const spanCount=pts.length-1
+  const spanIndices=streamed?spanGroups.get(r):null
+  for(let j=0;j<(spanIndices?.length??spanCount);j++){
+   const i=spanIndices?spanIndices[j]:j+1
+   const traveled=section.lengths[i-1]
    const [x,z]=pts[i-1],[X,Z]=pts[i],length=Math.hypot(X-x,Z-z)
    if(!length)continue
    const cx=(x+X)/2,cz=(z+Z)/2
@@ -147,7 +162,7 @@ export function carriageways(world,data,net,audit){
     // Split at the same terrain triangle boundaries as the street below.
     // A flat quad spanning multiple cells can hover even with perfect ends.
     const A=section.nodes[i-1],B=section.nodes[i]
-    const steps=Math.ceil((t1-t0)*length/1.35)
+    const steps=Math.ceil((t1-t0)*length/(regional?2.6:1.35))
     function vertex(t,s,offset){
      const [px,,pz]=pt(t,s)
      return [px,0,pz,t,offset,s]
@@ -166,7 +181,7 @@ export function carriageways(world,data,net,audit){
      })
     }
    }
-   abutments.span(r,i,pt,length,around,quad)
+   abutments?.span(r,i,pt,length,around,quad)
    const depth=Math.max(.12,Math.min(1.1,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
    // Only open a parapet where another drivable surface actually reaches
@@ -209,7 +224,7 @@ export function carriageways(world,data,net,audit){
    }
    const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
    const high=green?2.35:.84
-   const count=Math.ceil(length/.85)
+   const count=Math.ceil(length/(regional?2.2:.85))
    function mark(offset, width, style, colour, from=0, to=1){
     for(const [a,b] of markedIntervals(traveled+from*length,traveled+to*length,style)){
      for(const delta of pairedOffsets(style)){
@@ -252,7 +267,7 @@ export function carriageways(world,data,net,audit){
      if(!green){
       strip(2,u,u,1.02,1.105,0x8a8d8c)
       strip(2,u,u+s*.085,1.105,1.105,0xccccca)
-      const n=Math.ceil((g-f)*length/3.25)
+      const n=Math.ceil((g-f)*length/(regional?5:3.25))
       for(let a=0;a<n;a++){
        const t=f+a*(g-f)/n
        band(2,u,u,.83,1.073,0x6a7072,t,Math.min(g,t+.08/length))
@@ -261,7 +276,9 @@ export function carriageways(world,data,net,audit){
     }
    }
    for(const {offset,style} of boundaries)mark(offset,.13,style,white)
-   if(clear>3.6&&traveled%29<length&&!conflict(cx,cz,1.9,true)){
+   // Cable-supported main spans have no repeated concrete piers.
+   const suspended=regional&&/^(Tsing Ma|Stonecutters|Kap Shui Mun|Ting Kau) Bridge$/.test(r.en)
+   if(!suspended&&clear>3.6&&traveled%29<length&&!conflict(cx,cz,1.9,true)){
     const low=height(cx,cz)-.24
     for(let j=0;j<10;j++){
      const q=(k,y,rad)=>[cx+Math.cos(.2*Math.PI*k)*rad,y,cz+Math.sin(.2*Math.PI*k)*rad]
@@ -270,17 +287,10 @@ export function carriageways(world,data,net,audit){
      quad(2,q(j,top,.86),q(j+1,top,.86),q(j+1,cy-depth+.35,1.64),q(j,cy-depth+.35,1.64),0xaaa9a4)
     }
    }
-   traveled+=length
   }
  }
- abutments.finish()
+ abutments?.finish()
  const meshes=[]
- const mat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
- const asphaltMaterial=world.userData.asphalt?.clone()||new T.MeshLambertMaterial({side:T.DoubleSide})
- roadSurface(asphaltMaterial,{deck:true})
- const paintMaterial=mat.clone()
- wornPaint(paintMaterial)
- bridgeConcrete(mat)
  for(const parts of tiles.values())for(const i of [0,1,2,3,4,6]){
   const values=parts[i]
   if(!values.length)continue
@@ -289,17 +299,89 @@ export function carriageways(world,data,net,audit){
   geo.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
   geo.computeVertexNormals();geo.computeBoundingSphere()
   if(i===0)geo.setAttribute('roadCoordinates',new T.Float32BufferAttribute(parts[5],4))
-  const m=new T.Mesh(geo,i===0?asphaltMaterial:i===4?paintMaterial:mat)
+  const m=new T.Mesh(geo,i===0?materials.asphalt:i===4?materials.paint:materials.concrete)
   m.receiveShadow=true;m.castShadow=i!==4
   // The asphalt and its exterior finish follow the tyre surface. Keep
   // the clearance-tested load-bearing soffits, walls and rails as solids.
   m.name=['Surface','Soffit','Beam','Abutment','Deck paint',null,'Slab'][i]
   m.userData.solid=i===1||i===2||i===3
-  m.userData.deck=true;m.visible=false
+  m.userData.deck=true;m.visible=streamed
   world.add(m);meshes.push(m)
  }
+ return meshes
+}
+
+export function carriageways(world,data,net,audit){
+ const meshes=bakeDecks(world,data,net,deckJoints(net),deckMaterials(world),null,audit)
  return (x,z)=>{for(const m of meshes){
   const b=m.geometry.boundingSphere
   m.visible=Math.hypot(x-b.center.x,z-b.center.z)<500+b.radius
  }}
+}
+
+export function regionalDecks(world,data,net,regional=true){
+ const size=regional?regionalTileSize:140,active=new Map(),tiles=new Map(),coverage=new Map()
+ const key=(x,z)=>x+','+z
+ const cell=p=>Math.floor(p/size)
+ for(const road of data.roads){
+  if(Boolean(road.regional)!==regional||!road.deck)continue
+  for(let i=1;i<road.p.length;i++){
+   const [x,z]=road.p[i-1],[X,Z]=road.p[i]
+   const owner=key(cell((x+X)/2),cell((z+Z)/2))
+   if(!tiles.has(owner))tiles.set(owner,new Map())
+   const spans=tiles.get(owner)
+   if(!spans.has(road))spans.set(road,[])
+   spans.get(road).push(i)
+   // Cross-cell spans are indexed along their full length but have one owner.
+   const steps=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/(size/2)))
+   for(let j=0;j<=steps;j++){
+    const id=key(cell(x+(X-x)*j/steps),cell(z+(Z-z)*j/steps))
+    if(!coverage.has(id))coverage.set(id,new Set())
+    coverage.get(id).add(owner)
+   }
+  }
+ }
+ let materials,joints,pending=[],lastX=Infinity,lastZ=Infinity
+ function remove(owner,meshes){
+  for(const mesh of meshes){
+   mesh.removeFromParent()
+   mesh.geometry.dispose()
+  }
+  active.delete(owner)
+ }
+ function build(owner){
+  materials??=deckMaterials(world)
+  joints??=deckJoints(net)
+  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),null,regional))
+ }
+ function update(x,z){
+  if(!tiles.size)return
+  if(Math.hypot(x-lastX,z-lastZ)>=40){
+   lastX=x;lastZ=z
+   const nearby=new Map(),retained=new Set()
+   for(let i=cell(x-700);i<=cell(x+700);i++)
+    for(let j=cell(z-700);j<=cell(z+700);j++){
+     const owners=coverage.get(key(i,j))
+     if(!owners)continue
+     const distance=Math.hypot(Math.max(i*size-x,0,x-(i+1)*size),Math.max(j*size-z,0,z-(j+1)*size))
+     for(const owner of owners){
+      if(distance<700)retained.add(owner)
+      if(distance<520&&!active.has(owner)&&distance<(nearby.get(owner)??Infinity))nearby.set(owner,distance)
+     }
+    }
+   for(const [owner,meshes] of active)if(!retained.has(owner))remove(owner,meshes)
+   pending=[...nearby].sort((a,b)=>b[1]-a[1])
+   while(pending.length&&pending.at(-1)[1]<65)build(pending.pop()[0])
+  }
+  // Build distant scenery incrementally while the closest road is already usable.
+  if(pending.length)build(pending.pop()[0])
+ }
+ update.dispose=()=>{
+  for(const [owner,meshes] of active)remove(owner,meshes)
+  if(materials)for(const material of Object.values(materials))material.dispose()
+  materials=joints=null
+  pending=[]
+  lastX=lastZ=Infinity
+ }
+ return update
 }

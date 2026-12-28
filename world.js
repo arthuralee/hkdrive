@@ -1,8 +1,8 @@
+import {regionalBridges} from './regional-bridges.js'
 import {rampOpenings} from './ramp-openings.js'
 import {roadSurface} from './road-surface.js'
 import {roadLayout} from './road-layout.js'
 import {sunset,wetness} from './weather.js'
-import {eastContext} from './east-context.js'
 export const nightFactor={value:0}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
@@ -60,9 +60,10 @@ export function environment(scene,world,data){
  const hemi=new T.HemisphereLight(0xf1f6ff,0xc8c1bc,2.08)
  const lamps=Array.from({length:4},()=>new T.PointLight(0xffb760,0,29,1.65))
  scene.add(sun,sun.target,hemi,...lamps)
- horizon(world,data)
+ const updateHorizon=horizon(world,data)
  bridge(world,data.roads)
- const sea=new T.Mesh(new T.PlaneGeometry(32000,32000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
+ regionalBridges(world,data.roads)
+ const sea=new T.Mesh(new T.PlaneGeometry(90000,90000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
  return (camera,player,renderer,night=false)=>{
@@ -80,6 +81,7 @@ export function environment(scene,world,data){
     l.position.set(player.x+Math.sin(a)*dist+Math.cos(a)*side,player.altitude+5,player.z-Math.cos(a)*dist+Math.sin(a)*side)
    }
   }
+  updateHorizon(camera.position.x,camera.position.z)
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
   if((anchor.x-x)**2+(anchor.z-z)**2>144||anchor.dusk!==dusk){
@@ -123,23 +125,25 @@ function portalOpenings(materials,portals){
  })
 }
 
-export function surface(scene,data){
+export function surface(scene,data,net){
  const mats=[null,sidewalkTexture(),grassTexture()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
  roadSurface(mats[0])
- const layoutFor=roadLayout(data.roads)
+ const globalLayout=net?null:roadLayout(data.roads)
  const ramps=rampOpenings(data)
  scene.userData.asphalt=mats[0]
- const east=eastContext(scene)
+ const base=new Map(data.chunks.map(c=>[c[0]/200+c[1]*5,c]))
  hills(data,mats[1],mats[2].map)
- const footways=footwayIndex(data),edgeMaterial=footwayMaterial()
+ const globalFootways=net?null:footwayIndex(data),edgeMaterial=footwayMaterial()
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  function build(chunk){
   const [x,z]=chunk,g=new T.Group
+  const roads=net?[...new Set(net.around(x+100,z+100,4).map(e=>e.r))]:data.roads
+  const footways=globalFootways||footwayIndex({roads,paint:data.paint})
   const openings=ramps?.intersects(x,z,200)?ramps:null
   const [,,s,a,gr]=roundedFootwayCorners(chunk,openings,footways)
   const nearby=portals.filter(({p,length,half})=>p.x>x-length-half&&p.x<x+200+length+half&&p.z>z-length-half&&p.z<z+200+length+half)
-  const layout=a.length?layoutFor(x,z):null
+  const layout=a.length?(globalLayout||roadLayout(roads))(x,z):null
   const asphalt=layout?mats[0].clone():mats[0]
   if(layout)roadSurface(asphalt,{layout,x,z})
   const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
@@ -186,15 +190,17 @@ export function surface(scene,data){
  function update(x,z,budget=Infinity){
   if(Math.hypot(x-lastX,z-lastZ)>=12){
    lastX=x;lastZ=z
-   east(x,z)
    queue.length=0
-   for(const chunk of data.chunks){
-    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
-    const g=built.get(chunk)
-    if(!g){
-     if(d<535)queue.push({chunk,d})
-     continue
+   for(let i=Math.floor(x/200)-3;i<=Math.floor(x/200)+3;i++){
+    for(let j=Math.floor(z/200)-3;j<=Math.floor(z/200)+3;j++){
+     const d=Math.max(Math.abs(i*200+100-x),Math.abs(j*200+100-z))
+     if(d>=535)continue
+     const chunk=data.regionalChunk?.(i*200,j*200)||base.get(i+j*1000)
+     if(chunk&&!built.has(chunk))queue.push({chunk,d})
     }
+   }
+   for(const [chunk,g] of built){
+    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
     g.visible=d<535
     if(d>850){
      scene.remove(g);g.children.forEach(m=>m.geometry.dispose())

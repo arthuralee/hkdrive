@@ -1,3 +1,5 @@
+import {regionStarts} from './regional-places.js'
+
 // Fixed camera starts on mapped carriageways, not straight-line links between districts.
 // district, local name, street, approximate X/Z, preferred compass heading, landmark
 export const places=[
@@ -48,12 +50,27 @@ export const places=[
  ['Ho Man Tin','何文田','Waterloo Road',238,-560,20],
  ['Tsim Sha Tsui','尖沙咀','Canton Road',-137,1375,175,'Harbour City']
 ]
-export function locate(net,p){
- const [a,b,street,x,z,heading]=p
- let es=net.links.filter(e=>e.r.en===street),dir=heading*Math.PI/180
- if(!es.length)return
- let q=net.nearest(x,z,null,e=>Math.cos(e.ang-dir)>.45,es),closest=net.nearest(x,z,null,null,es)
- return q&&q.d<closest.d+22?q:closest
+export const allPlaces=places.concat(regionStarts)
+export const placeRegion=p=>p[7]??Number(p[4]<1930)
+
+export function locate(net,p,names){
+ const [,,street,x,z,heading]=p,dir=heading*Math.PI/180
+ const regional=p[7]!=null
+ const links=regional?net.around(x,z).filter(e=>e.r.regional&&e.r.en===street):names?.get(street)??net.links.filter(e=>e.r.en===street)
+ if(!links.length)return
+ const closest=net.nearest(x,z,null,null,links)
+ if(regional&&closest.d>3)return
+ const preferred=net.nearest(x,z,null,e=>Math.cos(e.ang-dir)>.45,links)
+ return preferred&&preferred.d<closest.d+(regional?2:22)?preferred:closest
+}
+
+export function roadRegion({x,z},r){
+ if(r?.easternTunnelLink)return x>8200?5:1
+ if((r?.bore||r?.tunnel)&&!r.regional)return z<1930?1:0
+ // The eastern harbour shore bends around Lei Yue Mun.
+ if(x>-5700&&x<9100&&z>(x<4900?1940:x<6350?2570:2880))return 0
+ if(x>-4100&&x<8250&&z>-5500)return 1
+ return 5
 }
 export function district({x,z},r){
  if(r?.easternTunnelLink){
@@ -62,12 +79,13 @@ export function district({x,z},r){
   return 'Kai Tak · 啟德'
  }
  if(r?.bore)return r.zh?'Tunnel · 隧道':r.en||'Road underpass · 行車隧道'
- if(r?.tunnel)return 'Victoria Harbour · 維多利亞港'
- let side=z>1930||x>2000||x< -1200,best=Infinity,which
- for(let p of places){
-  if(p[0]==='Victoria Harbour'||p[0].startsWith('Aberdeen Tunnel (')||(p[4]>1930)!==side)continue
-  let d=(p[3]-x)**2+(p[4]-z)**2
+ if(r?.tunnel&&!r.regional)return 'Victoria Harbour · 維多利亞港'
+ const region=roadRegion({x,z},r)
+ let best=Infinity,which
+ for(const p of allPlaces){
+  if(p[0]==='Victoria Harbour'||p[0].startsWith('Aberdeen Tunnel (')||placeRegion(p)!==region)continue
+  const d=(p[3]-x)**2+(p[4]-z)**2
   if(d<best){best=d;which=p}
  }
- return which[0]+' · '+which[1]
+ return which?which[0]+' · '+which[1]:'New Territories · 新界'
 }

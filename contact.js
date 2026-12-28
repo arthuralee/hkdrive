@@ -288,6 +288,16 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   return hit?radius-hit.distance:0
  }
  function move(p,from,under,dt){
+  const contact=wallContact.get(p)
+  // While scraping, a held turn into the wall can undo the heading
+  // correction on the very next frame. Limit only that inward rotation.
+  // Steering away and reversing remain free, and the swept test still
+  // checks the actual body at every step.
+  if(contact&&!p.kind&&contact.age<.065&&Math.abs(p.v)>2){
+   const into=a=>Math.sign(p.v)*(Math.sin(a)*contact.nx-Math.cos(a)*contact.nz)
+   const prior=into(from.ang)
+   if(prior>=0&&prior<.55&&into(p.ang)>prior)p.ang=from.ang
+  }
   const dx=p.x-from.x,dz=p.z-from.z,da=wrap(p.ang-from.ang)
   const distance=Math.hypot(dx,dz)+Math.abs(da)*p.len/2
   // Travel well under a tyre radius per test even for a crash displacement.

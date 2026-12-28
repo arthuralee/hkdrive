@@ -4,10 +4,52 @@ import {aberdeenTubes} from './aberdeen-render.js'
 
 // The road's XZ survey stays in the navigation network. Hide the surface layer
 // in the covered section so that grade-separated streets cannot intrude.
-export function crossing(scene,data){
+// A long tube has thousands of lining panels and its own sign textures.
+// Load a connected bore together, before either portal can be seen.
+function regionalTubes(scene,data,net,hillside){
+ const groups=new Map(),loaded=new Set()
+ for(const road of data.roads){
+  if(!road.regional||!road.bore)continue
+  if(!groups.has(road.bore))groups.set(road.bore,{ways:[],ends:[]})
+  const {ways,ends}=groups.get(road.bore)
+  ways.push(road)
+  for(const p of road.portals)ends.push(road.p.at(p.end?-1:0))
+ }
+ let x=Infinity,z=Infinity
+ return (player,active)=>{
+  if(Math.hypot(x-player.x,z-player.z)<30&&(!active||hillside.has(active)))return
+  x=player.x;z=player.z
+  for(const [id,{ways,ends}] of groups){
+   const range=loaded.has(id)?610:340
+   if(active===id||ends.some(([u,v])=>(x-u)**2+(z-v)**2<range*range)){
+    if(hillside.has(id))continue
+    const roads=new Set(ways)
+    for(const r of ways)for(const [a,b] of r.p){
+     for(const e of net.around(a,b))if(!e.r.tunnel)roads.add(e.r)
+    }
+    const built=aberdeenTubes(scene,{roads:[...roads]})
+    hillside.set(id,built.get(id))
+    loaded.add(id)
+   }else if(loaded.delete(id)){
+    const {tube,mouths}=hillside.get(id)
+    for(const obj of [tube,mouths]){
+     obj.removeFromParent()
+     obj.traverse(m=>{
+      m.geometry?.dispose()
+      m.material?.map?.dispose()
+      m.material?.dispose()
+     })
+    }
+    hillside.delete(id)
+   }
+  }
+ }
+}
+export function crossing(scene,data,net){
  const group=new T.Group(),mouths=new T.Group()
  scene.add(group,mouths)
- const hillside=aberdeenTubes(scene,data)
+ const hillside=aberdeenTubes(scene,net?{roads:data.roads.filter(r=>!r.regional)}:data)
+ const stream=net&&regionalTubes(scene,data,net,hillside)
  const box=new T.BoxGeometry(),matrix=new T.Matrix4(),quaternion=new T.Quaternion(),up=new T.Vector3(0,1,0)
  const buckets=new Map()
  function beam(root,x,y,z,w,h,l,ang,color,rise=0){
@@ -159,6 +201,7 @@ export function crossing(scene,data){
  return (p,n,world,traffic)=>{
   const under=!!n?.e.r.tunnel
   const active=n?.e.r.bore
+  stream?.(p,active)
   const selected=hillside.get(active)
   const core=selected?.restored||under&&!active&&p.z>1119&&p.z<2891
   let nearest=null,range=Infinity
@@ -175,6 +218,20 @@ export function crossing(scene,data){
    return along>=0&&along<80&&Math.abs(x*end.dz-z*end.dx)<12&&
     Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
   })
+  if(!under&&!world.userData.entrance&&stream){
+   for(const [id,{tube,portals}] of hillside){
+    if(!id.startsWith?.('region-'))continue
+    const end=portals.find(end=>{
+     const x=end.x-p.x,z=end.z-p.z,along=x*end.dx+z*end.dz
+     return along>=0&&along<75&&Math.abs(x*end.dz-z*end.dx)<10&&
+      Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
+    })
+    if(end){
+     world.userData.entrance={end,tube,id,width:1.22+(net.nodes.get(end.x+','+end.z)?.out.find(e=>e.r.bore===id)?.r.w||8)}
+     break
+    }
+   }
+  }
   world.userData.portal=nearest
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
@@ -188,7 +245,7 @@ export function crossing(scene,data){
   }
   for(let q of traffic.cars){
    q.model.userData.trafficBore=q.e.r.bore
-   q.model.visible=q.e.r.bore?hillside.get(q.e.r.bore).tube.visible:
+   q.model.visible=q.e.r.bore?!!hillside.get(q.e.r.bore)?.tube.visible:
     q.e.r.tunnel?group.visible:!core||!!nearest&&(q.x-nearest.x)*nearest.dx+(q.z-nearest.z)*nearest.dz<0
   }
   return under

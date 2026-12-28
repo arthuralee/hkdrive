@@ -52,7 +52,21 @@ assert.ok(Math.abs(p.steer)<.04,'Steering recentres after key release')
 for(const spec of fleet){
   for(const speed of [4,-4]){
     const r=turningRadius(speed,spec)
-    assert(Math.abs(r-spec.turnRadius)<.03,spec.id+' radius '+r)
+    if(spec.turnRadius)assert(Math.abs(r-spec.turnRadius)<.03)
+    else {
+      const radius=spec.wheelbase/Math.tan(spec.steer/(1+4*.046))
+      assert(Math.abs(r-Math.hypot(radius+spec.track,spec.front))<.06,spec.id+' parking radius '+r)
+    }
+  }
+  for(const kph of [50,80,110]){
+    const v=kph/3.6,base=spec.len>6?5.8:spec.id==='sport'?11:9.7
+    const atSpeed=player(spec)
+    atSpeed.steer=1
+    atSpeed.v=v
+    advance(atSpeed,dt,1,false,false,false)
+    const radius=atSpeed.v*dt/atSpeed.ang,prior=v*v/base
+    assert(radius<prior*.8&&radius>prior*.6,spec.id+' '+kph+' km/h '+radius)
+    if(spec.id==='taxi')console.log(kph+' km/h, taxi centre radius',prior.toFixed(1),'→',radius.toFixed(1))
   }
   const car=player(spec)
   car.v=20

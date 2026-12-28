@@ -1,25 +1,96 @@
 // Metres above HKPD. Match the same NW–SE split as the rendered terrain.
-let grid
+let grid, regionalGrid, coreDelta, regionalCore
 export let terrainVersion=0
 const width=1521, rows=1401
+const core={minX:-5800,maxX:9400,minZ:-3000,maxZ:11000}
+export const regionalTerrainBounds=Object.freeze({
+ minX:-36000,maxX:26000,minZ:-27700,maxZ:13000,step:20,
+})
+const regionalWidth=1+(regionalTerrainBounds.maxX-regionalTerrainBounds.minX)/regionalTerrainBounds.step
+const regionalRows=1+(regionalTerrainBounds.maxZ-regionalTerrainBounds.minZ)/regionalTerrainBounds.step
+const transition=200
+
+export function setRegionalTerrain(samples){
+ const regionalSize=regionalWidth*regionalRows
+ if(samples.length!==regionalSize&&samples.length!==regionalSize+width*rows){
+  throw new Error('Invalid regional elevation grid')
+ }
+ regionalGrid=samples.subarray(0,regionalSize)
+ coreDelta=samples.length>regionalSize?samples.subarray(regionalSize):null
+ updateCore()
+ terrainVersion++
+}
 export function setTerrain(samples){
  if(samples.length!==width*rows)throw new Error('Invalid Hong Kong elevation grid')
  grid=samples
  terrainVersion++
+ preserveJunctions(grid)
+ updateCore()
+}
+
+function updateCore(){
+ regionalCore=grid&&coreDelta?grid.map((height,index)=>height+coreDelta[index]):null
+}
+
+function preserveJunctions(samples){
  // Preserve the road at the Tim Wa and Legislative Council junctions.
  for(let x=-520;x<=-310;x+=10)for(let z=3020;z<=3100;z+=10){
   const distance=Math.abs(z-(3063+(x+415)*.104))
   const taper=Math.max(0,Math.min(1,(34-distance)/17))
   const along=Math.min(1,(x+520)/80,(-310-x)/80)
   const i=(z+3000)/10*width+(x+5800)/10
-  grid[i]=Math.round(grid[i]+(75-grid[i])*taper*along*along*(3-2*along))
+  samples[i]=Math.round(samples[i]+(75-samples[i])*taper*along*along*(3-2*along))
  }
 }
+function interpolate(u,v,samples,stride,lastRow){
+ const i=Math.min(Math.floor(u),stride-2),j=Math.min(Math.floor(v),lastRow-1)
+ const k=j*stride+i,tx=u-i,tz=v-j,a=samples[k],d=samples[k+stride+1]
+ if(tx>=tz){const b=samples[k+1];return (a+(b-a)*tx+(d-b)*tz)}
+ const c=samples[k+stride];return (a+(c-a)*tz+(d-c)*tx)
+}
+
+function coreHeight(x,z){
+ return interpolate((x-core.minX)*.1,(z-core.minZ)*.1,regionalCore||grid,width,rows-1)*.02
+}
+
+function regionalHeight(x,z){
+ const {minX,minZ,step}=regionalTerrainBounds
+ return interpolate((x-minX)/step,(z-minZ)/step,regionalGrid,regionalWidth,regionalRows-1)*.04
+}
+
+function clamp(value,min,max){return Math.max(min,Math.min(value,max))}
+
+function transitionHeight(x,z){
+ const bx=clamp(x,core.minX,core.maxX),bz=clamp(z,core.minZ,core.maxZ)
+ const distance=Math.max(Math.abs(x-bx),Math.abs(z-bz))
+ if(!distance)return coreHeight(x,z)
+ const regional=regionalHeight(x,z)
+ if(distance>=transition)return regional
+ const fade=1-distance/transition
+ const correction=coreHeight(bx,bz)-regionalHeight(bx,bz)
+ return regional+correction*fade*fade*(3-2*fade)
+}
+
 export function height(x,z){
- if(!grid)return 0
- const u=(x+5800)*.1,v=(z+3000)*.1,i=Math.floor(u),j=Math.floor(v)
- if(i<0||i>=width-1||j<0||j>=rows-1)return 0
- const k=j*width+i,tx=u-i,tz=v-j,a=grid[k],d=grid[k+width+1]
- if(tx>=tz){const b=grid[k+1];return (a+(b-a)*tx+(d-b)*tz)*.02}
- const c=grid[k+width];return (a+(c-a)*tz+(d-c)*tx)*.02
+ const beyondCore=Math.max(core.minX-x,x-core.maxX,core.minZ-z,z-core.maxZ)
+ if(grid&&beyondCore<=0){
+  if(!regionalGrid&&(x===core.maxX||z===core.maxZ))return 0
+  return coreHeight(x,z)
+ }
+ if(!regionalGrid)return 0
+ const {minX,maxX,minZ,maxZ}=regionalTerrainBounds
+ if(x<minX||x>maxX||z<minZ||z>maxZ)return 0
+ if(!grid||beyondCore>=transition)return regionalHeight(x,z)
+
+ // Use the fine grid along the join so the rendered triangles and contact
+ // surface share the legacy 10 m edge profile.
+ const i=Math.floor(x*.1)*10,j=Math.floor(z*.1)*10
+ const u=(x-i)*.1,v=(z-j)*.1
+ const a=transitionHeight(i,j),d=transitionHeight(i+10,j+10)
+ if(u>=v){
+  const b=transitionHeight(i+10,j)
+  return a+(b-a)*u+(d-b)*v
+ }
+ const c=transitionHeight(i,j+10)
+ return a+(c-a)*v+(d-c)*u
 }

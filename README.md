@@ -1,6 +1,6 @@
 # Hong Kong Drive 香港
 
-A browser-based free drive on an OpenStreetMap road network on Hong Kong Island, Ap Lei Chau and in central Kowloon, linked by the Cross-Harbour Tunnel and the Eastern and Western Harbour crossings. The local origin is 114.17° E, 22.31° N. X increases eastward, Z southward, one world unit per metre. The graph contains 832.31 km of mapped carriageways and 1,281 distinct English street names.
+A browser-based free drive on an OpenStreetMap road network on Hong Kong Island, Ap Lei Chau, Kowloon and the road-connected New Territories including Lantau, linked by the Cross-Harbour Tunnel and the Eastern and Western Harbour crossings. The local origin is 114.17° E, 22.31° N. X increases eastward, Z southward, one world unit per metre. The combined graph contains about 3,919 km of mapped carriageways.
 
 ## Running the game
 
@@ -10,11 +10,11 @@ The red Toyota Crown taxi is the default. Press V or use the vehicle menu to swi
 
 WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. The first four HK Island stops give direct access to Harcourt Road Flyover, Cotton Tree Drive, Magazine Gap Road and the Tamar underpass. Use ?drive=Harcourt, ?drive=CottonTree, ?drive=MagazineGap or ?drive=Tamar for direct starts. The pause menu changes the time of day. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, hold the pedals and steering controls together.
 
-Use the map’s HK Island and Kowloon tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
+Use the map’s HK Island, Kowloon and New Territories tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. The default start is Hennessy Road by SOGO. Street search supports English and Traditional Chinese.
 
 ## Places, pedestrians and traffic
 
-Map → Places lists 139 destinations. The same markers appear on the radar. Search by English or Chinese name, category, or approach street. Each marker has a separate roadside destination on the connected network. A dotted line indicates the final offset. Use `?sight=Hong%20Kong%20Observation%20Wheel&to=Hong%20Kong%20Space%20Museum` for a cross-harbour example. Press the accelerator to leave the opening view. The seven new 3D models are fixed landmarks, including a stationary wheel.
+Map → Places lists 176 destinations. The same markers appear on the radar. Search by English or Chinese name, category, or approach street. Each marker has a separate roadside destination on the connected network. A dotted line indicates the final offset. Use `?sight=Hong%20Kong%20Observation%20Wheel&to=Hong%20Kong%20Space%20Museum` for a cross-harbour example. Press the accelerator to leave the opening view. The seven new 3D models are fixed landmarks, including a stationary wheel.
 
 The pause menu saves the traffic percentage locally. Use `?vehicle=sport&traffic=0` for an empty-road test. The full setting estimates busy-hour vehicle density from the [2025 Annual Traffic Census](https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf), [Central cordon weekday pattern](https://atc.td.gov.hk/2024/screenline/HongKongInternalCordon.pdf) and [journey speeds](https://www.td.gov.hk/mini_site/atd/2025/en/section5-17.html). Seven named corridors use representative two-way counts. Other streets use road class and lane count. The estimate uses a fixed 6.6% hour and a local cap of 105 vehicles. Changing the lighting does not change the traffic period.
 
@@ -72,11 +72,32 @@ The build copies the seven PCM samples from `sfx/`. The optional audio regressio
 
 ## Driving physics
 
+The taxi's low-speed outside front tyre radius is 5.1 m. All vehicles use their earlier low-speed steering. Steering assistance increases progressively from 28 to 50 km/h. It raises the cornering limit by 40% for cars and 47% for the buses while preserving the wet-road and braking reductions. This is a gameplay aid.
+
 You can drive across open sidewalks, grass and low dividers. The tyres sample map heights and cast rays against nearby meshes, with four suspension patches for lift, pitch and roll. The car body tests for contact against the triangles of solid scenery at increments of at most 14 cm. Low objects can clear the bumper. Structural walls and bridge barriers block motion. Light poles, signs, roadside fences and similar fixtures fall away on impact, consuming some momentum. Tree contact uses the same trunk geometry as the visible model. The tunnel has a separate collision layer. Water recovery returns the vehicle to a lane. GPS and normal traffic follow the directed graph.
 
 Cars, taxis and buses respond to impacts. Sustained throttle can push lighter traffic, and hitting a corner can turn the other vehicle. After sliding to a low speed, vehicles try to rejoin a nearby lane. Press F for impact sounds. A body mesh intersection triggers vehicle impacts. The impulse response uses approximate weights and rectangular footprints in the horizontal plane. Player bodywork deforms on impact and can be restored in the garage.
 
 Run `node contact-check.mjs`, `node median-check.mjs`, `node impacts-check.mjs` and `node traffic-check.mjs` for surface, impulse, and traffic integration checks.
+
+## Regional data
+
+Use `/?start=Sha%20Tin&to=Hong%20Kong%20International%20Airport` for an inter-district drive. Run `node regional-check.mjs` to check routes in both directions to the 51 additional starts and 37 additional destinations. Run `node regional-scene-check.mjs` for the CPU geometry test. The original city checks load the original data separately.
+
+The files under `regional/` are bundled by the normal build. The runtime keeps the 200 m surface tiles compressed until needed. It streams nearby bridge, tunnel and skyline geometry. The regional road additions exclude disconnected roads, most service roads, private roads and ferry-only islands. The 20 m terrain samples come from the Lands Department 5 m DTM. Bridge and tunnel grades in the expansion are estimates derived from terrain, layers and connecting roads. The four cable-supported bridges use OSM support locations. Only mapped footways on pavements and mapped tree points are used for regional street life.
+
+To regenerate the expansion from the Hong Kong extract and Lands Department archive, install osmium, Shapely 2, NumPy, SciPy and pyproj. Clear the parent directory's cached `region-ways.ndjson` when switching PBF snapshots. Run from the checkout with the source files in the parent directory.
+
+```sh
+python3 tools/regional-roads.py ../hk.pbf
+python3 tools/regional-land.py ../hk.pbf ../land.json
+python3 tools/regional-terrain.py ../dtm.zip --roads ../regions.json --core-data data.json
+node tools/regional-levels.mjs
+python3 tools/regional-scenery.py --buildings
+python3 tools/regional-scenery.py
+python3 tools/regional-paths.py ../hk.pbf
+npm run build
+```
 
 ## What is mapped
 
