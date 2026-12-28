@@ -1,3 +1,7 @@
+import {lightRail} from './light-rail.js'
+import {regionalCanopy} from './regional-canopy.js'
+import {regionalItinerary,regionalJourneys} from './regional-journeys.js'
+import {regionalStops,surveyEye,approach} from './regional-cameras.js'
 import {buildingClearance} from './building-clearance.js'
 import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
@@ -43,7 +47,7 @@ import {surface,foliage,environment} from './world.js'
 import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
-const roadMode=new URLSearchParams(location.search).get('review')==='roads'
+const roadMode=['roads','regional'].includes(new URLSearchParams(location.search).get('review'))
 const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
 async function main(){
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -112,6 +116,7 @@ async function main(){
  await step('Loading Kowloon and the New Territories…')
  await regionalMap(data)
  const net=network(data)
+ core.roads=data.roads.filter(r=>!r.regional)
  registerNetwork(core,net)
  const median=medianSurface(net,data)
  const signals=[]
@@ -151,9 +156,13 @@ async function main(){
  const tubeStart=driveKey==='aberdeen-south'?'Aberdeen Tunnel (Wan Chai entrance)':
   driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
  const journeyIndex=Number(query.get('journey'))-1
- const trip=journeys[journeyIndex]?itinerary(net,journeyIndex):null
+ const regionalIndex=Number(query.get('regional-journey'))-1
+ const survey=regionalStops(net)
+ const cameraStops=stops.concat(survey)
+ const drivePhoto=survey.find(s=>s.profile.id===query.get('region-road'))
+ const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
- const spawn=(roadMode&&stops[(await gallery).current()])||trip?.start||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
+ const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
   findSight(net,query.get('sight'))||locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
   const {name,x,z}=spawn.poi
@@ -175,8 +184,8 @@ async function main(){
  await step('Laying tramlines…')
  const detailedRoads=roadside(world,core,stops)
  const viaducts=streetDetails(world,core,stops,net,true)
- const regionalSpans=regionalDecks(world,data,net)
- viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z)
+ const regionalSpans=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
+ viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z);canopy(spawn.x,spawn.z);lrt(spawn.x,spawn.z)
  const tram=trams(world,core,net)
  const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
  await step('Building the skyline…')
@@ -271,7 +280,7 @@ async function main(){
   if(scenic)rain(!!scenic.rain)
   photoPitch=(n.profile?.pitch||2)*Math.PI/180
   refreshContact=true;photoAngle=n.profile?wrap((n.profile.viewHeading??n.profile.heading)*Math.PI/180-p.ang):null
-  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
   ui?.showPhoto(n)
   ui?.update(n,0)
  }
@@ -282,7 +291,7 @@ async function main(){
  }
  function cam(){scenic=null;photoAngle=null;view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera',player.spec.len>6?'Cab camera':'Bonnet camera','High chase camera'][view])}
  function reset(){warp(atLevel(net,player,near.e,net.driveable(player.x,player.z,near.e))||near);change('');tell('Back on the road')}
- ui=createUI(data,net,player,warp,change,stops)
+ ui=createUI(data,net,player,warp,change,cameraStops)
  warp(spawn);soundIcon(false)
  if(query.has('time'))lighting(query.get('time'))
  rain(query.has('weather')?query.get('weather')==='rain':!!player.rain)
@@ -414,7 +423,7 @@ async function main(){
    camera.position.x+=jolt*.6*Math.cos((sim-lastCrash)*69)
    jolt*=Math.exp(-dt*10)
   }
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
   if(!scenic||!query.has('review')){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
@@ -487,10 +496,9 @@ async function main(){
   if(roadMode){
    // Use the same active world and renderer as driving. Complete streamed
    // tiles first so the result is independent of scroll speed and order.
-   return (await gallery).connect(stops,(stop,view,size)=>{
+   return (await gallery).connect(cameraStops,(stop,view,size)=>{
     const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2)))
-    const x=pos.x+(view.east??0),z=pos.z+(view.south??0)
-    const y=(view.east!=null?height(x,z):floorFor(stop.e)(x,z))+view.elevation
+    const [x,y,z]=surveyEye(stop,pos,view,height,floorFor(stop.e))
     const angle=view.heading*Math.PI/180
     view.eye=[x,y,z]
     view.aim=[x+15*Math.sin(angle),y+15*Math.tan(view.pitch*Math.PI/180),z-15*Math.cos(angle)]

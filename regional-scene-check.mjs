@@ -1,3 +1,5 @@
+import {regionalCanopy} from './regional-canopy.js'
+import {lightRail} from './light-rail.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
 import {islandFootbridges} from './match-island.js'
@@ -37,6 +39,7 @@ const log=(label)=>console.log(label,performance.now().toFixed(),Math.round(proc
 await regionalMap(data,url=>readFileSync('dist/'+url))
 log('loaded')
 const net=network(data),stops=photoStops(net)
+core.roads=data.roads.filter(r=>!r.regional)
 registerNetwork(core,net)
 log('network')
 // Geometry smoke test without a GPU. No image assertions use this mock canvas.
@@ -62,14 +65,14 @@ log("city")
 const cross=crossing(scene,data,net),hero=makePlayerVehicle('taxi'),surfaceAt=medianSurface(net,data),collisions=contactWorld(scene,hero,surfaceAt)
 
 log('tunnel')
-const decks=regionalDecks(world,data,net)
-for(const start of [places[0],...regionStarts]){
+const decks=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
+if(!process.argv.includes("--photos"))for(const start of [places[0],...regionStarts]){
  const {e,t}=locate(net,start)
  const driver={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),e}
  equip(driver,fleet[0])
  const {x,z}=driver
  skyline(x,z)
- cross({x,z,ang:e.ang},{e},world,{cars:[]});ground(x,z);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z);decks(x,z);streets(x,z,0,Infinity);city.update(x,z,5)
+ cross({x,z,ang:e.ang},{e},world,{cars:[]});ground(x,z);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z);decks(x,z);canopy(x,z);lrt(x,z);streets(x,z,0,Infinity);city.update(x,z,5)
  collisions.refresh(x,z,false,true,e,Infinity)
  assert(!collisions.blocked(driver,x,z,driver.ang,false),start[0]+" blocks the taxi")
  log(start[0])
@@ -82,4 +85,34 @@ for(const name of ['Lion Rock Tunnel','Cheung Tsing Tunnel','Tuen Mun – Chek L
  assert(cross(pose,{e},world,{cars:[]}))
  assert(scene.children.find(o=>o.name===e.r.bore)?.visible)
  log(name)
+}
+import {regionalStops,surveyEye} from './regional-cameras.js'
+import {height} from './elevation.js'
+import {floorFor} from './decks.js'
+import {cameraFor} from './road-review.js'
+if(process.argv.includes('--photos')){
+ const survey=regionalStops(net)
+ assert.equal(stops.length,83)
+ for(const stop of survey){
+  const {e,t,profile:p}=stop
+  const pos=net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2)))
+  const {x,z}=pos,view=cameraFor(p,p),eye=surveyEye(stop,pos,view,height,floorFor(e))
+  assert(eye.every(Number.isFinite)&&Number.isFinite(view.fov))
+  ground(x,z);green(x,z);viaducts(x,z);decks(x,z);canopy(x,z);lrt(x,z);streets(x,z,0,Infinity);city.update(x,z,Infinity)
+  cross({x,z,ang:e.ang},{e},world,{cars:[]});world.visible=true
+  world.updateMatrixWorld(true)
+  const meshes=[]
+  scene.traverseVisible(o=>{if(o.isMesh)meshes.push(o)})
+  assert(meshes.length>0,"No visible geometry for "+p.id)
+  const folder=process.argv.find(v=>v.startsWith("--depth="))?.slice(8)
+  if(folder)(await import("./survey-depth.mjs")).depthPreview(p,eye,view,meshes,folder)
+  const hits=[]
+  for(const yaw of [-15,0,15]){
+   const angle=(view.heading+yaw)*Math.PI/180
+   const ray=new T.Raycaster(new T.Vector3(...eye),new T.Vector3(Math.sin(angle),Math.tan(view.pitch*Math.PI/180),-Math.cos(angle)).normalize(),.05,4)
+   const hit=ray.intersectObjects(meshes,false)[0]
+   if(hit)hits.push([yaw,+hit.distance.toFixed(2),hit.object.name])
+  }
+  console.log('PHOTO',p.id,JSON.stringify(hits))
+ }
 }

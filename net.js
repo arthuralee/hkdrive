@@ -1,3 +1,4 @@
+import {fitCrossings,pakShekAu} from './crossing-fit.js'
 import {registerNetwork} from './ramp-openings.js'
 import {fitRamps} from './ramp-grade.js'
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
@@ -19,7 +20,9 @@ function separateQueensway(r){
   return [x-.36*shift,z+.933*shift]
  })
 }
-export function network(data){
+export function network(data,raw=false){
+ if(raw!==true)pakShekAu(data)
+ if(!raw)fitCrossings(data)
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
  for(const [a,b,r] of data.bans){

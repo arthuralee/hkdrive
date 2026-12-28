@@ -144,6 +144,8 @@ export function atLevel(net,p,from,edges,previous){
  const direction=travel>.01?Math.atan2(vx,-vz):p.ang
  const navigating=from.r.deck||edges.some(e=>e.r.deck&&deckFloor(e,x,z)!==undefined)
  const moving=navigating&&direction!=null
+ const forward=navigating?net.options(from):[]
+ const remaining=from.len-((x-from.a.x)*from.dx+(z-from.a.z)*from.dz)
  let cost=Infinity,result
  for(const e of edges){
   const q=net.nearest(p.x,p.z,p.ang,null,[e])
@@ -154,6 +156,12 @@ export function atLevel(net,p,from,edges,previous){
   const delta=stacked?Math.abs((deck??floorFor(q.e)(x,z))-y):0
   const heading=1-Math.cos(p.ang-q.e.ang)
   const link=(e.a===from.a||e.a===from.b||e.b===from.a||e.b===from.b)
+  const joins=forward.includes(q.e)
+  // Hold the incoming road until the car reaches a fork. A nearby
+  // outgoing deck can overlap the end of an approach before its grade
+  // begins to diverge from the surface branch.
+  if(fromDeck!==undefined&&remaining>.02&&forward.length>1&&joins&&q.e.r!==from.r&&
+     Math.cos(p.ang-from.ang)>.999&&q.t<.7)continue
   // Even roads that share an endpoint can be many metres apart at the
   // other end. A connection in the graph is not evidence of local contact.
   const adjoiningDeck=from.r.deck&&e.r.deck&&link&&deck!==undefined&&typeof fromDeck!=='number'
@@ -188,7 +196,13 @@ export function atLevel(net,p,from,edges,previous){
   const lateral=navigating?Math.max(q.d*.15,q.d-e.r.w/2+1):q.d
   const diverging=travel>.01&&fromDeck!==undefined&&from.a.out.length>1&&from.a===e.a
   const held=from.r===e.r&&deck!==undefined?1.3:0
-  const score=diverging&&deck!==undefined?course+lateral+.5*delta:course+lateral-held+(adjoiningDeck||link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading+drift+footprint+weave+smooth-(link?.12:0)-(continuity?2.05:0)
+  // Keep a straight connection where independently surveyed roads touch
+  // at grade. At a split, use the heading to break a tie when lateral
+  // movement through the join saturates the course penalty.
+  const aligned=forward.length===1?heading<.04:course>=7&&heading<.015
+  const follows=joins&&aligned&&remaining<.65&&
+   (deck!==undefined||(!q.e.r.deck&&q.d<q.e.r.w/2))&&delta<.45
+  const score=diverging&&deck!==undefined?course+lateral+.5*delta:course+lateral-held-(follows?3:0)+(adjoiningDeck||link&&continuity?0:Math.min(2.6,delta*2.8))+2.35*heading+drift+footprint+weave+smooth-(link?.12:0)-(continuity?2.05:0)
   if(score<cost){result=q;cost=score}
  }
  return result
@@ -206,7 +220,7 @@ function deckMaterials(world){
 
 const regionalTileSize=260
 
-function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit){
+function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit,geometryAudit){
  const streamed=Boolean(spanGroups)
  const abutments=regional?null:deckAbutments(data,net,joints,roadY)
  const tiles=new Map(),C=new T.Color(),size=regional?regionalTileSize:185
@@ -230,6 +244,8 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    if(!length)continue
    const cx=(x+X)/2,cz=(z+Z)/2
    const parts=group(cx,cz)
+   const starts=geometryAudit&&parts.map(part=>part.length)
+   let complete=false
    const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
    const pt=deckSpan(r,i,section)
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
@@ -250,7 +266,9 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    }
    function quad(k,a,b,c,d,color){
     C.setHex(color)
+    const delayed=geometryAudit&&complete?parts.map(part=>part.length):null
     for(const p of [a,b,c,c,d,a])push(k,p)
+    if(delayed)geometryAudit(r,i,parts,delayed,parts[2].length)
    }
    // Always extrude the actual wearing surface, even through a gap in
    // the crash barrier. Carry the parametric edge through terrain splits
@@ -297,7 +315,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
     })
    }
    abutments?.span(r,i,pt,length,around,quad)
-   const depth=Math.max(.12,Math.min(1.1,clear*.29))
+   const depth=Math.max(.12,Math.min(.78,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
    // Only open a parapet where another drivable surface actually reaches
    // the edge at this level. A parallel ground road is not a slip lane.
@@ -393,6 +411,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    }
    for(const {offset,style} of boundaries)mark(offset,.13,style,white)
    // Cable-supported main spans have no repeated concrete piers.
+   const pierStart=parts[2].length
    const suspended=regional&&/^(Tsing Ma|Stonecutters|Kap Shui Mun|Ting Kau) Bridge$/.test(r.en)
    if(!suspended&&clear>3.6&&traveled%29<length&&!conflict(cx,cz,1.9,true)){
     const low=height(cx,cz)-.24
@@ -403,6 +422,8 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
      quad(2,q(j,top,.86),q(j+1,top,.86),q(j+1,cy-depth+.35,1.64),q(j,cy-depth+.35,1.64),0xaaa9a4)
     }
    }
+   geometryAudit?.(r,i,parts,starts,pierStart)
+   complete=true
    if(slabAudit)slabAudit(r,i,parts[0],topStart,parts[6],slabStart)
    audit?.span?.(r,i,parts[2],beamStart)
   }
@@ -437,7 +458,7 @@ export function carriageways(world,data,net,audit){
  }}
 }
 
-export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=null){
+export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=null,geometryAudit=null){
  const size=regional?regionalTileSize:140,active=new Map(),tiles=new Map(),coverage=new Map()
  const key=(x,z)=>x+','+z
  const cell=p=>Math.floor(p/size)
@@ -470,7 +491,7 @@ export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=
  function build(owner){
   materials??=deckMaterials(world)
   joints??=deckJoints(net)
-  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),audit,regional,slabAudit))
+  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),audit,regional,slabAudit,geometryAudit))
  }
  function update(x,z){
   if(!tiles.size)return

@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 const data={}
 for(const name of ['slab','terrain','rails','tubes','buildings','cheung','support','barrier']){
- data[name]=JSON.parse(readFileSync('../'+name+'24.json'))
+ data[name]=JSON.parse(readFileSync('../'+name+(process.argv[2]||'25')+'.json'))
 }
 const {slab,terrain,rails,cheung,buildings,support,tubes,barrier}=data
 const total=(obj,key)=>obj.core[key]+obj.regional[key]

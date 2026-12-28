@@ -28,7 +28,7 @@ export async function report(cards,progress,signal){
  <details open><summary>Road index</summary><nav>${cards.map(({row:r})=>'<a href="#road-'+r.id+'">'+r.id+' · '+html(r.road)+'</a>').join('')}</nav></details></header>`]
  for(const [i,{row:r,result}] of cards.entries()){
   signal.throwIfAborted()
-  const [photo,frame]=await Promise.all(['road-photos/'+r.id+'.webp',result.src].map(async url=>{
+  const [photo,frame]=await Promise.all([r.image??('road-photos/'+r.id+'.webp'),result.src].map(async url=>{
    const res=await fetch(url,{signal})
    if(!res.ok)throw Error('Photo unavailable for '+r.road)
    const blob=await res.blob()

@@ -456,7 +456,7 @@ function roadIndex(roads) {
     if (road.tunnel) continue;
     const points = road.p || [];
     const width = Math.max(2, Number(road.w) || 6);
-    const profile = profileFor(road.en);
+    const profile = profileFor(road.en, road);
     const limitedAccess = /^(motorway|trunk_link|motorway_link)$/.test(road.kind)
       || /\b(Bypass|Tunnel|Highway|Expressway|Corridor)\b/.test(road.en || '');
     for (let i = 1; i < points.length; i++) {

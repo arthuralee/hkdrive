@@ -238,7 +238,7 @@ export function createUI(data,net,player,warp,change,stops){
   const a=$(id)
   const comparison=$(id==='photoLink'?'compareSelection':'compareRoad')
   comparison.hidden=p.index==null
-  comparison.href='?review=roads#'+(p.index+1)
+  comparison.href=(p.regional?'?review=regional#':'?review=roads#')+(p.index+1)
   a.href=p.url
   a.textContent=(p.photo?'View source photo '+p.photo:'View source photo')+' ↗'
  }

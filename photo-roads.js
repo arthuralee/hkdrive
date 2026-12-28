@@ -1,3 +1,4 @@
+import {regionalStyles,regionalStyle} from './regional-styles.js'
 import kowloon from './photos-kowloon.js'
 import island from './photos-island.js'
 import south from './photos-south.js'
@@ -11,14 +12,14 @@ export const profiles=[...kowloon,...island,...south,...surveys].map((p,index)=>
  accentColor:parseInt(p.accent.slice(1),16)
 }))
 const lookup=new Map(profiles.map(p=>[p.road,p]))
-export const profileFor=name=>lookup.get(name)
+export const profileFor=(name,road)=>(road&&regionalStyle(road))||lookup.get(name)
 
 // The nearby streets share a palette and small facade details. Keep
 // photograph-specific structures and signs on their surveyed corridor.
 const districtDetails=new Set(['ac','awnings','balconies','bands','blades','fins','louvers','stone'])
 const districtCell=280
 const districts=new Map()
-for(const profile of profiles){
+for(const profile of [...profiles,...regionalStyles]){
  if(profile.style==='express'||profile.style==='industrial')continue
  const terrain=profile.style==='mountain'||profile.style==='coastal'
  const reach=profile.reach??(terrain?610:380)

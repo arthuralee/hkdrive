@@ -61,7 +61,7 @@ for(const r of data.roads.filter(r=>r.tunnel&&r.en==='Cheung Tsing Tunnel')){
   }
  }
 }
-writeFileSync('../cheung24.json',JSON.stringify(report,null,2))
+writeFileSync(process.argv[2]||'../cheung24.json',JSON.stringify(report,null,2))
 console.log({...report,failures:report.failures.length},report.failures.slice(0,3))
 assert.equal(report.mouths,4)
 assert(report.maxSeam<.09)

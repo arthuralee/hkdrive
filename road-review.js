@@ -1,9 +1,11 @@
+import {regionalPhotos} from './regional-photos.js'
 import {tripod} from './road-cameras.js'
 import {report} from './road-report.js'
 // A photographic field of view depends on the image diagonal, including
 // portrait orientation. Extremely long lenses need a wider view to see a
 // useful portion of the road from a playable lane.
 export function cameraFor(row,profile){
+ if(profile.regional)return {heading:profile.heading,elevation:profile.elevation,pitch:profile.pitch,fov:profile.fov,time:'day',rain:false}
  const ratio=row.width/row.height
  const focal=row.lens||25
  const vertical=360/Math.PI*Math.atan(43.27/(2*focal*Math.hypot(1,ratio)))
@@ -36,9 +38,14 @@ export async function startReview(){
  css.rel='stylesheet';css.href='road-review.css'
  const styles=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject})
  document.head.append(css)
- const [catalog]=await Promise.all([fetch('road-photos/index.json').then(r=>r.json()),styles])
+ const [legacy]=await Promise.all([fetch('road-photos/index.json').then(r=>r.json()),styles])
  // Smaller export batches keep peak WebGL and decoded-image memory down.
  const params=new URLSearchParams(location.search)
+ const regional=params.get('review')==='regional'
+ const catalog=regional?regionalPhotos.map((p,i)=>({
+  ...p,id:i+84,spot:p.district+' · '+p.date,source:p.sourceUrl,credit:p.creator,
+  drive:'?region-road='+encodeURIComponent(p.id),licenses:[{name:p.license,url:p.licenseUrl}]
+ })):legacy
  const part=Number(params.get('part')),ids=new Set((params.get('ids')||'').split(',').map(Number))
  const selection=catalog.filter(r=>ids.has(r.id))
  const rows=selection.length?selection:Number.isInteger(part)&&part>=1&&part<=Math.ceil(catalog.length/21)?catalog.slice((part-1)*21,part*21):catalog
@@ -51,7 +58,7 @@ export async function startReview(){
  root.innerHTML=`
  <header><div class="bar">
  <a class="logo" href="./" aria-label="Back to Hong Kong Drive"><i></i>Hong Kong Drive</a>
- <h1>Road comparisons</h1>
+ <h1>${regional?"Regional roads":"Road comparisons"}</h1>
  <button class="find" aria-haspopup="dialog">${search}Find a road</button>
  <div class="layouts" role="group" aria-label="Comparison layout">
  <button data-layout="pair" aria-pressed="true" aria-label="Side by side">${side}<span>Side by side</span></button>
@@ -63,7 +70,7 @@ export async function startReview(){
  </div><div class="progress"></div></header>
  <div class="job" hidden><span aria-live="polite"></span><a hidden download="Hong-Kong-Drive-${rows[0].id}-${rows.at(-1).id}-roads.html">Save HTML</a><button>Cancel</button></div>
  <section></section>
- <footer>Views use either a dedicated camera or a nearby driving lane. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
+ <footer><a href="regional-audit.html">Regional audit ↗</a> · <a href="?review=${regional?'roads':'regional'}">${regional?'Original road survey':'Kowloon and New Territories survey'} ↗</a> · Views use either a dedicated camera or a nearby driving lane. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
  <dialog aria-label="Find a road"><form method="dialog">${search}<input type="search" placeholder="Search by road, place or number" aria-label="Search by road, place or number" autocomplete="off"><button aria-label="Close search" value="">×</button></form><div class="matches"></div></dialog>`
  const find=s=>root.querySelector(s)
  const list=find('section'),head=find('header'),dialog=find('dialog'),input=find('input'),matches=find('.matches')
@@ -104,9 +111,9 @@ export async function startReview(){
   article.dataset.n=index
   article.innerHTML=`
    <div class="heading"><div><h2><b>${number(row.id)}</b> <span></span><small lang="zh-HK"></small></h2><p></p></div>
-   <a class="drive" href="?road=${encodeURIComponent(row.road)}">${car} Drive here ${arrow}</a></div>
+   <a class="drive" href="${row.drive??('?road='+encodeURIComponent(row.road))}">${car} Drive here ${arrow}</a></div>
    <div class="images">
-    <figure class="real"><img loading="lazy" decoding="async" width="${row.width}" height="${row.height}" src="road-photos/${row.id}.webp"><figcaption>Reference photo</figcaption></figure>
+    <figure class="real"><img loading="lazy" decoding="async" width="${row.width}" height="${row.height}" src="${row.image??('road-photos/'+row.id+'.webp')}"><figcaption>Reference photo</figcaption></figure>
     <figure class="sim"><div class="status">Loading game…</div><img hidden><figcaption>In game</figcaption></figure>
     <input type="range" min="0" max="100" value="50" aria-label="Reveal reference photo">
     <div class="divider">‹ ›</div>
@@ -246,6 +253,7 @@ export async function startReview(){
   cards.forEach((c,i)=>{
    if(c.row.road!==stops[i]?.profile.road)throw Error('Photo profile mismatch at '+c.row.road)
    c.zh.textContent=stops[i].e.r.zh||''
+   if(stops[i].profile.laneView)c.article.querySelector(".sim figcaption").textContent="In game · Reframed"
    c.status.textContent='Preparing view…'
   })
   go(current)

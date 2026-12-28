@@ -971,7 +971,7 @@ function* installLamps(net, furniture) {
     if (road.length < 15 || !(road.main || road.local || road.auto)) continue;
     const major = road.main || road.auto;
     const seed = hash(road.dataId + 214);
-    const profile = profileFor(road.en);
+    const profile = profileFor(road.en, road);
     const detailed = profile?.has('lamps');
     const setback = detailed && ['parapet', 'railing', 'barrier'].some(profile.has) ? 1.18 : .59;
     const interval = (major ? 35 : 55) + seed * 10;
@@ -1030,7 +1030,7 @@ function roadsideRun(net, road, start, end, offset, width, draw) {
 function* profileStreetscape(net, art, furniture, clip) {
   for (const road of net.roads) {
     yield;
-    const profile = profileFor(road.en);
+    const profile = profileFor(road.en, road);
     if (!profile || road.length < 8 || road.kind.endsWith('_link')) continue;
     const climb = road.kind==='secondary' && (road.en==='Peak Road'||road.en==='Magazine Gap Road');
     const parapet = profile.has('parapet');

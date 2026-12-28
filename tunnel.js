@@ -224,17 +224,21 @@ export function buildCrossing(scene,data,net){
     Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
   })
   if(!under&&!world.userData.entrance&&stream){
-   for(const [id,{tube,portals}] of hillside){
-    if(!id.startsWith?.('region-'))continue
-    const end=portals.find(end=>{
-     const x=end.x-p.x,z=end.z-p.z,along=x*end.dx+z*end.dz
-     return along>=0&&along<75&&Math.abs(x*end.dz-z*end.dx)<10&&
-      Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
-    })
-    if(end){
-     world.userData.entrance={end,tube,id,width:1.22+(net.nodes.get(end.x+','+end.z)?.out.find(e=>e.r.bore===id)?.r.w||8)}
-     break
-    }
+   let best=Infinity
+   for(const [id,{tube,portals}] of hillside)for(const end of portals){
+    const matches=end.approach===n?.e.r.id
+    // Include restored named tubes when the car is on their surveyed
+    // approach, and choose the matched carriageway at parallel mouths.
+    if(!matches&&!id.startsWith?.('region-'))continue
+    const x=end.x-p.x,z=end.z-p.z,along=x*end.dx+z*end.dz
+    const side=Math.abs(x*end.dz-z*end.dx),facing=Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz
+    if(along<0||along>=75||side>=10||facing<=.55)continue
+    const score=(matches?0:100)+along+2.5*side+4*(1-facing)
+    if(score>=best)continue
+    const edge=net.nodes.get(end.x+','+end.z)?.out.find(e=>e.r.bore===id&&e.dx*end.dx+e.dz*end.dz>.5)
+    if(!edge)continue
+    best=score
+    world.userData.entrance={end,tube,id,width:1.22+(edge?.r.w||8)}
    }
   }
   world.userData.portal=nearest

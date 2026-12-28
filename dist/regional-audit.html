@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regional road audit · Hong Kong Drive</title>
+<style>
+:root{color-scheme:dark;--gold:#ffd153;--ink:#e9f0f6;--dim:#a8b9c8;--line:#2b3947}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1160px;padding:0 5vw 80px;background:#101820;color:var(--ink);font:16px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+nav,.row,.keys{display:flex;align-items:center;gap:10px 22px;flex-wrap:wrap}nav{padding:24px 0;border-bottom:1px solid var(--line)}a{color:var(--gold);text-decoration:none}a:hover{text-decoration:underline}nav a:first-child{margin-right:auto;font-weight:800}
+h1{font-size:clamp(36px,5vw,62px);letter-spacing:-.05em;line-height:1.05;margin:14px 0 18px}h2{margin:56px 0 12px;font-size:28px;letter-spacing:-.035em}
+p{color:var(--dim);max-width:80ch}small,summary,.sub{color:var(--dim);font-size:14px}summary{cursor:pointer;padding:11px 0}
+.kicker{letter-spacing:.18em;color:var(--gold);text-transform:uppercase;font-size:13px;font-weight:800;margin:44px 0 0}
+.keys{margin:25px 0;gap:26px 50px;padding:20px 0;border-block:1px solid var(--line)}strong{display:block;font-size:32px;letter-spacing:-.04em;line-height:1.2}
+table{width:100%;border-collapse:collapse}th,td{padding:11px 5px;text-align:right;border-bottom:1px solid var(--line)}th{font-size:14px;color:var(--dim)}td:first-child,th:first-child{text-align:left}
+input,select,button{font:inherit;color:var(--ink);background:#192632;padding:10px 14px;border:1px solid #455767;border-radius:6px;max-width:100%}button{cursor:pointer}button:hover{color:var(--gold)}
+details{border-bottom:1px solid var(--line)}.trip,.entry{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:15px 0;border-bottom:1px solid var(--line)}.trip details{grid-column:1/-1;border:0}.trip a{align-self:start}.warn{color:#ffca8b}.ok{color:#8cdfc7}.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(222px,1fr));gap:28px 15px;margin-top:24px}.photos img{width:100%;aspect-ratio:1.65;object-fit:cover;background:#23323e;border-radius:4px}.photos small a{color:var(--dim)}.photos small{display:block}.photos b{line-height:1.3;display:block;margin:4px 0}
+@media(max-width:550px){.keys{display:grid;grid-template-columns:1fr 1fr;gap:18px}.trip,.entry{font-size:15px}.photos{grid-template-columns:1fr 1fr}.photos small{font-size:12px}nav{font-size:14px}nav a:first-child{width:100%}table{font-size:14px}h2{font-size:25px}}
+</style></head><body>
+<nav><a href="./">/// &nbsp; Hong Kong Drive</a><a href="#clearance">Clearance</a><a href="#routes">GPS routes</a><a href="#photos">Photo survey</a><a href="structure-audit.html">Structure tests ↗</a></nav>
+<p class="kicker">Kowloon · New Territories · Lantau</p><h1>Regional road audit</h1>
+<p>Compare the expanded map with street photography, replay a route, or drive up to a flagged crossing. Flyover checks cover the original map too.</p>
+<div class="keys" id="counts">Loading measurements…</div>
+<h2 id="clearance">Under the flyovers</h2>
+<p>At each crossing of two road centerlines, the test checks for 5.7 m between driving surfaces. A separate check tests the modeled structure against a 4.65 m envelope for a double-decker, including 30 cm of margin. The revised heights are inferred from geometry, terrain and nearby road grades.</p>
+<table><thead><tr><th>Measurement</th><th>Before</th><th>Now</th></tr></thead><tbody id="stats"></tbody></table>
+<p id="explain"></p>
+<details><summary>Replay repaired approaches</summary><div id="replays"></div></details>
+<details id="issues"><summary>Inspect remaining overlaps by road</summary><p>These are geometric intersections, including adjacent ramps and portions of forks. Multiple parts can flag one location. The approach opens near the lower road. One-way links and short branches can limit the run-up.</p><input type="search" id="search" placeholder="Road name or way ID" aria-label="Find an overlap"><div id="matches"></div><button id="more">Show more</button></details>
+<h2 id="routes">GPS route tests</h2>
+<p id="traces"></p>
+<p>Contacts count sampled vehicle positions on a fixed lane path. A long scrape can produce many contacts. The tests do not try alternative steering or certify an entire route as passable. Expand any flagged route to inspect individual locations.</p>
+<div class="row"><input type="search" id="filter" placeholder="Search routes and roads" aria-label="Filter GPS routes"><select id="type" aria-label="Route status"><option value="">All routes</option><option value="flag">With contacts</option><option value="clear">No flags</option></select></div>
+<div id="trips"></div>
+<h2 id="photos">Photo survey</h2>
+<p>Open a pair to compare a local copy of the reference with a fresh render from the game. The camera uses the photo geotag or a nearby driving lane. Heights, pitch and some directions are estimates. The report button in the viewer exports side-by-side images.</p>
+<a href="./?review=regional">Open all regional comparisons ↗</a>
+<div class="photos" id="gallery"></div>
+<p><a href="./?review=roads">Original 83 comparisons</a> · <a href="regional-results.json">Measurements</a> · <a href="regional-overlaps.json">Overlap records</a> · <a href="credits.txt">Credits</a></p>
+<script type="module">
+const $=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US'),km=m=>(m/1000).toFixed(1)+' km'
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const {before:b,after:a,routes,photos,rails,support,replays}=await (await fetch('regional-results.json')).json()
+const t=routes.totals
+$('counts').innerHTML=[[n(a.crossings),'crossings'],[km(t.metres),'GPS routes'],[n(t.poses),'route positions'],[photos.length,'photo pairs']].map(([k,l])=>'<div><strong>'+k+'</strong><small>'+l+'</small></div>').join('')
+$('stats').innerHTML=[['Crossing gaps below 5.7 m in the original area',b.core.centerlineBelow5_7,a.core.centerlineBelow5_7],['Crossing gaps below 5.7 m in the expansion',b.regional.centerlineBelow5_7,a.regional.centerlineBelow5_7],['Obstruction groups at centerline crossings',b.central,a.central],['Other overlap groups',b.other,a.other],['Deck spans tested',b.spans,a.spans]].map(([s,x,y])=>'<tr><td>'+s+'</td><td>'+n(x)+'</td><td>'+n(y)+'</td></tr>').join('')
+$('explain').textContent='The wider check includes skew and parallel road edges and forks. Some of these flags may block part of a lane. It excludes '+n(a.shared)+' connected transition groups. The separate support test flagged '+support.failures.length+' groups in '+n(support.core.poses+support.regional.poses)+' taxi and bus positions. The rail test found '+rails.missing+' missing barriers at '+n(rails.rail)+' required stations.'
+function link(id,x,z,label='Approach'){return '<a href="./?underpass='+[id,x,z].join(',')+'">'+label+' ↗</a>'}
+function entry(title,sub,id,x,z){return '<div class="entry"><div>'+esc(title)+'<br><small>'+esc(sub)+'</small></div>'+link(id,x,z)+'</div>'}
+$('replays').innerHTML=replays.map(r=>entry(r.road,'Under '+r.bridge,r.way,r.x,r.z)).join('')
+let records,limit=20
+function show(){
+ const q=$('search').value.toLowerCase()
+ const rows=records.filter(r=>[r.lower,r.lowerName,r.upper,r.upperName,r.kind,r.relation].join(' ').toLowerCase().includes(q))
+ $('matches').innerHTML=rows.slice(0,limit).map(r=>entry((r.lowerName||r.lower)+' / '+(r.upperName||r.upper),r.kind+' · '+r.relation+' · '+r.clearance.toFixed(2)+' m at overlap',r.lower,r.x,r.z)).join('')
+ $('more').hidden=rows.length<=limit
+}
+$('issues').ontoggle=async()=>{if(!records&&$('issues').open){records=await (await fetch('regional-overlaps.json')).json();records.sort((x,y)=>Number(y.nearLowerAxis)-Number(x.nearLowerAxis));show()}}
+$('search').oninput=()=>{limit=20;if(records)show()}
+$('more').onclick=()=>{limit+=20;show()}
+$('traces').textContent=t.routes+' routes sampled at intervals of 1 m or less, including '+t.portals+' tunnel traversals. The audit checks connectivity, selected road level, asphalt coverage, tunnel views and contact with flyover geometry. '+routes.report.filter(r=>r.failures).length+' routes have flags. The fixed paths recorded '+n(t.checks['taxi intersects rail']||0)+' taxi rail contacts, '+n(t.checks['bus intersects rail']||0)+' bus rail contacts and '+n(t.checks['bus intersects abutment']||0)+' bus abutment contacts.'
+function refresh(){
+ const q=$('filter').value.toLowerCase(),type=$('type').value
+ $('trips').innerHTML=routes.report.filter(r=>(!type||(type==='flag')===!!r.failures)&&[r.from,r.to,...r.links.map(l=>l.name)].join(' ').toLowerCase().includes(q)).map(r=>{
+ const hits=routes.observations.filter(o=>o.number===r.number).sort((x,y)=>y.samples-x.samples)
+ return '<section class="trip"><div><b>'+String(r.number).padStart(2,'0')+' &nbsp; '+esc(r.from)+' → '+esc(r.to)+'</b><br><small>'+km(r.metres)+' · '+n(r.poses)+' positions · '+r.portals+' tunnel traversals</small></div><a href="./?regional-journey='+r.number+'">Drive ↗</a>'+(hits.length?'<details><summary class="warn">'+Object.entries(r.checks).map(([k,v])=>esc(k)+' × '+n(v)).join(' · ')+'</summary>'+hits.map(h=>entry((h.road||h.id)+' / '+(h.otherRoad||h.other),km(h.d)+' from start · '+h.why+' × '+h.samples,h.id,h.x,h.z)).join('')+'</details>':'<small class="ok">No flags</small>')+'</section>'
+ }).join('')||'<p>No matching routes.</p>'
+}
+$('type').onchange=$('filter').oninput=refresh;refresh()
+$('gallery').innerHTML=photos.map(p=>'<div><a href="./?review=regional#'+p.index+'"><img loading="lazy" src="'+esc(p.image)+'" alt="'+esc(p.road)+'"><b>'+esc(p.road)+'</b></a><small>'+esc(p.district)+' · <a href="'+esc(p.sourceUrl)+'">'+esc(p.creator)+'</a> · <a href="'+esc(p.licenseUrl)+'">'+esc(p.license)+'</a></small></div>').join('')
+</script></body></html>

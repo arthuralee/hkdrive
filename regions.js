@@ -1,3 +1,4 @@
+import planting from './survey-planting.js'
 import {gunzipSync,strFromU8} from 'fflate'
 import {setRegionalTerrain} from './elevation.js'
 const unpack=bytes=>JSON.parse(strFromU8(gunzipSync(bytes)))
@@ -18,6 +19,7 @@ export async function regionalMap(data,read=download){
  data.buildings=data.buildings.concat(buildings.map(([p,h,type,name])=>({p,h,type,name,regional:true})))
  data.regionalLand=land
  for(const field of ['walkPaths','canopy'])data[field]=(data[field]||[]).concat(paths[field])
+ data.canopy.push(...planting)
  // Leave the surface archive compressed except for a bounded neighbourhood.
  const key=(x,z)=>Math.floor(x/200)+1000*Math.floor(z/200)
  const index=new Map(entries.map(entry=>[key(...entry),entry])),recent=new Map()

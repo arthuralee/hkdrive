@@ -1,3 +1,4 @@
+import {regionalPhotos} from './regional-photos.js'
 import {photoCredits} from './street-photos.js'
 import {setTerrain} from './elevation.js'
 import {planRetail,packRetail} from './retail-data.mjs'
@@ -6,6 +7,7 @@ import fs from 'node:fs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
+fs.cpSync('references/regional/previews','dist/region-photos',{recursive:true})
 fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
 fs.copyFileSync('road-review.css','dist/road-review.css')
 await build({entryPoints:['road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',format:'esm',outfile:'dist/road-review.js'})
@@ -16,7 +18,7 @@ fs.copyFileSync('tools/landsd.csv','dist/landsd.csv')
 fs.cpSync('regional','dist',{recursive:true})
 fs.copyFileSync('terrain.bin','dist/terrain.bin')
 fs.copyFileSync('template.html','dist/index.html')
-for(const file of ["flyovers.html","bridge-report.json","structure-audit.html","structure-results.json"])fs.copyFileSync(file,"dist/"+file)
+for(const file of ["regional-audit.html","regional-results.json","regional-overlaps.json","flyovers.html","bridge-report.json","structure-audit.html","structure-results.json"])fs.copyFileSync(file,"dist/"+file)
 const data=JSON.parse(fs.readFileSync('data.json'))
 const samples=zlib.gunzipSync(fs.readFileSync('terrain.bin'))
 setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
@@ -73,4 +75,8 @@ for(let name of ['three','three-mesh-bvh','fflate','earcut']){
  while(!fs.existsSync(path.join(p,'LICENSE'))&&p!==path.dirname(p))p=path.dirname(p)
  notices+='\n'+name+'\n'+fs.readFileSync(path.join(p,'LICENSE'),'utf8')+'\n'
 }
+notices+='\nRegional road survey photographs via Wikimedia Commons, resized to WebP. Original credits and licences apply to the adapted previews.\n'
+for(const p of regionalPhotos)notices+=p.road+' · '+p.creator+' · '+p.license+' '+p.licenseUrl+'\n'+p.sourceUrl+'\n'
+notices+='\nSurface Light Rail alignments © OpenStreetMap contributors, ODbL 1.0 · light-rail-lines.js\n'
+fs.copyFileSync('light-rail-lines.js','dist/light-rail-lines.js')
 fs.writeFileSync('dist/credits.txt',notices)

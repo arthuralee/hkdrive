@@ -9,11 +9,11 @@ const samples=name=>{
  const b=read(name)
  return new Int16Array(b.buffer,b.byteOffset,b.byteLength/2)
 }
-export function auditNetwork(){
+export function auditNetwork(raw=false){
  setTerrain(samples('terrain'))
  setRegionalTerrain(samples('regional-terrain'))
  const {roads,bans,signals,tracks}=JSON.parse(read('kowloon'))
  const region=JSON.parse(read('regional-roads'))
  const data={roads:roads.concat(region.roads),bans:bans.concat(region.bans),signals:signals.concat(region.signals),tracks}
- return {data,net:network(data)}
+ return {data,net:network(data,raw)}
 }
