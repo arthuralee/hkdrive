@@ -20,8 +20,9 @@ for(const p of photos){
  if(!p.review||readFileSync('references/regional/renders/'+p.id+'.webp').toString('ascii',8,12)!=='WEBP')throw Error('Missing frame '+p.id)
 }
 for(const route of routes.report)route.previous=baseline.report.find(r=>r.number===route.number).failures
-const results={prior:baseline.totals,before,replays,after:metrics(now),rails,support,routes,photos}
-const issues=now.failures.map(({upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY})=>
- ({upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY}))
+const {overlapReview}=await import('./overlap-report.mjs')
+const results={review:overlapReview(now.failures,run),prior:baseline.totals,before,replays,after:metrics(now),rails,support,routes,photos}
+const issues=now.failures.map(({screen,contact,upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY})=>
+ ({screen,contact,upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY}))
 for(const [file,obj] of [['regional-results',results],['regional-overlaps',issues]])writeFileSync(file+'.json',JSON.stringify(obj)+'\n')
 console.log(results.after.crossings,results.after.low,results.after.other,rails.spans,routes.totals)

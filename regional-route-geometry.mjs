@@ -121,9 +121,9 @@ export function routeDeckGeometry(data,net,trips){
 // layer-selection inputs.
 export function routeCollisionTrace(net){
  const joints=deckJoints(net),profiles=new WeakMap()
- return function trace(e,prior,next){
+ return function trace(e,prior,next,laneOffset){
   let at,reverse=false
-  const offset=net.lane(e,Math.floor((e.r.lanes-1)/2)),r=e.r
+  const offset=laneOffset??net.lane(e,Math.floor((e.r.lanes-1)/2)),r=e.r
   if(r.deck){
    if(!profiles.has(r)){
     const profile=sections(r,net,joints),spans=new Map()

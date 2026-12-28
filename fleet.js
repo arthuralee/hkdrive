@@ -11,5 +11,5 @@ export const fleet=[
 ]
 export function equip(p,spec,damage=0){
  Object.assign(p,{spec,mass:spec.mass,len:spec.len,width:spec.width,damage,
-  v:0,vx:0,vz:0,side:0,spin:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,pitch:0,roll:0,patches:[0,0,0,0],lift:0,wet:0,reverseWait:0,gear:1})
+  flight:null,v:0,vx:0,vz:0,side:0,spin:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,pitch:0,roll:0,patches:[0,0,0,0],lift:0,wet:0,reverseWait:0,gear:1})
 }

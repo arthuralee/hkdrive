@@ -2,7 +2,7 @@
 // approach beyond the OSM split. Share its crossfall up to the last
 // intersecting section. Use coordinate keys so both sides of a way split
 // agree, and keep grade and clearance propagation in fitRamps.
-const flush=new Set([
+export const flush=new Set([
  '2459.9,-1247.53','2462.51,-1246.3','2475.69,-1252.02', // Mok Cheong Street east turn
  '-6123.53,-6987.37','-6126.29,-6988.85', // Sha Tsui Road south approach
  '-6124.12,-6976.3','-6123.41,-6977.42','-6121.92,-6980.09','-6119.18,-6984.98', // Tai Chung and Sha Tsui intersection

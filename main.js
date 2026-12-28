@@ -1,8 +1,13 @@
+import {ruralDetails,prepareRuralBuildings} from './visual-rural.js'
+import {westDetails} from './visual-west.js'
+import {kowloonDetails} from './visual-kowloon.js'
 import {lightRail} from './light-rail.js'
 import {regionalCanopy} from './regional-canopy.js'
 import {regionalItinerary,regionalJourneys} from './regional-journeys.js'
 import {regionalStops,surveyEye,approach} from './regional-cameras.js'
 import {buildingClearance} from './building-clearance.js'
+import {verticalStep} from './flight.js'
+import {roadPose} from './grade.js'
 import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
 import {findSight} from './sights.js'
@@ -115,6 +120,7 @@ async function main(){
  const core={...data}
  await step('Loading Kowloon and the New Territories…')
  await regionalMap(data)
+ prepareRuralBuildings(data)
  const net=network(data)
  core.roads=data.roads.filter(r=>!r.regional)
  registerNetwork(core,net)
@@ -185,6 +191,7 @@ async function main(){
  const detailedRoads=roadside(world,core,stops)
  const viaducts=streetDetails(world,core,stops,net,true)
  const regionalSpans=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
+ const streetscapes=[kowloonDetails,ruralDetails,westDetails].map(create=>create(world,net,data))
  viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z);canopy(spawn.x,spawn.z);lrt(spawn.x,spawn.z)
  const tram=trams(world,core,net)
  const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
@@ -273,7 +280,7 @@ async function main(){
  function warp(n){
   if(!n)return
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
-  Object.assign(player,p,{v:0,side:0,spin:0,vx:0,vz:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
+  Object.assign(player,p,{flight:null,viewGrade:null,v:0,side:0,spin:0,vx:0,vz:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
 
   scenic=n.view||null
   lighting(scenic?.time||(n.profile?([16,22,25].includes(n.profile.index)?'night':'day'):player.night?'night':player.sunset?'sunset':'day'))
@@ -367,6 +374,8 @@ async function main(){
    contact.refresh(p.x,p.z,!!actual.e.r.tunnel,true,actual.e)
   }
   near=actual;p.e=near.e
+  const landing=verticalStep(p,dt,roadPose(p,!!p.e.r.tunnel))
+  if(landing>1.6){lastCrash=sim;jolt=Math.max(jolt,Math.min(.13,landing*.015))}
  }
  const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
  function render(dt){
@@ -378,6 +387,7 @@ async function main(){
   if(photoAngle!==null)orbit=photoAngle
   else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim)
+  for(const update of streetscapes)update(p.x,p.z)
   const floor=floorFor(p.e)
   p.altitude=seat(hero,p,under)
   p.grade=incline(p,floor,6)
@@ -387,7 +397,7 @@ async function main(){
   for(const car of trafficSim.cars)if(car.model.visible)seat(car.model,car,car.e.r.tunnel)
   hero.userData.wheels.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=-travel/spec.radius
    const residual=p.patches[i<4?i:2+i%2]-p.lift+(p.pitch+p.bodyPitch)*w.position.z-(p.roll+p.bodyRoll)*w.position.x
-   w.position.y=spec.radius+clamp(residual,-.12,.125)
+   w.position.y=spec.radius+(p.flight?.air?-Math.min(.09,p.flight.y-p.flight.ground):clamp(residual+(p.flight?.compression||0),-.12,.125))
    if(i<2)w.rotation.y=-frontWheelAngle(p,w.position.x)})
   hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
   // Low ceilings constrain the boom, never the selected camera mode.
@@ -410,8 +420,10 @@ async function main(){
   // Follow the grade along the view axis, including when looking sideways.
   // Sample across a longer baseline than the axles to smooth out grid edges.
   const sx=Math.sin(a),sz=-Math.cos(a),span=cab?5:8
-  const slope=(floor(p.x+sx*span,p.z+sz*span)-floor(p.x-sx*span,p.z-sz*span))/(2*span)
-  const delta=pt=>slope*((pt.x-p.x)*sx+(pt.z-p.z)*sz)
+  const roadGrade=(floor(p.x+sx*span,p.z+sz*span)-floor(p.x-sx*span,p.z-sz*span))/(2*span)
+  const desired=p.flight?.air?Math.tan(p.flight.pitch)*Math.cos(a-p.ang):roadGrade
+  p.viewGrade=p.viewGrade==null||scenic||photoAngle!==null?desired:p.viewGrade+(desired-p.viewGrade)*(1-Math.exp(-dt*10))
+  const delta=pt=>p.viewGrade*((pt.x-p.x)*sx+(pt.z-p.z)*sz)
   const local=under?floor(camera.position.x,camera.position.z)+.045:height(camera.position.x,camera.position.z)
   camera.position.y+=p.altitude+delta(camera.position)
   camera.position.y=Math.max(local+.9,camera.position.y)

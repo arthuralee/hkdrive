@@ -22,7 +22,36 @@ const point=(a,i)=>[Math.fround(a[i]),Math.fround(a[i+1]),Math.fround(a[i+2])]
 const key=(x,z)=>x+8192*z
 const report={input:{raw:args.has('raw'),region:args.get('region')??'all',ways:[...selected],
  lowerWays:[...lowerIds],kinds:[...kinds]},required,floorTolerance,edgeInset,core:coverage(),regional:coverage(),byKind:{},byRelationship:{},worst:{},failures:[],shared:[]}
-const issues=new Map(),shared=new Map()
+const issues=new Map(),shared=new Map(),sweeps=new Map()
+// Clip the contact itself to the full swept width of each lane. In
+// particular two vertices on opposite shoulders can straddle a lane.
+function sweep(upper,lower,kind,contact,axis,floor,relationship){
+ const {r}=lower, n=Math.max(1,r.lanes||1)
+ for(let lane=0;lane<n;lane++){
+  const mid=((lane+.5)/n-.5)*r.w
+  for(const vehicle of [bus,fleet[0]]){
+   const h=vehicle.width*.5
+   let band=clip(clip(contact,p=>axis(p)-mid+h),p=>mid+h-axis(p))
+   if(band.length<2)continue
+   band=clip(band,p=>floor(p)+vehicle.height+.035-p[1])
+   if(kind==='deck'||kind==='deck-side'||kind==='beam')
+    band=clip(band,p=>roadY(upper.e,p[0],p[2])-floor(p)-.18)
+   if(band.length<2)continue
+   const b=bounds(band)
+   if(Math.max(b.X-b.x,b.Z-b.z)<.035)continue
+   for(const p of band){
+    const y=floor(p),top=roadY(upper.e,p[0],p[2]),gap=top-y
+    const relation=relationship(p,gap)
+    if(relation==='connected transition')continue
+    const key=[upper.r.id,lower.r.id,kind,relation,vehicle.id,upper.i,lower.i,lane].join('/')
+    const d=p[1]-y
+    const q=sweeps.get(key)
+    if(q&&q.clearance<=d)continue
+    sweeps.set(key,{upper:upper.r.id,lower:r.id,kind,relation,vehicle:vehicle.id,i:upper.i,j:lower.i,lane,x:round(p[0]),z:round(p[2]),gap:round(gap),clearance:round(d),offset:round(axis(p)),deck:!!r.deck})
+   }
+  }
+ }
+}
 function coverage(){
  return {deckWays:0,deckSpans:0,groundSpans:0,checkedDeckSpans:0,triangles:{},candidatePairs:0,
   overlappingPairs:0,clearPairs:0,minPassingClearance:null,centerlineCrossings:0,centerlineBelow5_7:0}
@@ -116,6 +145,7 @@ function plane([a,b,c]){
  return {sign:Math.sign(det),y:p=>a[1]+dx*(p[0]-a[0])+dz*(p[2]-a[2])}
 }
 function clip(points,axis){
+ if(!points.length)return []
  const next=[]
  let a=points.at(-1),d=axis(a)
  for(const b of points){
@@ -245,6 +275,7 @@ function inspect(upper,lower,item,tri,pair){
  // edge-only obstruction can be distinguished from one in a through lane.
  const {a,dx,dz}=lower.e
  const axis=p=>cross(dx,dz,p[0]-a.x,p[2]-a.z)
+ if(args.has('sweep'))sweep(upper,lower,kind,contact,axis,floor,pair.relationship??=roadRelationship(upper,lower))
  let previous=contact.at(-1),lastOffset=axis(previous)
  const onAxis=[]
  for(const p of contact){
@@ -345,6 +376,7 @@ for(const hit of report.failures){
  const examples=(report.worst[area]??={})[relation]??=[]
  if(examples.length<5)examples.push(hit)
 }
+if(args.has('sweep'))writeFileSync(args.get('sweep'),JSON.stringify([...sweeps.values()]))
 writeFileSync(output,JSON.stringify(report,null,2)+'\n')
 console.log(JSON.stringify({...report,worst:undefined,failures:report.failures.length,shared:report.shared.length}))
 if(issues.size||report.uncheckedSpans.length)process.exitCode=1

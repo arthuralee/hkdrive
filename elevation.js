@@ -15,7 +15,7 @@ export function setRegionalTerrain(samples){
  if(samples.length!==regionalSize&&samples.length!==regionalSize+width*rows){
   throw new Error('Invalid regional elevation grid')
  }
- regionalGrid=samples.subarray(0,regionalSize)
+ regionalGrid=fair(samples.subarray(0,regionalSize),regionalWidth,2)
  coreDelta=samples.length>regionalSize?samples.subarray(regionalSize):null
  updateCore()
  terrainVersion++
@@ -28,8 +28,21 @@ export function setTerrain(samples){
  updateCore()
 }
 
+// Regularise measured grade breaks before tessellation. Keep the grid
+// and its triangle split common to terrain, asphalt, pavement and tyres.
+// A planar grade remains unchanged. Limit deviations at walls and cuts.
+function fair(samples,stride,limit){
+ const out=new Float32Array(samples)
+ for(let i=stride+1;i<samples.length-stride-1;i++){
+  const x=i%stride
+  if(!x||x===stride-1)continue
+  const d=(samples[i-1]+samples[i+1]+samples[i-stride]+samples[i+stride]-4*samples[i])*.135
+  out[i]+=Math.min(limit,Math.max(-limit,d))
+ }
+ return out
+}
 function updateCore(){
- regionalCore=grid&&coreDelta?grid.map((height,index)=>height+coreDelta[index]):null
+ regionalCore=grid?fair(coreDelta?grid.map((height,index)=>height+coreDelta[index]):grid,width,3.5):null
 }
 
 function preserveJunctions(samples){

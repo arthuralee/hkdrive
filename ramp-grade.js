@@ -1,3 +1,4 @@
+import offsets from './overlap-levels.js'
 import {fitLandings} from './landing-fit.js'
 // Keep the shared part of a fork on the through street. Distances are
 // measured along deck links, independent of way direction and way splits.
@@ -166,6 +167,14 @@ export function fitRamps(net) {
   }
   return best
  }
+ if(net.regionalFit)for(const n of legs.keys())n.fitted+=offsets[n.x+","+n.z]||0
+ // At Boundary Street the two surface lanes converge on the landing
+ // from both sides. End the descent before they reach the parapets.
+ // Spread the drop back toward the last overhead crossing.
+ for(const [key,y] of [['33.953,-1840.747',11.57],['42.367,-1841.113',10.04],['50.78,-1841.48',8.52],['59.06,-1841.79',7.05]]){
+  const n=net.nodes.get(key)
+  if(legs.has(n))n.fitted=Math.max(n.base,y)
+ }
  for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){
@@ -193,7 +202,12 @@ export function rampLevel(a,b,t,x,z,y){
  // above it. Clamping here leaves a vertical crack at the first open span.
  const rise=y-center+(center-ground)*d*d*(3-2*d)
  const blend=Math.min(1,Math.max(along,seam-3.5)/3.5)
- const floor=ground+rise-rise*(1-blend)**2
+ // A flush control can itself have been raised to respect headroom.
+ // Preserve that solved height right through the seam instead of dropping
+ // the entire correction in the last two metres of a span.
+ const endRise=n=>n.seam===0&&!n.atGrade&&n.fitted>n.base+.15?n.fitted-n.base:0
+ const forced=(1-t)*endRise(a)+t*endRise(b)
+ const floor=ground+rise-(rise-forced)*(1-blend)**2
  const start=groundShoulders.get(a),end=groundShoulders.get(b)
  const exposure=floor-ground
  if((!start&&!end)||exposure<=0||exposure>=shoulderRise)return floor

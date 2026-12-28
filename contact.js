@@ -282,7 +282,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   if(!world)return false
   const body=coachwork(p)
   if(!body)return false
-  Object.assign(pose,{x,z,ang:angle,e:p.e,kind:p.kind,spec:p.spec,pitch:p.pitch,roll:p.roll,lift:p.lift})
+  Object.assign(pose,{x,z,ang:angle,e:p.e,kind:p.kind,spec:p.spec,pitch:p.pitch,roll:p.roll,lift:p.lift,flight:p.flight})
   seat(neutral,pose,under)
   neutral.updateMatrix()
   carTree=body

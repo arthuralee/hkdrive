@@ -25,6 +25,14 @@ details{border-bottom:1px solid var(--line)}.trip,.entry{display:grid;grid-templ
 <p>At each crossing of two road centerlines, the test checks for 5.7 m between driving surfaces. A separate check tests the modeled structure against a 4.65 m envelope for a double-decker, including 30 cm of margin. The revised heights are inferred from geometry, terrain and nearby road grades.</p>
 <table><thead><tr><th>Measurement</th><th>Before</th><th>Now</th></tr></thead><tbody id="stats"></tbody></table>
 <p id="explain"></p>
+<h3>Recheck of 4,011 potential overlaps</h3>
+<p id="comparison"></p>
+<p id="collision"></p>
+<p>Lane checks clip the measured obstruction to the width and roof height of each vehicle. The replay uses the game’s collision meshes within 9 m along the road of each flagged position. It tests solid beams, walls, piers and rails. A visual slab intrusion can still occur without a collision. Counts group several parts of the same crossing separately.</p>
+<p><a href="regional-recheck.json">All original flags and contact coordinates</a></p>
+<details id="contactlist"><summary>Replay vehicle contacts</summary>
+<div class="row"><input id="contactquery" type="search" placeholder="Filter by road, ID or vehicle" aria-label="Find a vehicle contact"><select id="contacttype" aria-label="Contact history"><option value="">All contacts</option><option value="added">New contacts</option><option value="prior">Previously detected</option></select></div>
+<p id="contacttotal"></p><div id="contactrows"></div><button id="contactmore" hidden>Show more</button></details>
 <details><summary>Replay repaired approaches</summary><div id="replays"></div></details>
 <details id="issues"><summary>Inspect remaining overlaps by road</summary><p>These are geometric intersections, including adjacent ramps and portions of forks. Multiple parts can flag one location. The approach opens near the lower road. One-way links and short branches can limit the run-up.</p><input type="search" id="search" placeholder="Road name or way ID" aria-label="Find an overlap"><div id="matches"></div><button id="more">Show more</button></details>
 <h2 id="routes">GPS route tests</h2>
@@ -34,29 +42,43 @@ details{border-bottom:1px solid var(--line)}.trip,.entry{display:grid;grid-templ
 <div id="trips"></div>
 <h2 id="photos">Photo survey</h2>
 <p>Each pair shows the reference and a saved game screenshot. Select an image to see the full frame. The screenshots use the game’s photo mode with software rendering on Mesa. Camera positions, directions and heights are approximate. Traffic and lighting can vary in the live view.</p>
-<p>Look first at the <a href="#tuen-mun-chek-lap-kok-tunnel-road">tunnel entrance</a>, <a href="#north-west-tsing-yi-interchange">Ting Kau Bridge approach</a> and <a href="#tuen-mun-road">Hung Kiu canopy</a>. Major differences remain at <a href="#shing-kai-road">Kai Tak Sports Park</a>, the <a href="#see-cheung-street">Sai Kung waterfront</a> and the <a href="#sha-tau-kok-road-shek-chung-au">wooded stretch of Sha Tau Kok Road</a>.</p>
+<p>Look first at the <a href="#tuen-mun-chek-lap-kok-tunnel-road">tunnel entrance</a>, <a href="#north-west-tsing-yi-interchange">Ting Kau Bridge approach</a> and <a href="#tuen-mun-road">Hung Kiu canopy</a>. Compare the new scenery at <a href="#shing-kai-road">Kai Tak Sports Park</a>, the <a href="#see-cheung-street">Sai Kung waterfront</a> and the <a href="#sha-tau-kok-road-shek-chung-au">wooded stretch of Sha Tau Kok Road</a>.</p>
 <div class="row"><input id="findphoto" placeholder="Filter by road or district" aria-label="Filter photo pairs"><a href="./?review=regional">Live comparison ↗</a><a href="./?review=regional&amp;sheet=1">Render fresh screenshots ↗</a></div>
 <div class="photos" id="gallery"></div>
 <p><a href="./?review=roads">Original 83 comparisons</a> · <a href="regional-results.json">Measurements</a> · <a href="regional-overlaps.json">Overlap records</a> · <a href="credits.txt">Credits</a></p>
 <script type="module">
 const $=id=>document.getElementById(id),n=v=>v.toLocaleString('en-US'),km=m=>(m/1000).toFixed(1)+' km'
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const {prior,before:b,after:a,routes,photos,rails,support,replays}=await (await fetch('regional-results.json')).json()
+const {review:r,prior,before:b,after:a,routes,photos,rails,support,replays}=await (await fetch('regional-results.json')).json()
 const t=routes.totals
 $('counts').innerHTML=[[n(a.crossings),'crossings'],[km(t.metres),'GPS routes'],[n(t.poses),'route positions'],[photos.length,'photo pairs']].map(([k,l])=>'<div><strong>'+k+'</strong><small>'+l+'</small></div>').join('')
 $('stats').innerHTML=[['Crossing gaps below 5.7 m in the original area',b.core.centerlineBelow5_7,a.core.centerlineBelow5_7],['Crossing gaps below 5.7 m in the expansion',b.regional.centerlineBelow5_7,a.regional.centerlineBelow5_7],['Obstruction groups at centerline crossings',b.central,a.central],['Other overlap groups',b.other,a.other],['Deck spans tested',b.spans,a.spans]].map(([s,x,y])=>'<tr><td>'+s+'</td><td>'+n(x)+'</td><td>'+n(y)+'</td></tr>').join('')
 $('explain').textContent='The wider check includes skew and parallel road edges and forks. Some of these flags may block part of a lane. It excludes '+n(a.shared)+' connected transition groups. The separate support test flagged '+support.failures.length+' groups in '+n(support.core.poses+support.regional.poses)+' taxi and bus positions. The rail test found '+rails.missing+' missing barriers at '+n(rails.rail)+' required stations.'
+$('comparison').textContent=n(r.absent)+' original component flags are absent on the same pair of roads. '+n(r.reclassified)+' changed relationship. The full scan now finds '+n(r.now)+' flags, including '+n(r.added)+' new or reclassified records. The bus envelope count went from '+n(r.oldBus)+' to '+n(r.bus)+' and the taxi count from '+n(r.oldTaxi)+' to '+n(r.taxi)+'.'
+$('collision').textContent='Across '+n(r.checks)+' sampled lane positions, the game detected contacts on '+n(r.contactPairs)+' pairs of roads. These include '+n(r.busPairs)+' involving the bus and '+n(r.taxiPairs)+' involving the taxi. The previous build had contacts on '+n(r.previousPairs)+' pairs at '+n(r.previousChecks)+' positions. Of those, '+n(r.cleared)+' pairs cleared. The current test also detected '+n(r.newPairs)+' new pairs. Both tests cover the same set of areas. Sample counts vary with the shape of the road.'
 function link(id,x,z,label='Approach'){return '<a href="./?underpass='+[id,x,z].join(',')+'">'+label+' ↗</a>'}
 function entry(title,sub,id,x,z){return '<div class="entry"><div>'+esc(title)+'<br><small>'+esc(sub)+'</small></div>'+link(id,x,z)+'</div>'}
 $('replays').innerHTML=replays.map(r=>entry(r.road,'Under '+r.bridge,r.way,r.x,r.z)).join('')
+let collisions,shown=20
+function showContacts(){
+ if(!collisions)return
+ const q=$('contactquery').value.toLowerCase(),mode=$('contacttype').value
+ const filtered=collisions.filter(h=>(!mode||h.added===(mode==='added'))&&[h.lowerName,h.upperName,h.vehicles,h.parts,h.lower,h.upper].join(' ').toLowerCase().includes(q))
+ $('contacttotal').textContent=n(filtered.length)+' road pairs'
+ $('contactrows').innerHTML=filtered.slice(0,shown).map(h=>entry((h.lowerName||h.lower)+' / '+(h.upperName||h.upper),(h.added?'New · ':'')+h.vehicles+' · '+h.parts,h.lower,h.x,h.z)).join('')
+ $('contactmore').hidden=shown>=filtered.length
+}
+$('contactlist').ontoggle=async()=>{if(!collisions&&$('contactlist').open){collisions=(await (await fetch('regional-recheck.json')).json()).replay;showContacts()}}
+$('contacttype').onchange=$('contactquery').oninput=()=>{shown=20;showContacts()}
+$('contactmore').onclick=()=>{shown+=20;showContacts()}
 let records,limit=20
 function show(){
  const q=$('search').value.toLowerCase()
- const rows=records.filter(r=>[r.lower,r.lowerName,r.upper,r.upperName,r.kind,r.relation].join(' ').toLowerCase().includes(q))
- $('matches').innerHTML=rows.slice(0,limit).map(r=>entry((r.lowerName||r.lower)+' / '+(r.upperName||r.upper),r.kind+' · '+r.relation+' · '+r.clearance.toFixed(2)+' m at overlap',r.lower,r.x,r.z)).join('')
+ const rows=records.filter(r=>[r.lower,r.lowerName,r.upper,r.upperName,r.kind,r.relation,r.screen,r.contact].join(' ').toLowerCase().includes(q))
+ $('matches').innerHTML=rows.slice(0,limit).map(r=>entry((r.lowerName||r.lower)+' / '+(r.upperName||r.upper),(r.contact?'Contact ('+r.contact+')':r.screen)+' · '+r.kind+' · '+r.relation+' · '+r.clearance.toFixed(2)+' m at overlap',r.lower,r.x,r.z)).join('')
  $('more').hidden=rows.length<=limit
 }
-$('issues').ontoggle=async()=>{if(!records&&$('issues').open){records=await (await fetch('regional-overlaps.json')).json();records.sort((x,y)=>Number(y.nearLowerAxis)-Number(x.nearLowerAxis));show()}}
+$('issues').ontoggle=async()=>{if(!records&&$('issues').open){records=await (await fetch('regional-overlaps.json')).json();records.sort((x,y)=>Number(!!y.contact)-Number(!!x.contact)||Number(y.nearLowerAxis)-Number(x.nearLowerAxis));show()}}
 $('search').oninput=()=>{limit=20;if(records)show()}
 $('more').onclick=()=>{limit+=20;show()}
 $('traces').textContent=t.routes+' routes sampled at intervals of 1 m or less, including '+t.portals+' tunnel traversals. The audit checks connectivity, selected road level, asphalt coverage, tunnel views and contact with flyover geometry. '+routes.report.filter(r=>r.failures).length+' routes have flags. The previous audit recorded '+n(prior.failures)+' contacts across '+routes.report.filter(r=>r.previous).length+' routes. This pass recorded '+n(t.checks['taxi intersects rail']||0)+' taxi rail contacts, '+n(t.checks['bus intersects rail']||0)+' bus rail contacts and '+n(t.checks['bus intersects abutment']||0)+' bus abutment contacts.'

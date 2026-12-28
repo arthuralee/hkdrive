@@ -35,6 +35,15 @@ export function advance(p,dt,steer,w,s,hand){
   // Balance drive and drag at the rated speed. A negative linear drag
   // coefficient would make a high top speed increase drive force with speed.
   const aero=spec?.id==='sport'?.00136:.0024
+  if(p.flight?.air){
+    const prev={x:p.x,z:p.z,ang:p.ang}
+    p.v*=Math.exp(-speed*aero*dt)
+    p.x+=dt*(Math.sin(p.ang+p.slip)*p.v+Math.cos(p.ang+p.slip)*p.side)
+    p.z+=dt*(-Math.cos(p.ang+p.slip)*p.v+Math.sin(p.ang+p.slip)*p.side)
+    p.bodyRoll*=Math.exp(-dt*4)
+    p.bodyPitch*=Math.exp(-dt*4)
+    return prev
+  }
   const top=(spec?.top||155)/3.6
   const drag=spec?Math.max(0,accel/top-aero*top):.129
   if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-12.2*grip*dt)

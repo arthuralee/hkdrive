@@ -9,7 +9,7 @@ const results=json('regional-results'),overlaps=json('regional-overlaps'),struct
 assert.equal(results.after.spans,structure.spans)
 assert.equal(results.after.low,0)
 assert.equal(results.after.central,0)
-const pairs=[...overlaps.map(h=>[h.lower,h.x,h.z]),...results.replays.map(h=>[h.way,h.x,h.z]),...results.routes.observations.map(h=>[h.id,h.x,h.z])]
+const pairs=[...json("regional-recheck").replay.map(h=>[h.lower,h.x,h.z]),...overlaps.map(h=>[h.lower,h.x,h.z]),...results.replays.map(h=>[h.way,h.x,h.z]),...results.routes.observations.map(h=>[h.id,h.x,h.z])]
 for(const q of pairs)assert(approach(net,q.join(',')),q.join(','))
 const stops=photoStops(net).concat(regionalStops(net))
 for(const p of results.photos){

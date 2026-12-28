@@ -7,7 +7,7 @@ export function incline(p,ground=height,d=3){
  const dx=Math.sin(p.ang)*d,dz=-Math.cos(p.ang)*d
  return (ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/(2*d)
 }
-export function seat(model,p,under){
+export function roadPose(p,under){
  const ground=under&&!p.e?boreHeight:floorFor(p.e)
  const dx=Math.cos(p.ang)*.86,dz=Math.sin(p.ang)*.86
  let camber=(ground(p.x+dx,p.z+dz)-ground(p.x-dx,p.z-dz))/1.72
@@ -28,6 +28,17 @@ export function seat(model,p,under){
    tilt=(fr+fl-rr-rl)/(4*d)
    y=Math.max(y,.035+.5*Math.max(fr+rl,fl+rr))
   }else y=Math.max(y,.25*(fr+fl+rr+rl))
+ }
+ return {y,tilt,camber}
+}
+export function seat(model,p,under){
+ const f=p.flight
+ let {y,tilt,camber}=roadPose(p,under)
+ if(f){
+  if(f.air)y=Math.max(y,f.y)
+  model.position.set(p.x,y+.017+(f.air?0:p.lift||0)-f.compression,p.z)
+  model.rotation.set(f.pitch+(f.air?0:p.pitch||0),-p.ang,f.roll+(f.air?0:p.roll||0),'YXZ')
+  return y
  }
  model.position.set(p.x,y+.017+(p.lift||0),p.z)
  model.rotation.set(Math.atan(tilt)+(p.pitch||0),-p.ang,Math.atan(camber)+(p.roll||0),'YXZ')

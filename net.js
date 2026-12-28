@@ -1,3 +1,4 @@
+import {roundRoads} from './road-curves.js'
 import {fitCrossings,prepareCrossings} from './crossing-fit.js'
 import {registerNetwork} from './ramp-openings.js'
 import {fitRamps} from './ramp-grade.js'
@@ -6,7 +7,7 @@ export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.s
 // lane while still 1.25 m above it. Move only the internal shape points,
 // leaving both surveyed junctions fixed. The same centreline drives the
 // lane graph, tyres, abutments, street cut and rendering.
-function separateQueensway(r){
+export function separateQueensway(r){
  if(r.id!==85243293&&r.id!==85243300)return
  const lower=r.id===85243293
  const end=lower?r.p[0]:r.p.at(-1)
@@ -23,6 +24,8 @@ function separateQueensway(r){
 export function network(data,raw=false){
  if(raw!==true)prepareCrossings(data)
  if(!raw)fitCrossings(data)
+ for(const r of data.roads)separateQueensway(r)
+ if(!raw)roundRoads(data)
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
  for(const [a,b,r] of data.bans){
@@ -35,7 +38,6 @@ export function network(data,raw=false){
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*4096;
  for(const r of data.roads){
-  separateQueensway(r)
   if(r.bore)r.portals.forEach(({approach,end},i)=>{
    i=end??i
    const [x,z]=i?r.p.at(-1):r.p[0],[nx,nz]=i?r.p.at(-2):r.p[1]
@@ -163,7 +165,7 @@ export function network(data,raw=false){
  function pose(e,t,off=lane(e)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- const net={nodes,links,around,driveable,nearest,options,route,pose,lane}
+ const net={regionalFit:!raw&&data.roads.some(r=>r.regional),nodes,links,around,driveable,nearest,options,route,pose,lane}
  fitRamps(net)
  registerNetwork(data,net)
  return net

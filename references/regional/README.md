@@ -59,3 +59,25 @@ For an offline check of composition, create a scratch output folder and add `--d
 The GPS and clearance scripts both exit nonzero on outstanding observations. Rebuild the reports even when such observations are present so the links to inspect them remain available.
 
 The final camera adjustments are in `regional-cameras.js`. The road-specific finishes are in `regional-styles.js`. The estimated planting in `survey-planting.js` can be refreshed with `node survey-trees.mjs`. The generator checks mapped roads and nearby buildings and limits new planting to streets with photographic evidence. Run `node extract-light-rail.mjs ../region-ways.ndjson` against the projected OSM extract to regenerate the surface track data. No rail vehicles are simulated on these alignments.
+
+## Geometry and motion replay for version 27
+
+The 4,011-record baseline comes from d3b3d278f283650f8c7beb44c1ad9c433c1a016d. To reproduce, build that revision in a separate checkout. Use the current audit scripts flyover-headroom-check.mjs, regional-route-geometry.mjs, audit-network.mjs and overlap-probe.mjs in that checkout with its original runtime modules. Keep the results from both checkouts in the same parent directory. Run the two baseline commands below in the old checkout, with the current scan between them. The headroom program returns status 1 when it has written unresolved flags.
+
+```sh
+node flyover-headroom-check.mjs --sweep=../sweep26.json --output=../base26.json
+node overlap-probe.mjs ../contacts26both.json ../base26.json ../clearance27h.json
+```
+
+For the current build run the commands from the structure checklist above using the suffix 27h in place of 26. Use the following clearance and probe commands before running regional-report.mjs 27h.
+
+```sh
+export NODE_OPTIONS=--max-old-space-size=3750
+node flyover-headroom-check.mjs --sweep=../sweep27h.json --output=../clearance27h.json
+node overlap-probe.mjs ../contacts27h.json ../base26.json ../clearance27h.json
+node flight-check.mjs
+node road-motion-check.mjs
+node elevation-check.mjs
+```
+
+The clearance scan tests individual component envelopes. The separate collision replay uses the solid objects in the game, at stations no more than a metre apart within 9 m along each flagged lane. The comparison includes both generations of locations. It records the first detected triangle per vehicle at each station. A contact may be a side scrape or overhang and does not prove that every line through a junction is blocked. The full list of paired road IDs and sample coordinates is in regional-recheck.json. The stored overlap-levels.js is a fitted correction, in metres, to the crossing solution. Refit only against a fresh scan with those corrections removed. Review grade transitions, route replays and centerline clearances after any refit.

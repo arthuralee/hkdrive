@@ -5,13 +5,20 @@ import {gunzipSync} from 'node:zlib'
 import {height,setTerrain} from './elevation.js'
 import {boreHeight} from './bore.js'
 import {gravity,seat,incline} from './grade.js'
-import {network} from './net.js'
+import {network,separateQueensway} from './net.js'
 import {places,locate} from './places.js'
 import {Object3D,Vector3} from 'three'
 
 const grid=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
-const data=JSON.parse(readFileSync('data.json')),net=network(data)
+const data=JSON.parse(readFileSync('data.json'))
+const source=new Map(data.roads.filter(r=>r.deck).map(r=>[r.id,{...r}]))
+const aligned=new Map([...source].map(([id,r])=>{
+ const aligned={...r}
+ separateQueensway(aligned)
+ return [id,aligned]
+}))
+const net=network(data)
 const spawn=name=>{const n=locate(net,places.find(p=>p[0]===name));return net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))}
 const car=new Object3D
 for(const [name,min,max] of [['Central',2,10],['Mid-Levels',75,135],['The Peak',370,435],['Causeway Bay',2,10],['Victoria Harbour',-26,-18]]){
@@ -53,13 +60,22 @@ console.log('Peak Road to Central',Math.round(descent.len),'m. Bridge elevation'
 
 // The source includes duplicate observations at shared vertices. Compare the
 // model with the actual support height including the terrain under the slab.
-const byWay=new Map(data.roads.map(r=>[r.id,r]))
+const byWay=Map.groupBy(net.links.filter(e=>e.r.deck),e=>e.r.id)
 const vertices=new Set(),errors=[]
 for(const row of readFileSync('tools/landsd.csv','utf8').trim().split('\n').slice(1)){
  const [way,,index,x,z,,,,,model]=row.split(',')
- const r=byWay.get(+way)
- assert(r?.deck&&r.p[index][0]===+x&&r.p[index][1]===+z)
- const fit=Math.max(height(+x,+z),r.y[index])
+ // Vertex numbers in the survey refer to the original OSM shape.
+ // Project onto this same way after insertion of the curve stations.
+ const links=byWay.get(+way)
+ assert(links?.length)
+ assert.deepEqual(source.get(+way).p[index],[+x,+z])
+ const [X,Z]=aligned.get(+way).p[index]
+ const q=net.nearest(X,Z,null,null,links)
+ assert(q.d<=.3,way+' station '+index+' displaced '+q.d+' m')
+ const r=q.e.r
+ const i=r.p.findIndex(p=>p[0]===q.e.a.x&&p[1]===q.e.a.z)
+ const j=r.p.findIndex(p=>p[0]===q.e.b.x&&p[1]===q.e.b.z)
+ const fit=Math.max(height(+x,+z),r.y[i]+(r.y[j]-r.y[i])*q.t/q.e.len)
  errors.push(Math.abs(fit-Number(model)))
  vertices.add(x+','+z)
 }
