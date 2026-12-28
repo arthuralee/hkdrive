@@ -162,6 +162,107 @@ const fork=data.roads.filter(r=>[1087483657,1087483658].includes(r.id))
 // Fung Mo Street is mapped as two opposing one-lane ways. The two
 // sides occupy one bridge, including the first long approach span.
 const waysById=new Map(data.roads.map(r=>[r.id,r]))
+// Keep both halves of a shared deck at the same elevation until their
+// shoulders separate. Surveyed alignments on each branch otherwise
+// interpolate independently, even where the wearing surface is common.
+const sharedDecks=[
+ [135619197,209321614],       // Tate's Cairn Highway
+ [1184210823,1184210821],     // Tsing Long Highway
+ [114439410,875742672],       // Ma Wan Road and Lantau Link
+ [1090746596,1090746597],     // Kwun Tong Bypass
+ [111978719,1071279397],      // Tsuen Tsing Interchange
+ [1090435639,1090435641],     // Tsing Sha and West Kowloon highways
+ [1448346526,653403068],      // Chek Lap Kok Road
+ [1132732693,1132732695],     // Tseung Kwan O Road
+ [1184210789,1184210791],     // North West Tsing Yi Interchange
+ [303635153,1343751716],      // Cheung Tsing Highway
+ [1343771162,1343771161],     // Cheung Tsing Highway
+ [1117124926,1117124925],     // Tseung Lam Highway
+ [1206047458,1206047460],     // Tate's Cairn Highway
+ [1184217465,1184210785],     // North West Tsing Yi Interchange
+ [1014436949,111048531],      // Fung Mo Street
+ [644714754,47045854],        // Kai Leng Roundabout
+ [1473895410,1201418207],     // Sha Tsui Road and Tai Chung Road
+ [1184210786,1184210785],     // North West Tsing Yi Interchange
+ [1205133162,1205133160],     // Tate's Cairn Highway
+ [1205133163,1205133160],     // Tate's Cairn Highway
+ [561312072,561312074],       // Lam Tin Interchange
+ [561312080,561312079],       // Lam Tin Interchange
+ [114437343,1343751720],      // Tsing Sha Highway
+ [47045838,47045846],         // So Kwun Po Road and Kai Leng Roundabout
+ [485543862,1303493977],      // Chek Lap Kok Road and Shun Fai Road
+ [1303488449,1303488451],     // Shun Long Road
+ [151834880,1071279430],      // Tai Chung Road Interchange
+ [147560165,875712333],       // Pok Oi Interchange
+ [49709067,49709048],         // Pok Oi Interchange
+ [802135441,736944522],       // Tuen Mun Chek Lap Kok Tunnel Road
+ [1475214923,1475214915],     // Lung Cheung Road and Lung Kui Road
+ [1122667090,1122667088],     // Tseung Lam Highway
+ [-1000032,1185434606],       // Shing Kai Road and Kai Tak Interchange
+ [992526722,37669449],        // Po Kong Village Road and Lung Cheung Road
+ [157803696,41725394],        // San Tin Interchange
+ [-1000138,-1000228],         // Lei Yue Mun Road
+ [1121023512,1121023511],     // Lam Tin Interchange
+ [122353190,249895714],       // Lei Yue Mun Road
+ [1120992903,1287064177],     // Kai Leng Roundabout and So Kwun Po Road
+ [1037702532,1287064177],     // Kai Leng Roundabout and So Kwun Po Road
+ [1573924272,46875080],       // Pak Shek Au Interchange
+ [485543864,1303488500],      // Shun Long Road
+ [37664009,-1000058],         // East Kowloon Corridor and San Shan Road
+ [987703104,-1000146],        // Lei Yue Mun Road
+ [39601227,108037398],        // Po Kong Village Road and Lung Cheung Road
+ [1205133163,1205133164],     // Tate's Cairn Highway
+ [151705835,1087483655],      // Cheung Sha Wan Road
+ [1228039232,1087483655],     // Cheung Sha Wan Road
+ [1265766596,1265766597],     // Sha Tin Rural Committee Road interchange
+ [636270931,1303488446],      // Chek Lap Kok Road and Shun Long Road
+ [875712339,49709067]         // Pok Oi Interchange
+]
+const fittedNode=p=>common.get(net.nodes.get(String(p)))
+function joinDecks(){
+ const alignment=[]
+ for(const pair of sharedDecks){
+  const roads=pair.map(id=>waysById.get(id))
+  if(!roads.every(r=>r&&(r.deck||r.p.some(p=>{
+   const n=fittedNode(p)
+   return n&&n.y>n.base+.02
+  }))))continue
+  const [left,right]=roads
+  const halfWidth=(left.w+right.w)*.5
+  for(const [road,other] of [[left,right],[right,left]]){
+   for(const p of road.p){
+    let best=Infinity,level
+    for(const e of index.get(other)||[]){
+     const station=Math.max(0,Math.min(e.len,axis(e,...p)))
+     const q=point(e,station),dist=Math.hypot(q[0]-p[0],q[1]-p[1])
+     if(dist>=best)continue
+     best=dist
+     level=lerp(common.get(e.a).y,common.get(e.b).y,station/e.len)
+    }
+    if(best>=halfWidth+3.5)continue
+    const n=net.nodes.get(String(p)),{base}=common.get(n)
+    const t=Math.min(1,(halfWidth+3.5-best)/3)
+    alignment.push([n,lerp(base,Math.max(base,level),t*t*(3-2*t))])
+   }
+  }
+ }
+ for(const [node,level] of alignment)lift(node,level)
+}
+// Surface branches that leave an elevated fork start on its deck. Extend
+// their first approach span so the transition to the terrain is drivable.
+function joinLandings(){
+ for(const [branch,deck] of [[37664009,-1000058],[987703104,-1000146]]){
+  const r=waysById.get(branch),upper=waysById.get(deck)
+  if(!r||!upper)continue
+  const nodes=r.p.map(p=>net.nodes.get(String(p)))
+  const start=nodes.findIndex(n=>upper.p.some(p=>n===net.nodes.get(String(p))))
+  if(start!==0&&start!==nodes.length-1)continue
+  if(start)nodes.reverse()
+  const [a,b]=nodes
+  const distance=Math.hypot(a.x-b.x,a.z-b.z)
+  lift(b,common.get(a).base-.096*distance)
+ }
+}
 const fungPairs=[]
 for(const [u,v,count] of [[831749629,152359876,7],[1014436949,111048531,2]]){
  const left=waysById.get(u).p,right=waysById.get(v).p
@@ -194,24 +295,42 @@ for(const id of spiral){
   lift(e.b,base)
  }
 }
+joinLandings()
 spread()
-for(let pass=0;pass<12;pass++){
- let worst=0
- for(const {pairs} of ribbons)for(const [e,f,samples] of pairs){
-  const A=common.get(e.a),B=common.get(e.b),C=common.get(f.a),D=common.get(f.b)
-  for(const [t,d,y] of samples){
-   const floor=y+lerp(C.y-C.base,D.y-D.base,d)
-   const deficit=floor+target-lerp(A.y,B.y,t)
-   if(deficit<.006)continue
-   worst=Math.max(worst,deficit)
-   const m=deficit/Math.max(.96,(1-t)**2+t*t)
-   lift(e.a,A.y+m*Math.min(1,2*(1-t)));lift(e.b,B.y+m*Math.min(1,2*t))
+function fitClearances(){
+ for(let pass=0;pass<12;pass++){
+  let worst=0
+  for(const {pairs} of ribbons)for(const [e,f,samples] of pairs){
+   const A=common.get(e.a),B=common.get(e.b),C=common.get(f.a),D=common.get(f.b)
+   for(const [t,d,y] of samples){
+    const floor=y+lerp(C.y-C.base,D.y-D.base,d)
+    const deficit=floor+target-lerp(A.y,B.y,t)
+    if(deficit<.006)continue
+    worst=Math.max(worst,deficit)
+    const m=deficit/Math.max(.96,(1-t)**2+t*t)
+    lift(e.a,A.y+m*Math.min(1,2*(1-t)));lift(e.b,B.y+m*Math.min(1,2*t))
+   }
   }
+  joinFork();spread()
+  console.log(pass,worst)
+  if(worst<.01)break
  }
- joinFork();spread()
- console.log(pass,worst)
- if(worst<.01)break
 }
+fitClearances()
+joinDecks()
+// The pavement on these wide merges meets at a mitred edge, several
+// metres from its centreline projection. Tie the measured grade stations
+// together there before propagating the approach grades and headroom.
+for(const [x,z,level] of [
+ [2012.06,-8284.68,20.99], [2017.78,-8284.49,21.19], // Sha Tin
+ [6102.6,-28.26,13.13],                             // Cha Kwo Ling Road
+ [-13421.04,-14913.99,9.62]                         // Pok Oi Interchange
+]){
+ const n=net.nodes.get([x,z].join(','))
+ if(n)lift(n,level)
+}
+spread()
+fitClearances()
 const out=[]
 let max=0,clamped=0
 for(const [r,edges] of index){

@@ -42,8 +42,7 @@ export function aberdeenTubes(scene,data){
  const width=r=>r.w/2+(r.en==='Austin Road West'?.34:.64)
  const ways=data.roads.filter(r=>r.bore)
  const approaches=new Map(data.roads.filter(r=>!r.tunnel).map(r=>[r.id,r.w]))
- // At Lam Tin and Sai Wan Ho the approach carries an extra lane.
- // Start the taper at the outside width so the portal has room for piers.
+ // Carry the approach width through mouths that gain or lose a lane.
  const apron=p=>p&&approaches.get(p.approach)/2+.64||0
  const joins=new Map(),cells=new Map(),profiles=new Map(),junctions=new Map(),nearby=new Map()
  const nearbyKey=(x,z,bore)=>bore+':'+Math.floor(x/28)+':'+Math.floor(z/28)
@@ -75,8 +74,9 @@ export function aberdeenTubes(scene,data){
   const startLink=continuous(before,first)?before[0]:null
   const endLink=continuous(after,last)?after[0]:null
   const eastern=road.en==='Eastern Harbour Crossing'
-  const startWidth=Math.max(half,...before.map(q=>q.half),eastern?apron(portals.find(p=>p.entry)):0)
-  const endWidth=Math.max(half,...after.map(q=>q.half),eastern?apron(portals.find(p=>!p.entry)):0)
+  const wideApproach=eastern||road.id===888688803
+  const startWidth=Math.max(half,...before.map(q=>q.half),wideApproach?apron(portals.find(p=>p.entry)):0)
+  const endWidth=Math.max(half,...after.map(q=>q.half),wideApproach?apron(portals.find(p=>!p.entry)):0)
   const profile=[
    [-half,0],[-half,3.95],[-half+.48,4.94],[-half+1.25,5.45],
    [half-1.25,5.45],[half-.48,4.94],[half,3.95],[half,0]
@@ -101,7 +101,7 @@ export function aberdeenTubes(scene,data){
   const sections=segments.map((e,i)=>makeSection(e,i,false))
   const painted=counts.get(road.bore)>1?segments.map((e,i)=>makeSection(e,i,true)):sections
   const continuation=new Set([startLink?.road,endLink?.road])
-  profiles.set(road,{alignment,half,sections,painted,span,eastern,profile,continuous:continuation})
+  profiles.set(road,{alignment,half,sections,painted,span,eastern,wideApproach,profile,continuous:continuation})
   if(counts.get(road.bore)===1)continue
   for(const section of sections){
    const {e,pt,n}=section
@@ -202,7 +202,7 @@ export function aberdeenTubes(scene,data){
   return pieces
  }
  for(const road of ways){
-  const {alignment,half,sections,painted,span,eastern,profile,continuous}=profiles.get(road)
+  const {alignment,half,sections,painted,span,eastern,wideApproach,profile,continuous}=profiles.get(road)
   const {portals}=alignment
   if(!roots.has(road.bore)){
    const tube=new T.Group(),mouths=new T.Group()
@@ -352,7 +352,7 @@ export function aberdeenTubes(scene,data){
    const nearby=ways.filter(r=>r!==road&&r.bore===road.bore)
     .flatMap(r=>aberdeenAlignment(r).portals.map(p=>({...p,half:width(r)})))
     .filter(p=>Math.hypot(p.x-portal.x,p.z-portal.z)<22)
-   const outer=eastern?Math.max(half,apron(portal)):half
+   const outer=wideApproach?Math.max(half,apron(portal)):half
    portalFront(mouths,portal,outer,road,nearby,road.restoredTunnel?crossesStreet:()=>false)
   }
  }

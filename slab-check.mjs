@@ -3,6 +3,7 @@ import {Group} from 'three'
 import {regionalDecks} from './decks.js'
 import {deckJoints,deckSpan,sections} from './deck-joins.js'
 import {height} from './elevation.js'
+import {drapedDeck} from './ramp-grade.js'
 import {auditNetwork} from './audit-network.mjs'
 
 const {data,net}=auditNetwork()
@@ -93,7 +94,7 @@ function matchCap(r,nodeIndex,section,l,rim,profile,report){
 function probeSpan(r,i,length,tops,bottoms,sides,boundary,stats,report){
  if(!roadSections.has(r))roadSections.set(r,sections(r,net,joints))
  const section=roadSections.get(r),pt=deckSpan(r,i,section),w=r.w/2+.34
- const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
+ const landing=drapedDeck(section.nodes[i-1],section.nodes[i])
  const segments=landing?Math.ceil(length/(r.regional?2.6:1.35)):1
  const from=r.p[i-1],to=r.p[i]
  const direction=[(to[0]-from[0])/length,(to[1]-from[1])/length]

@@ -1,4 +1,6 @@
-import {fitRamps,rampLevel} from './ramp-grade.js'
+import {aprons} from './merge-aprons.js'
+import {shoulders} from './swept-shoulders.js'
+import {drapedDeck,fitRamps,rampLevel} from './ramp-grade.js'
 // One cross section per degree-two node, even where OSM splits names, lane
 // counts or directions. The two ends meet on the same mitre in world space.
 // Long vehicles sweep the outside of the tight Lam Tin bridge curves.
@@ -78,7 +80,17 @@ export function sections(r,net,joints){
   }
   return [(a[0]+b[0])*k,(a[1]+b[1])*k]
  })
- return {normals,widths,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
+ // Preserve the lane axes. Only the shoulder, slab edges and parapets
+ // flare around tight corners. Both spans use the same joint in world space.
+ const flare=pts.map((p,i)=>{
+  const offsets=shoulders[p.join(',')]
+  const apron=aprons[p.join(",")]||0
+  if(!offsets)return [apron,apron]
+  const [a,b]=normals[i]
+  return [-1,1].map(side=>Math.max(apron,...offsets.map(([x,z,width])=>
+   side*(x*a+z*b)>.85?width:0)))
+ })
+ return {normals,widths,flare,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
 }
 
 // Taper the lanes, keeping the parapet and its rail the same thickness
@@ -87,15 +99,18 @@ export function deckOffset(offset,half,width){
  return Math.abs(offset)>=half?offset+Math.sign(offset)*(width-half):offset*width/half
 }
 
-export function deckSpan(r,i,{normals,widths,nodes}){
+export function deckSpan(r,i,{normals,widths,flare,nodes}){
  const [x,z]=r.p[i-1],[X,Z]=r.p[i],w=r.w/2
  const a=normals[i-1],b=normals[i],A=nodes[i-1],B=nodes[i]
  const y=A.fitted??r.y[i-1],slope=(B.fitted??r.y[i])-y
- const near=Math.min(A.apron,B.apron)<16
+ const near=drapedDeck(A,B)
  return (t,s,h=0)=>{
   // The short Cotton Tree connector fans back into three lanes.
   if(r.id===249578516)s*=1+1.49*((i-1+t)/(r.p.length-1))**2
-  const left=deckOffset(s,w,widths[i-1])*(1-t),right=deckOffset(s,w,widths[i])*t
+  const side=s<0?0:1
+  const margin=Math.sign(s)*Math.min(1,Math.max(0,(Math.abs(s)-w+.42)/.42))
+  const left=(deckOffset(s,w,widths[i-1])+margin*flare[i-1][side])*(1-t)
+  const right=(deckOffset(s,w,widths[i])+margin*flare[i][side])*t
   const px=x+(X-x)*t+left*a[0]+right*b[0],pz=z+(Z-z)*t+left*a[1]+right*b[1]
   const level=near?rampLevel(A,B,t,px,pz,y+slope*t):y+slope*t
   return [px,level+h+.012,pz]

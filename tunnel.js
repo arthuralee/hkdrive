@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {boreHeight} from './bore.js'
 import {aberdeenTubes} from './aberdeen-render.js'
+import {tuenMunCutting} from './tuen-mun-portal.js'
 
 // The road's XZ survey stays in the navigation network. Hide the surface layer
 // in the covered section so that grade-separated streets cannot intrude.
@@ -8,6 +9,7 @@ import {aberdeenTubes} from './aberdeen-render.js'
 // Load a connected bore together, before either portal can be seen.
 function regionalTubes(scene,data,net,hillside){
  const groups=new Map(),loaded=new Set()
+ const cutting=tuenMunCutting(data.roads)
  for(const road of data.roads){
   if(!road.regional||!road.bore)continue
   if(!groups.has(road.bore))groups.set(road.bore,{ways:[],ends:[]})
@@ -17,6 +19,7 @@ function regionalTubes(scene,data,net,hillside){
  }
  let x=Infinity,z=Infinity
  return (player,active)=>{
+  cutting?.update(scene,player)
   if(Math.hypot(x-player.x,z-player.z)<30&&(!active||hillside.has(active)))return
   x=player.x;z=player.z
   for(const [id,{ways,ends}] of groups){
@@ -28,7 +31,12 @@ function regionalTubes(scene,data,net,hillside){
      for(const e of net.around(a,b))if(!e.r.tunnel)roads.add(e.r)
     }
     const built=aberdeenTubes(scene,{roads:[...roads]})
-    hillside.set(id,built.get(id))
+    const bore=built.get(id)
+    bore.cuttingMouths=cutting&&new Set(bore.portals.filter(end=>cutting.hasMouth(end)))
+    for(const mouth of bore.mouths.children){
+     if(cutting?.hasMouth(mouth.position))mouth.visible=false
+    }
+    hillside.set(id,bore)
     loaded.add(id)
    }else if(loaded.delete(id)){
     const {tube,mouths}=hillside.get(id)
@@ -244,8 +252,9 @@ export function buildCrossing(scene,data,net){
   world.userData.portal=nearest
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
-  for(const [id,{tube,mouths,portals,restored}] of hillside){
-   tube.visible=id===active||(!core&&portals.some(({x,z})=>Math.hypot(p.x-x,p.z-z)<(restored?85:170)))
+  for(const [id,{tube,mouths,portals,restored,cuttingMouths}] of hillside){
+   tube.visible=id===active||(!core&&portals.some(end=>
+    Math.hypot(p.x-end.x,p.z-end.z)<(restored&&!cuttingMouths?.has(end)?85:170)))
    mouths.visible=tube.visible
    if(tube.visible){
     for(const mesh of tube.children)if(mesh.userData.concealed)mesh.visible=id===active

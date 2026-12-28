@@ -1,6 +1,6 @@
 import {adjoiningDecks,edgeState} from './deck-edges.js'
 import {drapeDeckBand} from './ramp-openings.js'
-import {deckNetworks,rampLevel} from './ramp-grade.js'
+import {deckNetworks,drapedDeck,hasGroundShoulder,rampLevel} from './ramp-grade.js'
 // Shared deck heights from tools/flyovers.py and tools/landsd_fit.py. Keep bridge
 // lanes separate from the street underneath even where they share an x/z.
 import * as T from 'three'
@@ -42,25 +42,41 @@ function deckFootprint(e){
    const dx=x-p[0],dz=z-p[2]
    const u=(dx*vz-dz*vx)/den,v=(ux*dz-uz*dx)/den
    if(u < -1e-6||v < -1e-6||u+v>1.000001)return
+   if(lo===undefined)return p[1]+u*(q[1]-p[1])+v*(r[1]-p[1])-.012
    const t=lo+(hi-lo)*(first?v:1-v)
    const y=A.fitted+(B.fitted-A.fitted)*t
    return e.landing?rampLevel(A,B,t,x,z,y):y
   }
  }
- const count=e.landing?Math.ceil(e.len/(e.r.regional?2.6:1.35)):1
  const strips=[]
- for(let j=0;j<count;j++){
-  const lo=j/count,hi=(j+1)/count
-  const a=at(lo,-w),b=at(lo,w),c=at(hi,w),d=at(hi,-w)
-  const minX=Math.min(a[0],b[0],c[0],d[0])-1e-6,maxX=Math.max(a[0],b[0],c[0],d[0])+1e-6
-  const minZ=Math.min(a[2],b[2],c[2],d[2])-1e-6,maxZ=Math.max(a[2],b[2],c[2],d[2])+1e-6
-  strips.push({minX,maxX,minZ,maxZ,first:face(a,b,c,true,lo,hi),second:face(c,d,a,false,lo,hi)})
+ function add(bounds,first,second){
+  const xs=bounds.map(p=>p[0]),zs=bounds.map(p=>p[2])
+  strips.push({minX:Math.min(...xs)-1e-6,maxX:Math.max(...xs)+1e-6,
+   minZ:Math.min(...zs)-1e-6,maxZ:Math.max(...zs)+1e-6,first,second})
+ }
+ if(hasGroundShoulder(A,B)){
+  // The crossfall blend can turn within a terrain cell. Use the
+  // interpolated wearing mesh, which the contact patches actually see.
+  drapeDeckBand(at,A,B,e.len,!!e.r.regional,-w,w,0,0,0,1,true,piece=>{
+   const vertices=piece.map(p=>[p[0],Math.fround(p[1]),p[2]])
+   for(let j=2;j<vertices.length;j++){
+    const triangle=[vertices[0],vertices[j-1],vertices[j]]
+    add(triangle,face(...triangle))
+   }
+  })
+ }else{
+  const count=e.landing?Math.ceil(e.len/(e.r.regional?2.6:1.35)):1
+  for(let j=0;j<count;j++){
+   const lo=j/count,hi=(j+1)/count
+   const a=at(lo,-w),b=at(lo,w),c=at(hi,w),d=at(hi,-w)
+   add([a,b,c,d],face(a,b,c,true,lo,hi),face(c,d,a,false,lo,hi))
+  }
  }
  const support=(x,z)=>{
   let y=-Infinity
   for(const {minX,maxX,minZ,maxZ,first,second} of strips){
    if(x<minX||x>maxX||z<minZ||z>maxZ)continue
-   y=Math.max(y,first(x,z)??-Infinity,second(x,z)??-Infinity)
+   y=Math.max(y,first(x,z)??-Infinity,second?.(x,z)??-Infinity)
   }
   return y===-Infinity?undefined:y
  }
@@ -222,7 +238,7 @@ const regionalTileSize=260
 
 function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit,geometryAudit){
  const streamed=Boolean(spanGroups)
- const abutments=regional?null:deckAbutments(data,net,joints,roadY)
+ const abutments=regional?null:deckAbutments(data,net,joints,roadY,deckFloor)
  const tiles=new Map(),C=new T.Color(),size=regional?regionalTileSize:185
  function group(x,z){
   const k=Math.floor(x/size)+1000*Math.floor(z/size)
@@ -249,7 +265,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
    const pt=deckSpan(r,i,section)
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
-   const landing=Math.min(section.nodes[i-1].apron,section.nodes[i].apron)<16
+   const landing=drapedDeck(section.nodes[i-1],section.nodes[i])
    const dx=(X-x)/length,dz=(Z-z)/length
    const around=net.around(cx,cz)
    // The flat apron overlaps the through street. Carry its asphalt type
@@ -376,6 +392,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
     // of the outer edge and centreline, including on the outside of a bend.
     const a=pt(0,v),b=pt(1,v)
     const count=3*Math.ceil(Math.max(length,Math.hypot(a[0]-b[0],a[2]-b[2])))
+    const elevations=landing?Array.from({length:count+1},(_,j)=>pt(j/count,v)[1]):null
     for(let j=0;j<=count;j++){
      let state='end'
      if(j<count){
@@ -386,8 +403,14 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
      }
      if(state==='rail'&&begin<0)begin=j
-     // Don't stretch one straight panel across a curved transition.
-     if(begin<0||state==='rail'&&(!landing||j-begin<3&&Math.abs(pt(j/count,v)[1]-pt(begin/count,v)[1])<.2))continue
+     // End a panel at a sharp change in grade so the straight face
+     // stays seated on the edge of the landing.
+     if(begin<0)continue
+     if(state==='rail'){
+      if(!elevations||j===begin)continue
+      const bending=j>0&&j<count&&Math.abs(elevations[j-1]-2*elevations[j]+elevations[j+1])>.055
+      if(!bending&&j-begin<3&&Math.abs(elevations[j]-elevations[begin])<.2)continue
+     }
      const f=begin/count,g=j/count
      begin=state==='rail'?j:-1
      const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)

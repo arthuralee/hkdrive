@@ -64,8 +64,8 @@ export function routeDeckGeometry(data,net,trips){
  }
 
  const scene=new Group(),probeSpecs=fleet.filter(spec=>spec.id==='taxi'||spec.id==='bus')
- let source
- const onContact=mesh=>{source=mesh.userData.auditFace}
+ let source,triangle
+ const onContact=(mesh,face)=>{source=mesh.userData.auditFace;triangle=face}
  const contacts=probeSpecs.map(spec=>({
   spec,contact:contactWorld(scene,makePlayerVehicle(spec.id),{heightAt:()=>0},{onContact})
  }))
@@ -108,7 +108,7 @@ export function routeDeckGeometry(data,net,trips){
   }
   for(const {contact,spec} of contacts){
    source=undefined
-   if(contact.blocked({...p,spec},p.x,p.z,p.ang,false))matches.push({spec,road:source?.r,kind:source?.kind})
+   if(contact.blocked({...p,spec},p.x,p.z,p.ang,false))matches.push({spec,road:source?.r,kind:source?.kind,triangle})
   }
   return matches
  }

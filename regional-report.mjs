@@ -2,7 +2,11 @@
 import {regionalPhotos} from './regional-photos.js'
 import {readFileSync,writeFileSync} from 'node:fs'
 const load=name=>JSON.parse(readFileSync('../'+name+'.json'))
-const old=load('raw25'),now=load('clearance25'),routes=load('regional-routes25'),support=load('support25'),rails=load('rails25')
+import {observations} from './regional-review-notes.js'
+const run=process.argv[2]||'26'
+const baseline=JSON.parse(readFileSync('references/regional/route-baseline.json'))
+const {before,replays}=JSON.parse(readFileSync('references/regional/clearance-baseline.json'))
+const now=load('clearance'+run),routes=load('regional-routes'+run),support=load('support'+run),rails=load('rails'+run)
 const total=(o,key)=>o.core[key]+o.regional[key]
 if(rails.spans!==total(now,'checkedDeckSpans')||now.uncheckedSpans.length||routes.report.length!==37||regionalPhotos.length!==31)throw Error('Incomplete results')
 const sum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0)
@@ -11,18 +15,13 @@ const metrics=h=>({
  regional:h.regional,core:h.core,groups:h.byRelationship,central:sum(h.byRelationship['centerline crossing']),
  shared:h.shared.length,other:h.failures.filter(r=>r.relation!=='centerline crossing').length
 })
-const photos=regionalPhotos.map(({id,road,district,image,sourceUrl,creator,license,licenseUrl,note},i)=>({id,road,district,image,sourceUrl,creator,license,licenseUrl,note,index:84+i}))
-const results={before:metrics(old),after:metrics(now),rails,support,routes,photos}
+const photos=regionalPhotos.map(({width,height,id,road,district,image,sourceUrl,creator,license,licenseUrl,note},i)=>({width,height,id,road,district,image,sourceUrl,creator,license,licenseUrl,note,index:84+i,render:"./region-renders/"+id+".webp",review:observations[i]}))
+for(const p of photos){
+ if(!p.review||readFileSync('references/regional/renders/'+p.id+'.webp').toString('ascii',8,12)!=='WEBP')throw Error('Missing frame '+p.id)
+}
+for(const route of routes.report)route.previous=baseline.report.find(r=>r.number===route.number).failures
+const results={prior:baseline.totals,before,replays,after:metrics(now),rails,support,routes,photos}
 const issues=now.failures.map(({upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY})=>
  ({upper,upperName,lower,lowerName,relation,kind,nearLowerAxis,clearance,x,z,roadY,deckY}))
-const fixes=old.failures.filter(r=>r.relation==='centerline crossing'&&r.kind==='deck'&&r.lowerName&&r.upperName)
-const seen=new Set()
-results.replays=[]
-for(const r of fixes){
- if(seen.has(r.upperName)||seen.has(r.lowerName)||r.upperName===r.lowerName)continue
- seen.add(r.upperName);seen.add(r.lowerName)
- results.replays.push({way:r.lower,x:r.x,z:r.z,road:r.lowerName,bridge:r.upperName})
- if(results.replays.length===12)break
-}
 for(const [file,obj] of [['regional-results',results],['regional-overlaps',issues]])writeFileSync(file+'.json',JSON.stringify(obj)+'\n')
 console.log(results.after.crossings,results.after.low,results.after.other,rails.spans,routes.totals)

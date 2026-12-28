@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
+fs.cpSync('references/regional/renders','dist/region-renders',{recursive:true})
 fs.cpSync('references/regional/previews','dist/region-photos',{recursive:true})
 fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
 fs.copyFileSync('road-review.css','dist/road-review.css')

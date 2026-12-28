@@ -14,6 +14,8 @@ for(const q of pairs)assert(approach(net,q.join(',')),q.join(','))
 const stops=photoStops(net).concat(regionalStops(net))
 for(const p of results.photos){
  assert.equal(stops[p.index-1]?.profile.road,p.road)
+ assert(p.review.length>30)
+ assert.equal(readFileSync('dist/'+p.render).toString('ascii',8,12),'WEBP')
  assert.equal(readFileSync('dist/'+p.image).toString('ascii',8,12),'WEBP')
 }
 console.log(pairs.length,'approach links and',stops.length,'reference stops checked')

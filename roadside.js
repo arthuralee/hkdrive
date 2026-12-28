@@ -57,15 +57,20 @@ function boardMaterial(profile, background, type) {
   return new T.MeshBasicMaterial({map})
 }
 
-function drawBoard(group, profile, type, width, tall, x, y) {
+function drawBoard(group, profile, type, width, tall, x, y, bothFaces = false) {
   const background = type === 'shop' ? '#283839'
     : type === 'gantry' && ['express', 'coastal', 'mountain', 'industrial'].includes(profile.style)
       ? '#176449'
       : '#15558a'
   part(group, darkMetal, unitBox, [width, tall, .15], [x, y, 0], true)
-  const face = new T.Mesh(new T.PlaneGeometry(width, tall), boardMaterial(profile, background, type))
-  face.position.set(x, y, .081)
-  group.add(face)
+  const geometry = new T.PlaneGeometry(width, tall)
+  const material = boardMaterial(profile, background, type)
+  for (const direction of bothFaces ? [1, -1] : [1]) {
+    const face = new T.Mesh(geometry, material)
+    face.position.set(x, y, direction * .081)
+    face.rotation.y = direction < 0 ? Math.PI : 0
+    group.add(face)
+  }
 }
 
 function nearSegments(roads, x, z) {
@@ -108,16 +113,60 @@ function roadAhead(stop, segments, distance, direction = stop.profile.heading * 
   return result
 }
 
-function shoulder(point, segments, side, clearance) {
+function shoulder(point, segments, side, clearance, postOffset = 0) {
   const start = point.width / 2 + clearance
   for (let offset = start; offset <= start + 19; offset += 1) {
     const x = point.x - point.dz * side * offset
     const z = point.z + point.dx * side * offset
-    if (segments.every(s => project(s, x, z).d > s.r.w / 2 + clearance)) return {x, z, offset: side * offset}
+    const positions = postOffset ? [-postOffset, 0, postOffset] : [0]
+    if (positions.every(along => segments.every(s =>
+      project(s, x + point.dx * along, z + point.dz * along).d > s.r.w / 2 + clearance))) {
+      return {x, z, offset: side * offset}
+    }
   }
 }
 
-function roadSign(group, point, segments, profile, gantry) {
+const streetName = name => name?.replaceAll('’', "'")
+
+function roadNameSign(group, point, segments, profile) {
+  const [zh, en] = profile.sign;
+  let closest
+  for (const segment of segments) {
+    if (segment.r.deck || (streetName(segment.r.en) !== streetName(en) && segment.r.zh !== zh)) continue
+    const center = project(segment, point.x, point.z)
+    if (center.d < (closest?.d ?? Infinity)) {
+      closest = {...center, dx: segment.dx, dz: segment.dz, width: segment.r.w}
+    }
+  }
+  const shop = ['market', 'tram', 'luxury'].includes(profile.style)
+  const clearance = shop ? 2.3 : 1.4
+  for (const alignment of closest ? [closest, point] : [point]) {
+    for (const width of [shop ? 3.6 : 3.1, 2.15]) {
+      const postOffset = width / 2 - .23
+      const site = shoulder(alignment, segments, -1, clearance, postOffset) ||
+        shoulder(alignment, segments, 1, clearance, postOffset)
+      if (!site) continue
+      const ground = height(site.x, site.z)
+      const sign = new T.Group()
+      sign.position.set(site.x, ground, site.z)
+      sign.rotation.y = Math.atan2(-alignment.dz, alignment.dx)
+      group.add(sign)
+      const bottom = 2.56
+      for (const offset of [-postOffset, postOffset]) {
+        const base = height(site.x + alignment.dx * offset, site.z + alignment.dz * offset) - ground - .15
+        const poleHeight = bottom - base + .03
+        part(sign, metal, unitPole, [.13, poleHeight, .13], [offset, base + poleHeight / 2, 0], true)
+      }
+      drawBoard(sign, profile, shop ? 'shop' : 'wayfinding', width, 1.22, 0, bottom + .61, true)
+      const item = fixture('sign', site, ground)
+      sign.traverse(m => { if (m.isMesh) bindObject(m, item) })
+      return
+    }
+  }
+}
+
+function roadSign(group, point, segments, profile, gantry, streetPlate) {
+  if (streetPlate) return roadNameSign(group, point, segments, profile)
   const shop = !gantry && ['market', 'tram', 'luxury'].includes(profile.style)
   const clearance = shop ? 2.3 : 1.4
   const left = shoulder(point, segments, -1, clearance)
@@ -167,6 +216,7 @@ function roadSign(group, point, segments, profile, gantry) {
 
 export function roadside(world, data, stops) {
   const groups = []
+  const roadNames = new Set(data.roads.flatMap(road => [streetName(road.en), road.zh]).filter(Boolean))
   for (const stop of stops) {
     if ([7,9,13,15,23].includes(stop.profile.index))continue
     const {x, z, profile} = stop
@@ -177,15 +227,16 @@ export function roadside(world, data, stops) {
     groups.push({x, z, group})
 
     const gantry = profile.has('gantry')
+    const streetPlate = !gantry && (roadNames.has(streetName(profile.sign[1])) || roadNames.has(profile.sign[0]))
     for (const distance of gantry ? [27, 8, 15] : [15, 8, 24]) {
       const point = roadAhead(stop, segments, distance)
       if (!point || point.d > 14) continue
-      roadSign(group, point, segments, profile, gantry)
+      roadSign(group, point, segments, profile, gantry, streetPlate)
       if (group.children.length) break
     }
     if (!group.children.length) {
       const point = roadAhead(stop, segments, 12, stop.e.ang)
-      if (point) roadSign(group, point, segments, profile, gantry)
+      if (point) roadSign(group, point, segments, profile, gantry, streetPlate)
     }
 
     if (profile.has('masts')) {

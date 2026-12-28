@@ -8,31 +8,49 @@ Every preview was re-encoded as WebP at up to 960 × 740 pixels. Their creators 
 
 The [Highways Department Town Centre Section project plan](https://www.hyd.gov.hk/en/our_projects/environment_protection/6810th/index.html) identifies the wider Tuen Mun Road works. The recreated Hung Kiu semi-enclosure follows OpenStreetMap's covered carriageway and uses the photograph for its visual details.
 
+## Saving game screenshots
+
+The [survey](../../regional-audit.html#photos) pairs the originals with WebP screenshots. The optional browser sheet at `?review=regional&sheet=1` captures the same views live. On a machine without WebGL, use the saved frames or regenerate them on Linux with Node 24, Mesa EGL and GLES 3, and Noto CJK fonts.
+
+```sh
+npm ci --prefix capture
+node build.mjs
+node capture/run.mjs
+node build.mjs
+```
+
+The batch runner executes main.js in photo mode. It replaces the interactive controls and gallery with a file sink. Three.js uses the same world streaming, traffic, shaders and camera code via Mesa software rendering with no MSAA. Canvas text, traffic placement and antialiasing can differ from a browser. Pass one-based indices to refresh individual frames, e.g. `node capture/run.mjs 12 17`. Review the images and update regional-review-notes.js after material changes.
+
 ## Repeating the checks
 
-From the site root run the following commands. The scripts use the production road data from the build. Intermediate JSON stays in the parent directory. The two headroom checks write all overlaps and exit nonzero when any are present, including adjacent road edges and forks. Inspect their results separately from the exact crossings.
+Run from the repository root. The baseline records here preserve the fixed paths and initial clearance measurements from the preceding release. The route test uses the current graph and the actual taxi and double-decker collision geometry. The short replay only checks old hotspots.
 
 ```sh
 node build.mjs
-node flyover-headroom-check.mjs --raw --output=../raw25.json
-node clearance-fit.mjs
-node flyover-headroom-check.mjs --output=../clearance25.json
-node regional-route-check.mjs ../regional-routes25.json
-node flyover-support-check.mjs --output=../support25.json
-node rail-check.mjs ../rails25.json
-node slab-check.mjs ../slab25.json
-node deck-terrain-check.mjs ../terrain25.json
-node building-clearance-check.mjs ../buildings25.json
-node tunnel-enclosure-check.mjs ../tubes25.json
-node cheung-tsing-check.mjs ../cheung25.json
-node barrier-check.mjs ../barrier25.json
+node contact-replay.mjs
+python crossing-paint-check.py
+node street-signs-check.mjs
+node tuen-mun-portal-check.mjs
+node flyover-headroom-check.mjs --output=../clearance26.json
+node regional-route-check.mjs ../regional-routes26.json
+node flyover-support-check.mjs --output=../support26.json
+node rail-check.mjs ../rails26.json
+node slab-check.mjs ../slab26.json
+node deck-terrain-check.mjs ../terrain26.json
+node building-clearance-check.mjs ../buildings26.json
+node tunnel-enclosure-check.mjs ../tubes26.json
+node cheung-tsing-check.mjs ../cheung26.json
+node barrier-check.mjs ../barrier26.json
 node regional-check.mjs
 node regional-scene-check.mjs
 node regional-scene-check.mjs --photos
-node structure-report.mjs
-node regional-report.mjs
+node structure-report.mjs 26
+node regional-report.mjs 26
 node build.mjs
+node regional-link-check.mjs
 ```
+
+The support test additionally compares the fitted design to wheel height. Use `node clearance-fit.mjs` only to regenerate the minimum-height profiles. The shoulder and merge fit tools produce initial proposals from contact triangles. Keep the reviewed local taper adjustments in swept-shoulders.js and merge-aprons.js when changing the graph.
 
 The photo check tests three forward sight lines per camera for intersections within four metres. Use the live comparison gallery for materials, lighting, detailed composition and the rest of the image. The GPS check uses sampled lane positions. A single rail can appear in many consecutive samples. Shared-level joints, forks, parallel edges and explicit grade crossings are reported separately. The gap solver raises connected nodes and extends the approach profile into adjacent ways where necessary. Heights for this adjustment are estimates. The Pak Shek Au ground links were connected at their two geometric intersections beyond the tagged bridge.
 

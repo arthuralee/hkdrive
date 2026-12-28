@@ -2,15 +2,23 @@
 // keep fixtures out of the throat and give the tyres an uninterrupted lane.
 import {deckJoints,sections,deckSpan} from './deck-joins.js'
 import {drapePolygon} from './drape.js'
-import {rampLevel} from './ramp-grade.js'
+import {drapedDeck,rampLevel,hasGroundShoulder} from './ramp-grade.js'
 import {height,terrainVersion} from './elevation.js'
 
 // Use the same tessellation for the wearing surface and the cutting planes.
 export function drapeDeckBand(pt,A,B,length,regional,u,v,h,g,t0,t1,weld,emit){
- const steps=Math.ceil((t1-t0)*length/(regional?2.6:1.35))
+ // Resolve the non-linear crossfall at a shared shoulder. A single
+ // triangle across the whole deck can put a lane well below its paint.
+ const banked=hasGroundShoulder(A,B)
+ const steps=Math.ceil((t1-t0)*length/(banked ? .39 : regional ? 2.6 : 1.35))
+ const across=banked?Math.ceil(Math.abs(v-u)/.33):1
  const vertices=weld?new Map():null
  function vertex(t,s,offset){
   const [x,,z]=pt(t,s)
+  // Weld corners on the terrain diagonal before clipping. Sub-millimetre
+  // slivers otherwise collapse in Float32 on one side of the split only.
+  const d=x-z,diagonal=Math.round(d/10)*10
+  if(banked&&weld&&Math.abs(d-diagonal)<.001)return [z+diagonal,0,z,t,offset,s]
   return [x,0,z,t,offset,s]
  }
  function gridPoint(value){
@@ -19,25 +27,29 @@ export function drapeDeckBand(pt,A,B,length,regional,u,v,h,g,t0,t1,weld,emit){
  }
  for(let j=0;j<steps;j++){
   const a=t0+(t1-t0)*j/steps,b=t0+(t1-t0)*(j+1)/steps
-  drapePolygon([vertex(a,u,h),vertex(a,v,g),vertex(b,v,g),vertex(b,u,h)],piece=>{
-   for(const p of piece){
-    const t=p[3],offset=p[4]
-    if(vertices){
-     p[0]=gridPoint(p[0])
-     p[2]=gridPoint(p[2])
+  for(let k=0;k<across;k++){
+   const l=u+(v-u)*k/across,r=u+(v-u)*(k+1)/across
+   const H=h+(g-h)*k/across,G=h+(g-h)*(k+1)/across
+   drapePolygon([vertex(a,l,H),vertex(a,r,G),vertex(b,r,G),vertex(b,l,H)],piece=>{
+    for(const p of piece){
+     const t=p[3],offset=p[4]
+     if(vertices){
+      p[0]=gridPoint(p[0])
+      p[2]=gridPoint(p[2])
+     }
+     const [x,,z]=p
+     const y=rampLevel(A,B,t,x,z,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
+     if(vertices){
+      // Cuts can reach one grid corner from different directions. Keep
+      // their rendered heights exactly shared after Float32 rounding.
+      const id=x+','+z,shared=vertices.get(id)
+      if(shared!==undefined&&Math.abs(shared-y)<.005)p[1]=shared
+      else{vertices.set(id,y);p[1]=y}
+     }else p[1]=y
     }
-    const [x,,z]=p
-    const y=rampLevel(A,B,t,x,z,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
-    if(vertices){
-     // Cuts can reach one grid corner from different directions. Keep
-     // their rendered heights exactly shared after Float32 rounding.
-     const id=x+','+z,shared=vertices.get(id)
-     if(shared!==undefined&&Math.abs(shared-y)<.005)p[1]=shared
-     else{vertices.set(id,y);p[1]=y}
-    }else p[1]=y
-   }
-   emit(piece)
-  })
+    emit(piece)
+   })
+  }
  }
 }
 const maps=new WeakMap()
@@ -88,7 +100,7 @@ export function rampOpenings(data){
   for(let i=1;i<r.p.length;i++){
    const a=section.nodes[i-1],b=section.nodes[i]
    const pt=deckSpan(r,i,section),w=r.w*.5+.34
-   const landing=Math.min(a.apron,b.apron)<16
+   const landing=drapedDeck(a,b)
    const cut=tri=>{
     const levels=tri.map(([x,y,z])=>[Math.fround(x),Math.fround(y),Math.fround(z)])
     let high=-Infinity,low=Infinity

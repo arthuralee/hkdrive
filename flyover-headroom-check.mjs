@@ -5,6 +5,7 @@ import {regionalDecks,roadY} from './decks.js'
 import {deckJoints,deckSpan,sections} from './deck-joins.js'
 import {drapeDeckBand} from './ramp-openings.js'
 import {drapePolygon} from './drape.js'
+import {drapedDeck} from './ramp-grade.js'
 import {fleet} from './fleet.js'
 
 const args=new Map(process.argv.slice(2).map(arg=>arg.slice(2).split('=')))
@@ -89,7 +90,7 @@ function floorTriangles(s){
  }
  if(profile){
   const A=profile.nodes[i-1],B=profile.nodes[i]
-  if(Math.min(A.apron,B.apron)<16)
+  if(drapedDeck(A,B))
    drapeDeckBand(at,A,B,e.len,!!r.regional,-w-.34,w+.34,0,0,0,1,true,triangles)
   else triangles(corners(at,w+.34))
   const ribbon=[[a,b,c],[a,c,d]].map(poly=>({poly,f:plane(poly)})).filter(o=>o.f)

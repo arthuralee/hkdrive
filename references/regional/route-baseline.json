@@ -1,0 +1,6150 @@
+{
+  "report": [
+    {
+      "number": 1,
+      "from": "Sham Shui Po",
+      "to": "Wong Tai Sin",
+      "metres": 6221,
+      "poses": 6415,
+      "decks": 196,
+      "tunnel": 0,
+      "road": 6219,
+      "portals": 0,
+      "failures": 71,
+      "links": [
+        {
+          "name": "Po Kong Village Road",
+          "metres": 169
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 49,
+        "taxi intersects rail": 22
+      }
+    },
+    {
+      "number": 2,
+      "from": "Mei Foo",
+      "to": "Kwun Tong",
+      "metres": 12811,
+      "poses": 13263,
+      "decks": 1659,
+      "tunnel": 104,
+      "road": 11500,
+      "portals": 1,
+      "failures": 27,
+      "links": [
+        {
+          "name": "Ching Cheung Road",
+          "metres": 2575
+        },
+        {
+          "name": "Lung Cheung Road",
+          "metres": 5999
+        },
+        {
+          "name": "Lung Cheung Road flyover",
+          "metres": 324
+        },
+        {
+          "name": "Kwun Tong Road",
+          "metres": 2912
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 18,
+        "taxi intersects rail": 9
+      }
+    },
+    {
+      "number": 3,
+      "from": "Kowloon Tong",
+      "to": "Sha Tin",
+      "metres": 7644,
+      "poses": 7832,
+      "decks": 929,
+      "tunnel": 1414,
+      "road": 5489,
+      "portals": 1,
+      "failures": 0,
+      "links": [
+        {
+          "name": "Waterloo Road",
+          "metres": 1445
+        },
+        {
+          "name": "Lion Rock Tunnel Road",
+          "metres": 2639
+        },
+        {
+          "name": "Lion Rock Tunnel",
+          "metres": 1412
+        },
+        {
+          "name": "Sha Tin Rural Committee Road",
+          "metres": 183
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 4,
+      "from": "Tai Wai",
+      "to": "Kowloon City",
+      "metres": 7224,
+      "poses": 7454,
+      "decks": 431,
+      "tunnel": 1469,
+      "road": 5554,
+      "portals": 1,
+      "failures": 56,
+      "links": [
+        {
+          "name": "Hung Mui Kuk Road",
+          "metres": 263
+        },
+        {
+          "name": "Lion Rock Tunnel Road",
+          "metres": 1423
+        },
+        {
+          "name": "Lion Rock Tunnel",
+          "metres": 1425
+        },
+        {
+          "name": "Lung Cheung Road",
+          "metres": 550
+        },
+        {
+          "name": "Fung Mo Street",
+          "metres": 184
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 37,
+        "taxi intersects rail": 19
+      }
+    },
+    {
+      "number": 5,
+      "from": "Diamond Hill",
+      "to": "Ma On Shan",
+      "metres": 12548,
+      "poses": 12877,
+      "decks": 1048,
+      "tunnel": 3991,
+      "road": 7838,
+      "portals": 1,
+      "failures": 37,
+      "links": [
+        {
+          "name": "Tate's Cairn Tunnel",
+          "metres": 4059
+        },
+        {
+          "name": "Tate's Cairn Highway",
+          "metres": 3291
+        },
+        {
+          "name": "Ma On Shan Road",
+          "metres": 1614
+        }
+      ],
+      "checks": {
+        "taxi intersects rail": 14,
+        "bus intersects rail": 23
+      }
+    },
+    {
+      "number": 6,
+      "from": "Kowloon Bay",
+      "to": "Tseung Kwan O",
+      "metres": 8772,
+      "poses": 9018,
+      "decks": 1478,
+      "tunnel": 1062,
+      "road": 6478,
+      "portals": 2,
+      "failures": 9,
+      "links": [
+        {
+          "name": "Sheung Yee Road Flyover",
+          "metres": 683
+        },
+        {
+          "name": "Ngau Tau Kok Road",
+          "metres": 71
+        },
+        {
+          "name": "Kwun Tong Road",
+          "metres": 515
+        },
+        {
+          "name": "Kwun Tong Road underpass",
+          "metres": 416
+        },
+        {
+          "name": "Lei Yue Mun Road",
+          "metres": 253
+        },
+        {
+          "name": "Tseung Kwan O Road",
+          "metres": 1141
+        },
+        {
+          "name": "Tseung Kwan O Tunnel Road",
+          "metres": 1765
+        },
+        {
+          "name": "Tseung Kwan O Tunnel",
+          "metres": 872
+        },
+        {
+          "name": "Wan Po Road",
+          "metres": 389
+        }
+      ],
+      "checks": {
+        "taxi intersects rail": 3,
+        "bus intersects rail": 6
+      }
+    },
+    {
+      "number": 7,
+      "from": "LOHAS Park",
+      "to": "Lam Tin",
+      "metres": 7832,
+      "poses": 8046,
+      "decks": 1179,
+      "tunnel": 881,
+      "road": 5986,
+      "portals": 1,
+      "failures": 12,
+      "links": [
+        {
+          "name": "Wan Po Road",
+          "metres": 872
+        },
+        {
+          "name": "Tseung Kwan O Tunnel Road",
+          "metres": 1749
+        },
+        {
+          "name": "Tseung Kwan O Tunnel",
+          "metres": 857
+        },
+        {
+          "name": "Tseung Kwan O Road",
+          "metres": 592
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 12
+      }
+    },
+    {
+      "number": 8,
+      "from": "Yau Tong",
+      "to": "Clear Water Bay",
+      "metres": 12576,
+      "poses": 12946,
+      "decks": 1175,
+      "tunnel": 903,
+      "road": 10868,
+      "portals": 1,
+      "failures": 75,
+      "links": [
+        {
+          "name": "Lei Yue Mun Road",
+          "metres": 584
+        },
+        {
+          "name": "Tseung Kwan O Road",
+          "metres": 1141
+        },
+        {
+          "name": "Tseung Kwan O Tunnel Road",
+          "metres": 1422
+        },
+        {
+          "name": "Tseung Kwan O Tunnel",
+          "metres": 872
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 62,
+        "taxi intersects rail": 13
+      }
+    },
+    {
+      "number": 9,
+      "from": "Clear Water Bay",
+      "to": "Sai Kung",
+      "metres": 14673,
+      "poses": 15110,
+      "decks": 438,
+      "tunnel": 66,
+      "road": 14606,
+      "portals": 1,
+      "failures": 0,
+      "links": [
+        {
+          "name": "New Hiram's Highway",
+          "metres": 369
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 10,
+      "from": "Sai Kung",
+      "to": "Pak Tam Chung",
+      "metres": 7774,
+      "poses": 8041,
+      "decks": 9,
+      "tunnel": 0,
+      "road": 8032,
+      "portals": 0,
+      "failures": 0,
+      "links": [],
+      "checks": {}
+    },
+    {
+      "number": 11,
+      "from": "Tai Wai",
+      "to": "Tai Mei Tuk",
+      "metres": 20896,
+      "poses": 21344,
+      "decks": 896,
+      "tunnel": 0,
+      "road": 20448,
+      "portals": 0,
+      "failures": 7,
+      "links": [
+        {
+          "name": "Fo Tan Road",
+          "metres": 191
+        },
+        {
+          "name": "Sha Tin Road",
+          "metres": 436
+        },
+        {
+          "name": "Tai Po Road – Sha Tin",
+          "metres": 1314
+        },
+        {
+          "name": "Tolo Highway",
+          "metres": 6502
+        },
+        {
+          "name": "Yuen Shin Road",
+          "metres": 359
+        }
+      ],
+      "checks": {
+        "taxi intersects rail": 2,
+        "bus intersects rail": 5
+      }
+    },
+    {
+      "number": 12,
+      "from": "Ma On Shan",
+      "to": "Tai Po",
+      "metres": 10720,
+      "poses": 11009,
+      "decks": 2279,
+      "tunnel": 0,
+      "road": 8730,
+      "portals": 0,
+      "failures": 86,
+      "links": [
+        {
+          "name": "Sai Sha Road",
+          "metres": 215
+        },
+        {
+          "name": "Ma On Shan Road",
+          "metres": 365
+        },
+        {
+          "name": "Tate's Cairn Highway",
+          "metres": 1883
+        },
+        {
+          "name": "Tolo Highway",
+          "metres": 5107
+        }
+      ],
+      "checks": {
+        "taxi intersects rail": 30,
+        "bus intersects rail": 56
+      }
+    },
+    {
+      "number": 13,
+      "from": "Tai Po",
+      "to": "Sha Tau Kok",
+      "metres": 17361,
+      "poses": 17796,
+      "decks": 872,
+      "tunnel": 4911,
+      "road": 12013,
+      "portals": 1,
+      "failures": 6,
+      "links": [
+        {
+          "name": "Fanling Highway",
+          "metres": 1357
+        },
+        {
+          "name": "Fanling Highway Interchange",
+          "metres": 453
+        },
+        {
+          "name": "Heung Yuen Wai Highway",
+          "metres": 406
+        },
+        {
+          "name": "Lung Shan Tunnel",
+          "metres": 4760
+        },
+        {
+          "name": "Sha Tau Kok Road Interchange",
+          "metres": 100
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 6
+      }
+    },
+    {
+      "number": 14,
+      "from": "Sheung Shui",
+      "to": "Lok Ma Chau",
+      "metres": 7947,
+      "poses": 8120,
+      "decks": 1078,
+      "tunnel": 0,
+      "road": 7042,
+      "portals": 0,
+      "failures": 120,
+      "links": [
+        {
+          "name": "So Kwun Po Road",
+          "metres": 108
+        },
+        {
+          "name": "Kai Leng Roundabout",
+          "metres": 129
+        },
+        {
+          "name": "Fanling Highway",
+          "metres": 3562
+        },
+        {
+          "name": "Pak Shek Au Interchange",
+          "metres": 78
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 95,
+        "taxi intersects rail": 25
+      }
+    },
+    {
+      "number": 15,
+      "from": "Fanling",
+      "to": "Yuen Long",
+      "metres": 17677,
+      "poses": 18016,
+      "decks": 2504,
+      "tunnel": 0,
+      "road": 15512,
+      "portals": 0,
+      "failures": 201,
+      "links": [
+        {
+          "name": "So Kwun Po Road",
+          "metres": 108
+        },
+        {
+          "name": "Kai Leng Roundabout",
+          "metres": 129
+        },
+        {
+          "name": "Fanling Highway",
+          "metres": 4541
+        },
+        {
+          "name": "San Tin Highway",
+          "metres": 5775
+        },
+        {
+          "name": "Tsing Long Highway",
+          "metres": 599
+        },
+        {
+          "name": "Yuen Long Highway",
+          "metres": 1535
+        },
+        {
+          "name": "Pok Oi Interchange",
+          "metres": 256
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 152,
+        "taxi intersects rail": 49
+      }
+    },
+    {
+      "number": 16,
+      "from": "Lam Tsuen",
+      "to": "Kam Tin",
+      "metres": 9602,
+      "poses": 9862,
+      "decks": 32,
+      "tunnel": 0,
+      "road": 9830,
+      "portals": 0,
+      "failures": 0,
+      "links": [],
+      "checks": {}
+    },
+    {
+      "number": 17,
+      "from": "Tin Shui Wai",
+      "to": "Tuen Mun",
+      "metres": 10098,
+      "poses": 10354,
+      "decks": 386,
+      "tunnel": 0,
+      "road": 9968,
+      "portals": 0,
+      "failures": 23,
+      "links": [
+        {
+          "name": "Lam Tei Interchange",
+          "metres": 131
+        },
+        {
+          "name": "Tuen Mun Road",
+          "metres": 1853
+        },
+        {
+          "name": "Pui To Road",
+          "metres": 147
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 16,
+        "taxi intersects rail": 7
+      }
+    },
+    {
+      "number": 18,
+      "from": "Tuen Mun",
+      "to": "Pak Nai",
+      "metres": 12714,
+      "poses": 12979,
+      "decks": 202,
+      "tunnel": 67,
+      "road": 12710,
+      "portals": 1,
+      "failures": 0,
+      "links": [
+        {
+          "name": "Tuen Mun Road",
+          "metres": 1996
+        },
+        {
+          "name": "Lam Tei Interchange",
+          "metres": 158
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 19,
+      "from": "Lau Fau Shan",
+      "to": "Tsuen Wan",
+      "metres": 23148,
+      "poses": 23716,
+      "decks": 3461,
+      "tunnel": 3771,
+      "road": 16484,
+      "portals": 1,
+      "failures": 63,
+      "links": [
+        {
+          "name": "Tin Wah Road",
+          "metres": 87
+        },
+        {
+          "name": "Tin Shui Road",
+          "metres": 77
+        },
+        {
+          "name": "Long Yip Street",
+          "metres": 140
+        },
+        {
+          "name": "Castle Peak Road – Yuen Long",
+          "metres": 120
+        },
+        {
+          "name": "Yuen Long Highway",
+          "metres": 1231
+        },
+        {
+          "name": "Tsing Long Highway",
+          "metres": 4755
+        },
+        {
+          "name": "Tai Lam Tunnel",
+          "metres": 3722
+        },
+        {
+          "name": "Tuen Mun Road",
+          "metres": 3044
+        },
+        {
+          "name": "Tsuen Wan Road",
+          "metres": 574
+        },
+        {
+          "name": "Tai Chung Road Intercahnge",
+          "metres": 210
+        },
+        {
+          "name": "Tai Chung Road",
+          "metres": 235
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 45,
+        "taxi intersects rail": 18
+      }
+    },
+    {
+      "number": 20,
+      "from": "Tsuen Wan",
+      "to": "Sha Tin",
+      "metres": 9643,
+      "poses": 9930,
+      "decks": 2924,
+      "tunnel": 2652,
+      "road": 4354,
+      "portals": 2,
+      "failures": 46,
+      "links": [
+        {
+          "name": "Tai Ho Road North",
+          "metres": 529
+        },
+        {
+          "name": "Cheung Pei Shan Road",
+          "metres": 2125
+        },
+        {
+          "name": "Shing Mun Tunnels",
+          "metres": 2655
+        },
+        {
+          "name": "Shing Mun Tunnel Road",
+          "metres": 2488
+        },
+        {
+          "name": "Tai Po Road – Sha Tin",
+          "metres": 323
+        },
+        {
+          "name": "Sha Tin Rural Committee Road",
+          "metres": 114
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 35,
+        "taxi intersects rail": 11
+      }
+    },
+    {
+      "number": 21,
+      "from": "Kwai Chung",
+      "to": "Tsing Yi",
+      "metres": 3889,
+      "poses": 4001,
+      "decks": 1014,
+      "tunnel": 0,
+      "road": 2987,
+      "portals": 0,
+      "failures": 0,
+      "links": [
+        {
+          "name": "Kwai Tsing Road",
+          "metres": 989
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 22,
+      "from": "Tsing Yi",
+      "to": "Penny's Bay",
+      "metres": 13900,
+      "poses": 14269,
+      "decks": 6498,
+      "tunnel": 0,
+      "road": 7771,
+      "portals": 0,
+      "failures": 0,
+      "links": [
+        {
+          "name": "Tsing Yi North Coastal Road",
+          "metres": 1024
+        },
+        {
+          "name": "North West Tsing Yi Interchange",
+          "metres": 458
+        },
+        {
+          "name": "Tsing Ma Bridge",
+          "metres": 2061
+        },
+        {
+          "name": "Lantau Link",
+          "metres": 1202
+        },
+        {
+          "name": "Kap Shui Mun Bridge",
+          "metres": 754
+        },
+        {
+          "name": "North Lantau Highway",
+          "metres": 1279
+        },
+        {
+          "name": "Penny's Bay Highway",
+          "metres": 1507
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 23,
+      "from": "West Kowloon",
+      "to": "Hong Kong International Airport",
+      "metres": 31092,
+      "poses": 31932,
+      "decks": 18393,
+      "tunnel": 1353,
+      "road": 12186,
+      "portals": 2,
+      "failures": 301,
+      "links": [
+        {
+          "name": "Austin Road West",
+          "metres": 279
+        },
+        {
+          "name": "Nga Cheung Road",
+          "metres": 512
+        },
+        {
+          "name": "Hoi Po Road",
+          "metres": 175
+        },
+        {
+          "name": "Yau Ma Tei Interchange",
+          "metres": 136
+        },
+        {
+          "name": "West Kowloon Highway",
+          "metres": 2076
+        },
+        {
+          "name": "Tsing Sha Highway",
+          "metres": 3773
+        },
+        {
+          "name": "Stonecutters Bridge",
+          "metres": 1601
+        },
+        {
+          "name": "Nam Wan Tunnel",
+          "metres": 1282
+        },
+        {
+          "name": "Cheung Tsing Highway",
+          "metres": 755
+        },
+        {
+          "name": "North West Tsing Yi Interchange",
+          "metres": 458
+        },
+        {
+          "name": "Tsing Ma Bridge",
+          "metres": 2061
+        },
+        {
+          "name": "Lantau Link",
+          "metres": 1202
+        },
+        {
+          "name": "Kap Shui Mun Bridge",
+          "metres": 754
+        },
+        {
+          "name": "North Lantau Highway",
+          "metres": 7669
+        },
+        {
+          "name": "Shun Long Road",
+          "metres": 3120
+        },
+        {
+          "name": "Chek Lap Kok Road",
+          "metres": 189
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 221,
+        "taxi intersects rail": 80
+      }
+    },
+    {
+      "number": 24,
+      "from": "Hong Kong International Airport",
+      "to": "Tuen Mun",
+      "metres": 14780,
+      "poses": 15120,
+      "decks": 1897,
+      "tunnel": 5779,
+      "road": 7444,
+      "portals": 2,
+      "failures": 69,
+      "links": [
+        {
+          "name": "Chek Lap Kok Road",
+          "metres": 319
+        },
+        {
+          "name": "Tuen Mun Chek Lap Kok Tunnel Road",
+          "metres": 1892
+        },
+        {
+          "name": "Tuen Mun – Chek Lap Kok Tunnel",
+          "metres": 5472
+        },
+        {
+          "name": "Lung Fu Road",
+          "metres": 650
+        },
+        {
+          "name": "Wong Chu Road",
+          "metres": 315
+        },
+        {
+          "name": "Tuen Mun Road",
+          "metres": 366
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 43,
+        "taxi intersects rail": 26
+      }
+    },
+    {
+      "number": 25,
+      "from": "Tung Chung",
+      "to": "Ngong Ping",
+      "metres": 21902,
+      "poses": 22662,
+      "decks": 892,
+      "tunnel": 0,
+      "road": 21770,
+      "portals": 0,
+      "failures": 0,
+      "links": [
+        {
+          "name": "Tung Chung Road",
+          "metres": 790
+        }
+      ],
+      "checks": {}
+    },
+    {
+      "number": 26,
+      "from": "Ngong Ping",
+      "to": "Tai O",
+      "metres": 6533,
+      "poses": 6766,
+      "decks": 38,
+      "tunnel": 0,
+      "road": 6728,
+      "portals": 0,
+      "failures": 0,
+      "links": [],
+      "checks": {}
+    },
+    {
+      "number": 27,
+      "from": "Mui Wo",
+      "to": "Tung Chung",
+      "metres": 15024,
+      "poses": 15672,
+      "decks": 896,
+      "tunnel": 0,
+      "road": 14776,
+      "portals": 0,
+      "failures": 3,
+      "links": [
+        {
+          "name": "Tung Chung Road",
+          "metres": 790
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 3
+      }
+    },
+    {
+      "number": 28,
+      "from": "Cheung Sha Wan",
+      "to": "Lei Yue Mun",
+      "metres": 12701,
+      "poses": 13105,
+      "decks": 4746,
+      "tunnel": 0,
+      "road": 8359,
+      "portals": 0,
+      "failures": 142,
+      "links": [
+        {
+          "name": "Boundary Street Flyover",
+          "metres": 509
+        },
+        {
+          "name": "Shing Kai Road",
+          "metres": 1155
+        },
+        {
+          "name": "Kai Shing Street",
+          "metres": 125
+        },
+        {
+          "name": "Kai Wah Street",
+          "metres": 117
+        },
+        {
+          "name": "Wang Kwong Road",
+          "metres": 174
+        },
+        {
+          "name": "Kwun Tong Bypass",
+          "metres": 1887
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 105,
+        "taxi intersects rail": 35,
+        "bus intersects abutment": 2
+      }
+    },
+    {
+      "number": 29,
+      "from": "To Kwa Wan",
+      "to": "Tai Po",
+      "metres": 20201,
+      "poses": 20743,
+      "decks": 3256,
+      "tunnel": 3991,
+      "road": 13496,
+      "portals": 1,
+      "failures": 200,
+      "links": [
+        {
+          "name": "Olympic Avenue",
+          "metres": 280
+        },
+        {
+          "name": "Po Kong Village Road",
+          "metres": 169
+        },
+        {
+          "name": "Tate's Cairn Tunnel",
+          "metres": 4059
+        },
+        {
+          "name": "Tate's Cairn Highway",
+          "metres": 5116
+        },
+        {
+          "name": "Tolo Highway",
+          "metres": 5107
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 130,
+        "taxi intersects rail": 70
+      }
+    },
+    {
+      "number": 30,
+      "from": "Hung Shui Kiu",
+      "to": "Fo Tan",
+      "metres": 31369,
+      "poses": 32180,
+      "decks": 5233,
+      "tunnel": 6513,
+      "road": 20434,
+      "portals": 3,
+      "failures": 12,
+      "links": [
+        {
+          "name": "Yuen Long Highway",
+          "metres": 1231
+        },
+        {
+          "name": "Tsing Long Highway",
+          "metres": 4755
+        },
+        {
+          "name": "Tai Lam Tunnel",
+          "metres": 3722
+        },
+        {
+          "name": "Tuen Mun Road",
+          "metres": 3583
+        },
+        {
+          "name": "Castle Peak Road – Tsuen Wan",
+          "metres": 171
+        },
+        {
+          "name": "Cheung Pei Shan Road",
+          "metres": 3688
+        },
+        {
+          "name": "Shing Mun Tunnels",
+          "metres": 2655
+        },
+        {
+          "name": "Shing Mun Tunnel Road",
+          "metres": 2488
+        },
+        {
+          "name": "Tai Po Road – Sha Tin",
+          "metres": 1332
+        },
+        {
+          "name": "Fo Tan Road",
+          "metres": 265
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 12
+      }
+    },
+    {
+      "number": 31,
+      "from": "Ma Wan",
+      "to": "Tsuen Wan",
+      "metres": 10238,
+      "poses": 10598,
+      "decks": 7975,
+      "tunnel": 0,
+      "road": 2623,
+      "portals": 0,
+      "failures": 296,
+      "links": [
+        {
+          "name": "Pak Lam Road",
+          "metres": 103
+        },
+        {
+          "name": "Ma Wan Road",
+          "metres": 1075
+        },
+        {
+          "name": "Lantau Link",
+          "metres": 250
+        },
+        {
+          "name": "Tsing Ma Bridge",
+          "metres": 1918
+        },
+        {
+          "name": "North West Tsing Yi Interchange",
+          "metres": 458
+        },
+        {
+          "name": "Tsing Yi North Coastal Road",
+          "metres": 1187
+        },
+        {
+          "name": "Tsing Tsuen Road",
+          "metres": 1370
+        },
+        {
+          "name": "Tsuen Tsing Interchange",
+          "metres": 250
+        },
+        {
+          "name": "Tsuen Wan Road",
+          "metres": 529
+        },
+        {
+          "name": "Tai Chung Road Intercahnge",
+          "metres": 282
+        },
+        {
+          "name": "Tai Chung Road",
+          "metres": 235
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 216,
+        "taxi intersects rail": 80
+      }
+    },
+    {
+      "number": 32,
+      "from": "Cheung Sha Wan",
+      "to": "Fo Tan",
+      "metres": 11244,
+      "poses": 11667,
+      "decks": 3117,
+      "tunnel": 3742,
+      "road": 4808,
+      "portals": 3,
+      "failures": 31,
+      "links": [
+        {
+          "name": "Cheung Sha Wan Road",
+          "metres": 167
+        },
+        {
+          "name": "Castle Peak Road",
+          "metres": 277
+        },
+        {
+          "name": "Butterfly Valley Interchange",
+          "metres": 451
+        },
+        {
+          "name": "Tsing Sha Highway",
+          "metres": 3947
+        },
+        {
+          "name": "Eagle's Nest Tunnel",
+          "metres": 2088
+        },
+        {
+          "name": "Shing Mun Tunnel Road",
+          "metres": 387
+        },
+        {
+          "name": "Tai Po Road – Sha Tin",
+          "metres": 1332
+        },
+        {
+          "name": "Fo Tan Road",
+          "metres": 265
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 23,
+        "taxi intersects rail": 8
+      }
+    },
+    {
+      "number": 33,
+      "from": "Ho Man Tin",
+      "to": "LOHAS Park",
+      "metres": 14456,
+      "poses": 14980,
+      "decks": 7535,
+      "tunnel": 2541,
+      "road": 4904,
+      "portals": 2,
+      "failures": 144,
+      "links": [
+        {
+          "name": "Pui Ching Road",
+          "metres": 115
+        },
+        {
+          "name": "Mok Cheong Street",
+          "metres": 525
+        },
+        {
+          "name": "To Kwa Wan Road",
+          "metres": 111
+        },
+        {
+          "name": "Shing Kai Road",
+          "metres": 1168
+        },
+        {
+          "name": "Kai Shing Street",
+          "metres": 125
+        },
+        {
+          "name": "Kai Wah Street",
+          "metres": 117
+        },
+        {
+          "name": "Wang Kwong Road",
+          "metres": 174
+        },
+        {
+          "name": "Kwun Tong Bypass",
+          "metres": 1887
+        },
+        {
+          "name": "Lam Tin Interchange",
+          "metres": 756
+        },
+        {
+          "name": "Tseung Lam Highway",
+          "metres": 1990
+        },
+        {
+          "name": "Tseung Kwan O-Lam Tin Tunnel",
+          "metres": 2220
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 100,
+        "taxi intersects rail": 38,
+        "bus intersects abutment": 6
+      }
+    },
+    {
+      "number": 34,
+      "from": "Tseung Kwan O",
+      "to": "Jordan",
+      "metres": 13898,
+      "poses": 14312,
+      "decks": 5706,
+      "tunnel": 2286,
+      "road": 6320,
+      "portals": 3,
+      "failures": 238,
+      "links": [
+        {
+          "name": "Tseung Kwan O Tunnel Road",
+          "metres": 1305
+        },
+        {
+          "name": "Tseung Kwan O Tunnel",
+          "metres": 857
+        },
+        {
+          "name": "Tseung Kwan O Road",
+          "metres": 1468
+        },
+        {
+          "name": "Lei Yue Mun Road",
+          "metres": 85
+        },
+        {
+          "name": "Kwun Tong Road",
+          "metres": 792
+        },
+        {
+          "name": "Kwun Tong Road underpass",
+          "metres": 397
+        },
+        {
+          "name": "Kai Fuk Road Flyover",
+          "metres": 780
+        },
+        {
+          "name": "Kai Fuk Road",
+          "metres": 1380
+        },
+        {
+          "name": "Kai Tak Tunnel",
+          "metres": 1247
+        },
+        {
+          "name": "East Kowloon Corridor",
+          "metres": 1275
+        },
+        {
+          "name": "Chatham Road North",
+          "metres": 672
+        },
+        {
+          "name": "Chatham Road South",
+          "metres": 295
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 157,
+        "taxi intersects rail": 81
+      }
+    },
+    {
+      "number": 35,
+      "from": "North Point",
+      "to": "Tseung Kwan O",
+      "metres": 10058,
+      "poses": 10375,
+      "decks": 2955,
+      "tunnel": 5116,
+      "road": 2304,
+      "portals": 4,
+      "failures": 164,
+      "links": [
+        {
+          "name": "North Point Interchange",
+          "metres": 376
+        },
+        {
+          "name": "Island Eastern Corridor",
+          "metres": 614
+        },
+        {
+          "name": "Eastern Harbour Crossing",
+          "metres": 2955
+        },
+        {
+          "name": "Lam Tin Interchange",
+          "metres": 471
+        },
+        {
+          "name": "Tseung Lam Highway",
+          "metres": 1508
+        },
+        {
+          "name": "Tseung Kwan O-Lam Tin Tunnel",
+          "metres": 2220
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 115,
+        "taxi intersects rail": 49
+      }
+    },
+    {
+      "number": 36,
+      "from": "Tsing Yi",
+      "to": "Kam Tin",
+      "metres": 16021,
+      "poses": 16387,
+      "decks": 2418,
+      "tunnel": 3868,
+      "road": 10101,
+      "portals": 2,
+      "failures": 84,
+      "links": [
+        {
+          "name": "Cheung Tsing Highway",
+          "metres": 691
+        },
+        {
+          "name": "North West Tsing Yi Interchange",
+          "metres": 995
+        },
+        {
+          "name": "Ting Kau Bridge",
+          "metres": 1111
+        },
+        {
+          "name": "Tsing Long Highway",
+          "metres": 2717
+        },
+        {
+          "name": "Tai Lam Tunnel",
+          "metres": 3742
+        },
+        {
+          "name": "Tung Wui Road",
+          "metres": 127
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 61,
+        "taxi intersects rail": 23
+      }
+    },
+    {
+      "number": 37,
+      "from": "Cheung Tsing Tunnel",
+      "to": "Yuen Long",
+      "metres": 18306,
+      "poses": 18684,
+      "decks": 2590,
+      "tunnel": 5496,
+      "road": 10598,
+      "portals": 2,
+      "failures": 57,
+      "links": [
+        {
+          "name": "Cheung Tsing Tunnel",
+          "metres": 1646
+        },
+        {
+          "name": "Cheung Tsing Highway",
+          "metres": 1347
+        },
+        {
+          "name": "North West Tsing Yi Interchange",
+          "metres": 995
+        },
+        {
+          "name": "Ting Kau Bridge",
+          "metres": 1111
+        },
+        {
+          "name": "Tsing Long Highway",
+          "metres": 4828
+        },
+        {
+          "name": "Tai Lam Tunnel",
+          "metres": 3742
+        }
+      ],
+      "checks": {
+        "bus intersects rail": 42,
+        "taxi intersects rail": 15
+      }
+    }
+  ],
+  "observations": [
+    {
+      "number": 1,
+      "why": "bus intersects rail",
+      "id": 746152015,
+      "road": "Boundary Street",
+      "other": 736516642,
+      "otherRoad": "Boundary Street",
+      "d": 1568.62,
+      "last": 1592.88,
+      "x": 55.98,
+      "z": -1836.14,
+      "max": null,
+      "samples": 26
+    },
+    {
+      "number": 1,
+      "why": "taxi intersects rail",
+      "id": 746152015,
+      "road": "Boundary Street",
+      "other": 736516642,
+      "otherRoad": "Boundary Street",
+      "d": 1580.22,
+      "last": 1589.93,
+      "x": 67.5,
+      "z": -1837.5,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 1,
+      "why": "bus intersects rail",
+      "id": 39601227,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5472.12,
+      "last": 5481.86,
+      "x": 2907.48,
+      "z": -3388.24,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 1,
+      "why": "taxi intersects rail",
+      "id": 39601227,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5475.59,
+      "last": 5480.07,
+      "x": 2907.94,
+      "z": -3391.68,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 1,
+      "why": "bus intersects rail",
+      "id": 992526723,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5482.79,
+      "last": 5482.79,
+      "x": 2908.93,
+      "z": -3398.82,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 1,
+      "why": "bus intersects rail",
+      "id": 992526723,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5542.61,
+      "last": 5542.61,
+      "x": 2918.5,
+      "z": -3457.86,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 1,
+      "why": "bus intersects rail",
+      "id": 992526722,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5543.6,
+      "last": 5551.51,
+      "x": 2918.67,
+      "z": -3458.84,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 1,
+      "why": "taxi intersects rail",
+      "id": 992526722,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 5545.57,
+      "last": 5549.53,
+      "x": 2919.02,
+      "z": -3460.78,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 2,
+      "why": "bus intersects rail",
+      "id": 1475214924,
+      "road": "Lung Cheung Road",
+      "other": 1475214915,
+      "otherRoad": "Lung Kui Road",
+      "d": 4703.95,
+      "last": 4703.95,
+      "x": -177.15,
+      "z": -3455.88,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 2,
+      "why": "bus intersects rail",
+      "id": 1475214923,
+      "road": "Lung Cheung Road",
+      "other": 1475214915,
+      "otherRoad": "Lung Kui Road",
+      "d": 4704.89,
+      "last": 4714.28,
+      "x": -176.29,
+      "z": -3453.92,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 2,
+      "why": "taxi intersects rail",
+      "id": 1475214923,
+      "road": "Lung Cheung Road",
+      "other": 1475214915,
+      "otherRoad": "Lung Kui Road",
+      "d": 4705.81,
+      "last": 4710.42,
+      "x": -175.38,
+      "z": -3453.79,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 2,
+      "why": "taxi intersects rail",
+      "id": 299215768,
+      "road": "Kwun Tong Road",
+      "other": 1128468450,
+      "otherRoad": "Kwun Tong Road",
+      "d": 12007.7,
+      "last": 12009.58,
+      "x": 4979.12,
+      "z": -609.72,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 2,
+      "why": "bus intersects rail",
+      "id": 299215768,
+      "road": "Kwun Tong Road",
+      "other": 1128468450,
+      "otherRoad": "Kwun Tong Road",
+      "d": 12007.7,
+      "last": 12012.39,
+      "x": 4979.12,
+      "z": -609.72,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 4,
+      "why": "bus intersects rail",
+      "id": 37665354,
+      "road": "Fung Mo Street",
+      "other": 829702264,
+      "otherRoad": "Fung Mo Street",
+      "d": 5082.99,
+      "last": 5088.13,
+      "x": 2021.51,
+      "z": -3638.14,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 4,
+      "why": "bus intersects rail",
+      "id": 829702264,
+      "road": "Fung Mo Street",
+      "other": 829702264,
+      "otherRoad": "Fung Mo Street",
+      "d": 5092.97,
+      "last": 5095.88,
+      "x": 2022.99,
+      "z": -3628.3,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 4,
+      "why": "bus intersects rail",
+      "id": 1014436949,
+      "road": "Fung Mo Street",
+      "other": 111048531,
+      "otherRoad": "Fung Mo Street",
+      "d": 5252.39,
+      "last": 5276.41,
+      "x": 2004.05,
+      "z": -3470.61,
+      "max": null,
+      "samples": 26
+    },
+    {
+      "number": 4,
+      "why": "taxi intersects rail",
+      "id": 1014436949,
+      "road": "Fung Mo Street",
+      "other": 111048531,
+      "otherRoad": "Fung Mo Street",
+      "d": 5255.25,
+      "last": 5272.52,
+      "x": 2003.72,
+      "z": -3467.76,
+      "max": null,
+      "samples": 19
+    },
+    {
+      "number": 5,
+      "why": "taxi intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133164,
+      "otherRoad": "",
+      "d": 6320.22,
+      "last": 6322.11,
+      "x": 4139.44,
+      "z": -7744.13,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 5,
+      "why": "bus intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133164,
+      "otherRoad": "",
+      "d": 6320.22,
+      "last": 6324.96,
+      "x": 4139.44,
+      "z": -7744.13,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 5,
+      "why": "bus intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 6325.9,
+      "last": 6331.21,
+      "x": 4139.95,
+      "z": -7749.81,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 5,
+      "why": "taxi intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 6328.64,
+      "last": 6331.21,
+      "x": 4140.12,
+      "z": -7752.55,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 5,
+      "why": "taxi intersects rail",
+      "id": 1205133162,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 6332.01,
+      "last": 6337.19,
+      "x": 4140.2,
+      "z": -7755.85,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 5,
+      "why": "bus intersects rail",
+      "id": 1205133162,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 6332.01,
+      "last": 6340.02,
+      "x": 4140.2,
+      "z": -7755.85,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 6,
+      "why": "taxi intersects rail",
+      "id": 99404947,
+      "road": "Tseung Kwan O Tunnel Road",
+      "other": 28109452,
+      "otherRoad": "Tseung Kwan O Tunnel Road",
+      "d": 6922.58,
+      "last": 6924.38,
+      "x": 9285.82,
+      "z": -667.04,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 6,
+      "why": "bus intersects rail",
+      "id": 99404947,
+      "road": "Tseung Kwan O Tunnel Road",
+      "other": 28109452,
+      "otherRoad": "Tseung Kwan O Tunnel Road",
+      "d": 6922.58,
+      "last": 6927.09,
+      "x": 9285.82,
+      "z": -667.04,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 7,
+      "why": "bus intersects rail",
+      "id": 129831436,
+      "road": "Sunrise Boulevard",
+      "other": 129831431,
+      "otherRoad": "",
+      "d": 132.71,
+      "last": 141.03,
+      "x": 10473.07,
+      "z": 1702.29,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 7,
+      "why": "bus intersects rail",
+      "id": 129831436,
+      "road": "Sunrise Boulevard",
+      "other": 136323271,
+      "otherRoad": "",
+      "d": 141.96,
+      "last": 141.96,
+      "x": 10474.28,
+      "z": 1693.3,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 7,
+      "why": "bus intersects rail",
+      "id": 129831436,
+      "road": "Sunrise Boulevard",
+      "other": 136323271,
+      "otherRoad": "",
+      "d": 150.37,
+      "last": 151.31,
+      "x": 10480,
+      "z": 1687.26,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": 122353190,
+      "road": "Lei Yue Mun Road",
+      "other": 249895714,
+      "otherRoad": "",
+      "d": 698.73,
+      "last": 708.63,
+      "x": 6752.89,
+      "z": 646.38,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 8,
+      "why": "taxi intersects rail",
+      "id": 122353190,
+      "road": "Lei Yue Mun Road",
+      "other": 249895714,
+      "otherRoad": "",
+      "d": 702.39,
+      "last": 707.74,
+      "x": 6749.48,
+      "z": 646.1,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": 40530038,
+      "road": "",
+      "other": 249895714,
+      "otherRoad": "",
+      "d": 709.52,
+      "last": 710.42,
+      "x": 6743.77,
+      "z": 646.9,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": 40530038,
+      "road": "",
+      "other": 40530038,
+      "otherRoad": "",
+      "d": 712.21,
+      "last": 712.21,
+      "x": 6741.46,
+      "z": 648.42,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": 252480879,
+      "road": "",
+      "other": 252480879,
+      "otherRoad": "",
+      "d": 750,
+      "last": 753.98,
+      "x": 6703.95,
+      "z": 652.73,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": -1000137,
+      "road": "",
+      "other": -1000137,
+      "otherRoad": "",
+      "d": 754.97,
+      "last": 758.94,
+      "x": 6698.97,
+      "z": 650.52,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": -1000137,
+      "road": "",
+      "other": -1000137,
+      "otherRoad": "",
+      "d": 798.53,
+      "last": 798.53,
+      "x": 6683.1,
+      "z": 610.61,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": -1000137,
+      "road": "",
+      "other": -1000228,
+      "otherRoad": "",
+      "d": 800.5,
+      "last": 801.49,
+      "x": 6683.47,
+      "z": 608.61,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": -1000138,
+      "road": "Lei Yue Mun Road",
+      "other": -1000228,
+      "otherRoad": "",
+      "d": 802.47,
+      "last": 815.14,
+      "x": 6683.71,
+      "z": 607.17,
+      "max": null,
+      "samples": 14
+    },
+    {
+      "number": 8,
+      "why": "taxi intersects rail",
+      "id": -1000138,
+      "road": "Lei Yue Mun Road",
+      "other": -1000228,
+      "otherRoad": "",
+      "d": 804.42,
+      "last": 809.29,
+      "x": 6683.88,
+      "z": 605.26,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": -1000144,
+      "road": "Lei Yue Mun Road",
+      "other": -1000144,
+      "otherRoad": "Lei Yue Mun Road",
+      "d": 1114.3,
+      "last": 1114.3,
+      "x": 6503.21,
+      "z": 359.38,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 8,
+      "why": "bus intersects rail",
+      "id": 987703104,
+      "road": "Lei Yue Mun Road",
+      "other": -1000146,
+      "otherRoad": "Lei Yue Mun Road",
+      "d": 1355.55,
+      "last": 1375.47,
+      "x": 6363.29,
+      "z": 163.84,
+      "max": null,
+      "samples": 21
+    },
+    {
+      "number": 11,
+      "why": "taxi intersects rail",
+      "id": 1079788232,
+      "road": "Sha Tin Road",
+      "other": 116287432,
+      "otherRoad": "Sha Tin Road",
+      "d": 3873.3,
+      "last": 3874.3,
+      "x": 2938.76,
+      "z": -9157,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 11,
+      "why": "bus intersects rail",
+      "id": 1079788232,
+      "road": "Sha Tin Road",
+      "other": 116287432,
+      "otherRoad": "Sha Tin Road",
+      "d": 3873.3,
+      "last": 3877.28,
+      "x": 2938.76,
+      "z": -9157,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 12,
+      "why": "taxi intersects rail",
+      "id": 41860884,
+      "road": "",
+      "other": 524518391,
+      "otherRoad": "Sai Sha Road",
+      "d": 1578.67,
+      "last": 1580.58,
+      "x": 5621.32,
+      "z": -11312.3,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 12,
+      "why": "bus intersects rail",
+      "id": 41860884,
+      "road": "",
+      "other": 524518391,
+      "otherRoad": "Sai Sha Road",
+      "d": 1578.67,
+      "last": 1583.44,
+      "x": 5621.32,
+      "z": -11312.3,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 12,
+      "why": "bus intersects rail",
+      "id": 1206047458,
+      "road": "Tate's Cairn Highway",
+      "other": 1206047460,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3023.86,
+      "last": 3039.02,
+      "x": 4883.3,
+      "z": -10663.38,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 12,
+      "why": "taxi intersects rail",
+      "id": 1206047458,
+      "road": "Tate's Cairn Highway",
+      "other": 1206047460,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3029.5,
+      "last": 3036.16,
+      "x": 4880.07,
+      "z": -10667.99,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 12,
+      "why": "taxi intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3771.63,
+      "last": 3773.5,
+      "x": 4352.58,
+      "z": -11183.36,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 12,
+      "why": "bus intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3771.63,
+      "last": 3776.31,
+      "x": 4352.58,
+      "z": -11183.36,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 12,
+      "why": "bus intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3779.12,
+      "last": 3802.98,
+      "x": 4351.36,
+      "z": -11190.77,
+      "max": null,
+      "samples": 27
+    },
+    {
+      "number": 12,
+      "why": "taxi intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 3783.82,
+      "last": 3797.54,
+      "x": 4350.37,
+      "z": -11195.37,
+      "max": null,
+      "samples": 16
+    },
+    {
+      "number": 13,
+      "why": "bus intersects rail",
+      "id": 492040806,
+      "road": "Fanling Highway Interchange",
+      "other": 492040813,
+      "otherRoad": "Fanling Highway Interchange",
+      "d": 6152.51,
+      "last": 6152.51,
+      "x": -1634.53,
+      "z": -18954.55,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 13,
+      "why": "bus intersects rail",
+      "id": 689342024,
+      "road": "Sha Tau Kok Road Interchange",
+      "other": 689342024,
+      "otherRoad": "Sha Tau Kok Road Interchange",
+      "d": 12055.13,
+      "last": 12055.13,
+      "x": 1051.79,
+      "z": -23467.16,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 13,
+      "why": "bus intersects rail",
+      "id": 689342024,
+      "road": "Sha Tau Kok Road Interchange",
+      "other": 689342024,
+      "otherRoad": "Sha Tau Kok Road Interchange",
+      "d": 12058.95,
+      "last": 12061.82,
+      "x": 1054.37,
+      "z": -23464.23,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 47045838,
+      "road": "So Kwun Po Road",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 798.05,
+      "last": 807.17,
+      "x": -3967.66,
+      "z": -20805.24,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 47045838,
+      "road": "So Kwun Po Road",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 800.77,
+      "last": 806.26,
+      "x": -3967.85,
+      "z": -20802.59,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 808.09,
+      "last": 809,
+      "x": -3968.16,
+      "z": -20796.69,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 47045850,
+      "otherRoad": "",
+      "d": 815.34,
+      "last": 818.84,
+      "x": -3964.79,
+      "z": -20790.26,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 262851200,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 819.71,
+      "last": 819.71,
+      "x": -3962.3,
+      "z": -20786.66,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 626118869,
+      "road": "Kai Leng Roundabout",
+      "other": 626118869,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 820.58,
+      "last": 826.66,
+      "x": -3961.79,
+      "z": -20785.65,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 626118869,
+      "road": "Kai Leng Roundabout",
+      "other": 626118869,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 835.63,
+      "last": 840.31,
+      "x": -3959.15,
+      "z": -20770.19,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 403025228,
+      "road": "Kai Leng Roundabout",
+      "other": 403025228,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 900.61,
+      "last": 901.55,
+      "x": -3998.49,
+      "z": -20719.62,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 403025228,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 902.49,
+      "last": 904.4,
+      "x": -4000.96,
+      "z": -20718.82,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 907.26,
+      "last": 912.03,
+      "x": -4005.73,
+      "z": -20718.65,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 911.08,
+      "last": 912.03,
+      "x": -4009.54,
+      "z": -20718.5,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 912.97,
+      "last": 912.97,
+      "x": -4011.93,
+      "z": -20718.62,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 912.97,
+      "last": 917.57,
+      "x": -4011.93,
+      "z": -20718.62,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 830626345,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 944.96,
+      "last": 944.96,
+      "x": -4039.69,
+      "z": -20735.5,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 644714754,
+      "otherRoad": "",
+      "d": 945.94,
+      "last": 945.94,
+      "x": -4040.42,
+      "z": -20736.16,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 830626345,
+      "road": "Kai Leng Roundabout",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 947.92,
+      "last": 949.9,
+      "x": -4042.26,
+      "z": -20738.82,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 644714754,
+      "road": "",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 950.85,
+      "last": 960.8,
+      "x": -4042.59,
+      "z": -20740.51,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 644714754,
+      "road": "",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 951.75,
+      "last": 957.18,
+      "x": -4043.14,
+      "z": -20741.23,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1573924272,
+      "road": "",
+      "other": 46875080,
+      "otherRoad": "Pak Shek Au Interchange",
+      "d": 5149.84,
+      "last": 5157.73,
+      "x": -8101.65,
+      "z": -21458.83,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 1573924272,
+      "road": "",
+      "other": 46875080,
+      "otherRoad": "Pak Shek Au Interchange",
+      "d": 5152.8,
+      "last": 5156.74,
+      "x": -8104.61,
+      "z": -21459,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1120836832,
+      "road": "Pak Shek Au Interchange",
+      "other": 1493402891,
+      "otherRoad": "",
+      "d": 5234.17,
+      "last": 5236.1,
+      "x": -8107.73,
+      "z": -21534.72,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 1120836832,
+      "road": "Pak Shek Au Interchange",
+      "other": 1493402892,
+      "otherRoad": "",
+      "d": 5236.1,
+      "last": 5236.1,
+      "x": -8108.13,
+      "z": -21536.6,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1493402891,
+      "road": "",
+      "other": 1493402891,
+      "otherRoad": "",
+      "d": 5243.7,
+      "last": 5246.54,
+      "x": -8109.09,
+      "z": -21544.07,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1493402891,
+      "road": "",
+      "other": 1493402891,
+      "otherRoad": "",
+      "d": 5257.96,
+      "last": 5259.82,
+      "x": -8117.62,
+      "z": -21555.34,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 14,
+      "why": "taxi intersects rail",
+      "id": 1207685341,
+      "road": "Kwu Tung North Road",
+      "other": 1493402891,
+      "otherRoad": "",
+      "d": 5268.14,
+      "last": 5269.05,
+      "x": -8127.39,
+      "z": -21559.13,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1207685341,
+      "road": "Kwu Tung North Road",
+      "other": 1207685341,
+      "otherRoad": "Kwu Tung North Road",
+      "d": 5268.14,
+      "last": 5268.14,
+      "x": -8127.39,
+      "z": -21559.13,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1207685341,
+      "road": "Kwu Tung North Road",
+      "other": 1493402891,
+      "otherRoad": "",
+      "d": 5269.05,
+      "last": 5272.6,
+      "x": -8128.08,
+      "z": -21559.73,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 14,
+      "why": "bus intersects rail",
+      "id": 1207685341,
+      "road": "Kwu Tung North Road",
+      "other": 1207685341,
+      "otherRoad": "Kwu Tung North Road",
+      "d": 5274.81,
+      "last": 5276.41,
+      "x": -8132.81,
+      "z": -21563.57,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 47045838,
+      "road": "So Kwun Po Road",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1406.94,
+      "last": 1416.06,
+      "x": -3967.66,
+      "z": -20805.24,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 47045838,
+      "road": "So Kwun Po Road",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1409.66,
+      "last": 1415.15,
+      "x": -3967.85,
+      "z": -20802.59,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 47045846,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1416.98,
+      "last": 1417.89,
+      "x": -3968.16,
+      "z": -20796.69,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 47045850,
+      "otherRoad": "",
+      "d": 1424.23,
+      "last": 1427.72,
+      "x": -3964.79,
+      "z": -20790.26,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 262851200,
+      "road": "Kai Leng Roundabout",
+      "other": 262851200,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1428.6,
+      "last": 1428.6,
+      "x": -3962.3,
+      "z": -20786.66,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 626118869,
+      "road": "Kai Leng Roundabout",
+      "other": 626118869,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1429.47,
+      "last": 1435.55,
+      "x": -3961.79,
+      "z": -20785.65,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 626118869,
+      "road": "Kai Leng Roundabout",
+      "other": 626118869,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1444.52,
+      "last": 1449.2,
+      "x": -3959.15,
+      "z": -20770.19,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 403025228,
+      "road": "Kai Leng Roundabout",
+      "other": 403025228,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1509.5,
+      "last": 1510.43,
+      "x": -3998.49,
+      "z": -20719.62,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 403025228,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1511.38,
+      "last": 1513.29,
+      "x": -4000.96,
+      "z": -20718.82,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 1516.15,
+      "last": 1520.92,
+      "x": -4005.73,
+      "z": -20718.65,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 1120992903,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 1519.97,
+      "last": 1520.92,
+      "x": -4009.54,
+      "z": -20718.5,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 1521.86,
+      "last": 1521.86,
+      "x": -4011.93,
+      "z": -20718.62,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 1287064177,
+      "otherRoad": "So Kwun Po Road",
+      "d": 1521.86,
+      "last": 1526.46,
+      "x": -4011.93,
+      "z": -20718.62,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 830626345,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1553.85,
+      "last": 1553.85,
+      "x": -4039.69,
+      "z": -20735.5,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1037702532,
+      "road": "Kai Leng Roundabout",
+      "other": 644714754,
+      "otherRoad": "",
+      "d": 1554.83,
+      "last": 1554.83,
+      "x": -4040.42,
+      "z": -20736.16,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 830626345,
+      "road": "Kai Leng Roundabout",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1556.81,
+      "last": 1558.79,
+      "x": -4042.26,
+      "z": -20738.82,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 644714754,
+      "road": "",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1559.74,
+      "last": 1569.68,
+      "x": -4042.59,
+      "z": -20740.51,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 644714754,
+      "road": "",
+      "other": 47045854,
+      "otherRoad": "Kai Leng Roundabout",
+      "d": 1560.64,
+      "last": 1566.07,
+      "x": -4043.14,
+      "z": -20741.23,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 157803696,
+      "road": "",
+      "other": 41725394,
+      "otherRoad": "San Tin Interchange",
+      "d": 6777.43,
+      "last": 6792.96,
+      "x": -9032.59,
+      "z": -21191.35,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 157803696,
+      "road": "",
+      "other": 41725394,
+      "otherRoad": "San Tin Interchange",
+      "d": 6781.31,
+      "last": 6790.05,
+      "x": -9035.61,
+      "z": -21188.92,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1224793128,
+      "road": "San Tin Interchange",
+      "other": 41725394,
+      "otherRoad": "San Tin Interchange",
+      "d": 6793.95,
+      "last": 6793.95,
+      "x": -9045.41,
+      "z": -21181.05,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 1224793128,
+      "road": "San Tin Interchange",
+      "other": 837569414,
+      "otherRoad": "San Tin Interchange",
+      "d": 6801.92,
+      "last": 6803.91,
+      "x": -9051.77,
+      "z": -21176,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 168838613,
+      "road": "",
+      "other": 837569414,
+      "otherRoad": "San Tin Interchange",
+      "d": 6806.85,
+      "last": 6822.47,
+      "x": -9056.39,
+      "z": -21174.07,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 168838613,
+      "road": "",
+      "other": 837569414,
+      "otherRoad": "San Tin Interchange",
+      "d": 6810.76,
+      "last": 6817.59,
+      "x": -9058.94,
+      "z": -21171.12,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 147560165,
+      "road": "",
+      "other": 875712333,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15342.93,
+      "last": 15353.15,
+      "x": -13419.38,
+      "z": -14916.58,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 147560165,
+      "road": "",
+      "other": 875712333,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15345.85,
+      "last": 15352.24,
+      "x": -13419.15,
+      "z": -14913.71,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712338,
+      "road": "Pok Oi Interchange",
+      "other": 875712333,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15354.05,
+      "last": 15354.93,
+      "x": -13418.11,
+      "z": -14907.12,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712338,
+      "road": "Pok Oi Interchange",
+      "other": 875712338,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15362.34,
+      "last": 15362.34,
+      "x": -13412.16,
+      "z": -14901.37,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 49709050,
+      "road": "Pok Oi Interchange",
+      "other": 875712338,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15363.31,
+      "last": 15364.27,
+      "x": -13411.15,
+      "z": -14900.11,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 49709050,
+      "road": "Pok Oi Interchange",
+      "other": 804640654,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15372.02,
+      "last": 15373.97,
+      "x": -13407.29,
+      "z": -14892,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 804640654,
+      "road": "Pok Oi Interchange",
+      "other": 49709050,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15374.9,
+      "last": 15376.68,
+      "x": -13406.26,
+      "z": -14889.04,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 804640654,
+      "road": "Pok Oi Interchange",
+      "other": 804640654,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15390.81,
+      "last": 15390.81,
+      "x": -13406.04,
+      "z": -14872.46,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712334,
+      "road": "Pok Oi Interchange",
+      "other": 875712339,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15486.22,
+      "last": 15487.21,
+      "x": -13485.96,
+      "z": -14850.01,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712339,
+      "road": "Pok Oi Interchange",
+      "other": 875712339,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15488.15,
+      "last": 15488.15,
+      "x": -13487.99,
+      "z": -14851.6,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712339,
+      "road": "Pok Oi Interchange",
+      "other": 49709067,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15489.04,
+      "last": 15494.38,
+      "x": -13488.52,
+      "z": -14852.36,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 875712339,
+      "road": "Pok Oi Interchange",
+      "other": 49709048,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15495.26,
+      "last": 15496.15,
+      "x": -13492.28,
+      "z": -14857.61,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 15,
+      "why": "bus intersects rail",
+      "id": 49709067,
+      "road": "Pok Oi Interchange",
+      "other": 49709048,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15497.07,
+      "last": 15506.75,
+      "x": -13492.14,
+      "z": -14857.81,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 15,
+      "why": "taxi intersects rail",
+      "id": 49709067,
+      "road": "Pok Oi Interchange",
+      "other": 49709048,
+      "otherRoad": "Pok Oi Interchange",
+      "d": 15498.04,
+      "last": 15502.87,
+      "x": -13493.06,
+      "z": -14858.08,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 17,
+      "why": "bus intersects rail",
+      "id": 1306575660,
+      "road": "Hung Tin Road",
+      "other": 1306575662,
+      "otherRoad": "Hung Tin Road",
+      "d": 2960.94,
+      "last": 2974.51,
+      "x": -17625.02,
+      "z": -14592.91,
+      "max": null,
+      "samples": 15
+    },
+    {
+      "number": 17,
+      "why": "taxi intersects rail",
+      "id": 1306575660,
+      "road": "Hung Tin Road",
+      "other": 1306575662,
+      "otherRoad": "Hung Tin Road",
+      "d": 2964.76,
+      "last": 2970.6,
+      "x": -17624.65,
+      "z": -14589.11,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 17,
+      "why": "bus intersects rail",
+      "id": 158994895,
+      "road": "",
+      "other": 158994895,
+      "otherRoad": "",
+      "d": 9138.89,
+      "last": 9138.89,
+      "x": -19903.92,
+      "z": -9394.18,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 19,
+      "why": "bus intersects rail",
+      "id": 875712328,
+      "road": "Yuen Long Highway",
+      "other": 875712329,
+      "otherRoad": "Yuen Long Highway",
+      "d": 7386.44,
+      "last": 7397.11,
+      "x": -13539.24,
+      "z": -14902.79,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 19,
+      "why": "bus intersects rail",
+      "id": 151834880,
+      "road": "Tai Chung Road Intercahnge",
+      "other": 1071279430,
+      "otherRoad": "Tsuen Wan Road",
+      "d": 22237.81,
+      "last": 22255.16,
+      "x": -6504.92,
+      "z": -6899.38,
+      "max": null,
+      "samples": 19
+    },
+    {
+      "number": 19,
+      "why": "taxi intersects rail",
+      "id": 151834880,
+      "road": "Tai Chung Road Intercahnge",
+      "other": 1071279430,
+      "otherRoad": "Tsuen Wan Road",
+      "d": 22240.68,
+      "last": 22251.3,
+      "x": -6502.54,
+      "z": -6897.78,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 19,
+      "why": "bus intersects rail",
+      "id": 112284901,
+      "road": "Tai Chung Road",
+      "other": 662540598,
+      "otherRoad": "Sha Tsui Road",
+      "d": 22813.72,
+      "last": 22814.65,
+      "x": -6121.63,
+      "z": -6984.75,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 19,
+      "why": "bus intersects rail",
+      "id": 1473895410,
+      "road": "Sha Tsui Road",
+      "other": 1201418207,
+      "otherRoad": "Tai Chung Road",
+      "d": 22832.77,
+      "last": 22842.97,
+      "x": -6103.2,
+      "z": -6977.33,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 19,
+      "why": "taxi intersects rail",
+      "id": 1473895410,
+      "road": "Sha Tsui Road",
+      "other": 1201418207,
+      "otherRoad": "Tai Chung Road",
+      "d": 22835.67,
+      "last": 22840.36,
+      "x": -6100.77,
+      "z": -6975.73,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 1072672813,
+      "road": "Tai Ho Road North",
+      "other": 494703304,
+      "otherRoad": "Tai Ho Road North",
+      "d": 278.66,
+      "last": 278.66,
+      "x": -5590.76,
+      "z": -6858.63,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 112026469,
+      "road": "Tai Ho Road North",
+      "other": 112026469,
+      "otherRoad": "Tai Ho Road North",
+      "d": 683.48,
+      "last": 685.36,
+      "x": -5327.85,
+      "z": -7157.84,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 136991507,
+      "road": "",
+      "other": 1264819562,
+      "otherRoad": "",
+      "d": 9058.86,
+      "last": 9062.64,
+      "x": 1975.16,
+      "z": -8264.79,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 20,
+      "why": "taxi intersects rail",
+      "id": 1265763716,
+      "road": "",
+      "other": 1264819562,
+      "otherRoad": "",
+      "d": 9063.57,
+      "last": 9065.42,
+      "x": 1977.77,
+      "z": -8268.96,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 1265763716,
+      "road": "",
+      "other": 1264819562,
+      "otherRoad": "",
+      "d": 9063.57,
+      "last": 9068.19,
+      "x": 1977.77,
+      "z": -8268.96,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 1382048547,
+      "road": "",
+      "other": 136991419,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9097.22,
+      "last": 9101.44,
+      "x": 2007.19,
+      "z": -8285.99,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 20,
+      "why": "taxi intersects rail",
+      "id": 1382048547,
+      "road": "",
+      "other": 136991419,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9100.6,
+      "last": 9101.44,
+      "x": 2010.55,
+      "z": -8286.67,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 20,
+      "why": "taxi intersects rail",
+      "id": 1265766596,
+      "road": "",
+      "other": 136991419,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9102.34,
+      "last": 9103.3,
+      "x": 2012.62,
+      "z": -8286.89,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 1265766596,
+      "road": "",
+      "other": 136991419,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9102.34,
+      "last": 9107.11,
+      "x": 2012.62,
+      "z": -8286.89,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 20,
+      "why": "taxi intersects rail",
+      "id": 1265766596,
+      "road": "",
+      "other": 1265766597,
+      "otherRoad": "",
+      "d": 9107.11,
+      "last": 9110.03,
+      "x": 2017.43,
+      "z": -8286.35,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 1265766596,
+      "road": "",
+      "other": 1265766597,
+      "otherRoad": "",
+      "d": 9108.08,
+      "last": 9111.99,
+      "x": 2018.41,
+      "z": -8286.29,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 436900965,
+      "road": "",
+      "other": 1265766597,
+      "otherRoad": "",
+      "d": 9112.96,
+      "last": 9112.96,
+      "x": 2023.46,
+      "z": -8286.06,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 436900965,
+      "road": "",
+      "other": 136991416,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9127.49,
+      "last": 9127.49,
+      "x": 2037.85,
+      "z": -8282.3,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 20,
+      "why": "bus intersects rail",
+      "id": 136991416,
+      "road": "Sha Tin Rural Committee Road",
+      "other": 136991416,
+      "otherRoad": "Sha Tin Rural Committee Road",
+      "d": 9128.46,
+      "last": 9128.46,
+      "x": 2039.45,
+      "z": -8281.38,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 512350012,
+      "road": "Austin Road West",
+      "other": 512350012,
+      "otherRoad": "Austin Road West",
+      "d": 455.85,
+      "last": 488.95,
+      "x": -1088.82,
+      "z": 790.14,
+      "max": null,
+      "samples": 39
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 901557028,
+      "road": "Nga Cheung Road",
+      "other": 152075746,
+      "otherRoad": "Jordan Road",
+      "d": 1002.31,
+      "last": 1002.31,
+      "x": -913.09,
+      "z": 286.05,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 152075746,
+      "road": "Jordan Road",
+      "other": 901557028,
+      "otherRoad": "Nga Cheung Road",
+      "d": 1003.23,
+      "last": 1003.23,
+      "x": -912.06,
+      "z": 288.3,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 524508456,
+      "road": "Jordan Road",
+      "other": 524508456,
+      "otherRoad": "Jordan Road",
+      "d": 1057.26,
+      "last": 1057.26,
+      "x": -963,
+      "z": 270.35,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 524508456,
+      "road": "Jordan Road",
+      "other": 524508455,
+      "otherRoad": "",
+      "d": 1058.21,
+      "last": 1058.21,
+      "x": -963.92,
+      "z": 270.1,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 524508455,
+      "road": "",
+      "other": 524508455,
+      "otherRoad": "",
+      "d": 1059.18,
+      "last": 1059.18,
+      "x": -965.56,
+      "z": 266.73,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 524508455,
+      "road": "",
+      "other": 524508455,
+      "otherRoad": "",
+      "d": 1059.18,
+      "last": 1060.17,
+      "x": -965.56,
+      "z": 266.73,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1196816229,
+      "road": "Yau Ma Tei Interchange",
+      "other": 1196816225,
+      "otherRoad": "",
+      "d": 1508.12,
+      "last": 1512.79,
+      "x": -979.1,
+      "z": -175.75,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 1196816229,
+      "road": "Yau Ma Tei Interchange",
+      "other": 1196816225,
+      "otherRoad": "",
+      "d": 1512.79,
+      "last": 1512.79,
+      "x": -978.27,
+      "z": -180.34,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1090435639,
+      "road": "Tsing Sha Highway",
+      "other": 1090435641,
+      "otherRoad": "West Kowloon Highway",
+      "d": 4174.12,
+      "last": 4204.09,
+      "x": -2383.61,
+      "z": -2214.73,
+      "max": null,
+      "samples": 33
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 1090435639,
+      "road": "Tsing Sha Highway",
+      "other": 1090435641,
+      "otherRoad": "West Kowloon Highway",
+      "d": 4179.74,
+      "last": 4198.47,
+      "x": -2389.05,
+      "z": -2216.18,
+      "max": null,
+      "samples": 21
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 151705949,
+      "road": "Tsing Sha Highway",
+      "other": 1343460363,
+      "otherRoad": "Tsing Sha Highway",
+      "d": 8998.16,
+      "last": 9002.03,
+      "x": -6328.7,
+      "z": -2565.54,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 114437343,
+      "road": "",
+      "other": 1343751720,
+      "otherRoad": "Tsing Sha Highway",
+      "d": 10802.29,
+      "last": 10822.23,
+      "x": -7776.24,
+      "z": -3641.25,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 114437343,
+      "road": "",
+      "other": 1343751720,
+      "otherRoad": "Tsing Sha Highway",
+      "d": 10806.09,
+      "last": 10815.59,
+      "x": -7779.66,
+      "z": -3642.92,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 303635153,
+      "road": "",
+      "other": 1343751716,
+      "otherRoad": "Cheung Tsing Highway",
+      "d": 11232.76,
+      "last": 11256.33,
+      "x": -8137,
+      "z": -3873.92,
+      "max": null,
+      "samples": 25
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 303635153,
+      "road": "",
+      "other": 1343751716,
+      "otherRoad": "Cheung Tsing Highway",
+      "d": 11238.47,
+      "last": 11251.36,
+      "x": -8141.81,
+      "z": -3876.99,
+      "max": null,
+      "samples": 14
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1184210805,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1466823620,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 12673.2,
+      "last": 12676.15,
+      "x": -9030.35,
+      "z": -4799.42,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 517711053,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1466823620,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 12677.1,
+      "last": 12683.59,
+      "x": -9034.03,
+      "z": -4798.21,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 485543864,
+      "road": "Shun Long Road",
+      "other": 1303488500,
+      "otherRoad": "Shun Long Road",
+      "d": 26227.34,
+      "last": 26243.24,
+      "x": -20712.9,
+      "z": 664.74,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 485543864,
+      "road": "Shun Long Road",
+      "other": 1303488500,
+      "otherRoad": "Shun Long Road",
+      "d": 26235.29,
+      "last": 26240.26,
+      "x": -20719.6,
+      "z": 660.46,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1303488453,
+      "road": "Shun Long Road",
+      "other": 1303488449,
+      "otherRoad": "Shun Long Road",
+      "d": 27602.26,
+      "last": 27606.2,
+      "x": -21881.5,
+      "z": -58.42,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 1303488453,
+      "road": "Shun Long Road",
+      "other": 1303488449,
+      "otherRoad": "Shun Long Road",
+      "d": 27606.2,
+      "last": 27607.18,
+      "x": -21884.97,
+      "z": -60.29,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1303488453,
+      "road": "Shun Long Road",
+      "other": 1303488451,
+      "otherRoad": "Shun Long Road",
+      "d": 27607.18,
+      "last": 27607.18,
+      "x": -21885.84,
+      "z": -60.76,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 1303488449,
+      "road": "Shun Long Road",
+      "other": 1303488451,
+      "otherRoad": "Shun Long Road",
+      "d": 27611.99,
+      "last": 27630.46,
+      "x": -21889.11,
+      "z": -64.61,
+      "max": null,
+      "samples": 20
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 1303488449,
+      "road": "Shun Long Road",
+      "other": 1303488451,
+      "otherRoad": "Shun Long Road",
+      "d": 27616.8,
+      "last": 27623.6,
+      "x": -21893.54,
+      "z": -66.47,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 636270931,
+      "road": "Chek Lap Kok Road",
+      "other": 1303488446,
+      "otherRoad": "Shun Long Road",
+      "d": 27950.31,
+      "last": 27951.27,
+      "x": -22209.59,
+      "z": -169.77,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 636270931,
+      "road": "Chek Lap Kok Road",
+      "other": 1303488446,
+      "otherRoad": "Shun Long Road",
+      "d": 27950.31,
+      "last": 27955.08,
+      "x": -22209.59,
+      "z": -169.77,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 636270931,
+      "road": "Chek Lap Kok Road",
+      "other": 485543862,
+      "otherRoad": "Chek Lap Kok Road",
+      "d": 28022.37,
+      "last": 28026.3,
+      "x": -22273.36,
+      "z": -203.66,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 636270931,
+      "road": "Chek Lap Kok Road",
+      "other": 485543862,
+      "otherRoad": "Chek Lap Kok Road",
+      "d": 28025.32,
+      "last": 28027.29,
+      "x": -22275.96,
+      "z": -205.05,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 636270931,
+      "road": "Chek Lap Kok Road",
+      "other": 1303493977,
+      "otherRoad": "Shun Fai Road",
+      "d": 28027.29,
+      "last": 28027.29,
+      "x": -22277.7,
+      "z": -205.97,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 23,
+      "why": "bus intersects rail",
+      "id": 485543862,
+      "road": "Chek Lap Kok Road",
+      "other": 1303493977,
+      "otherRoad": "Shun Fai Road",
+      "d": 28032.14,
+      "last": 28050.22,
+      "x": -22281.08,
+      "z": -209.73,
+      "max": null,
+      "samples": 20
+    },
+    {
+      "number": 23,
+      "why": "taxi intersects rail",
+      "id": 485543862,
+      "road": "Chek Lap Kok Road",
+      "other": 1303493977,
+      "otherRoad": "Shun Fai Road",
+      "d": 28036.02,
+      "last": 28045.55,
+      "x": -22284.7,
+      "z": -211.13,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 24,
+      "why": "bus intersects rail",
+      "id": 1448346526,
+      "road": "Chek Lap Kok Road",
+      "other": 653403068,
+      "otherRoad": "Chek Lap Kok Road",
+      "d": 1828.03,
+      "last": 1855,
+      "x": -23293.25,
+      "z": -412.95,
+      "max": null,
+      "samples": 28
+    },
+    {
+      "number": 24,
+      "why": "taxi intersects rail",
+      "id": 1448346526,
+      "road": "Chek Lap Kok Road",
+      "other": 653403068,
+      "otherRoad": "Chek Lap Kok Road",
+      "d": 1834.03,
+      "last": 1851,
+      "x": -23287.34,
+      "z": -413.93,
+      "max": null,
+      "samples": 18
+    },
+    {
+      "number": 24,
+      "why": "bus intersects rail",
+      "id": 802135441,
+      "road": "Tuen Mun Chek Lap Kok Tunnel Road",
+      "other": 736944522,
+      "otherRoad": "Tuen Mun Chek Lap Kok Tunnel Road",
+      "d": 9879.65,
+      "last": 9893.58,
+      "x": -22911.41,
+      "z": -6397.43,
+      "max": null,
+      "samples": 15
+    },
+    {
+      "number": 24,
+      "why": "taxi intersects rail",
+      "id": 802135441,
+      "road": "Tuen Mun Chek Lap Kok Tunnel Road",
+      "other": 736944522,
+      "otherRoad": "Tuen Mun Chek Lap Kok Tunnel Road",
+      "d": 9882.64,
+      "last": 9889.6,
+      "x": -22910.64,
+      "z": -6400.31,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 27,
+      "why": "bus intersects rail",
+      "id": 1337354674,
+      "road": "South Lantau Road",
+      "other": 1337354674,
+      "otherRoad": "South Lantau Road",
+      "d": 5911.93,
+      "last": 5914.92,
+      "x": -20954.22,
+      "z": 7978.53,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": -1000032,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 6188.52,
+      "last": 6196.48,
+      "x": 3280.62,
+      "z": -1752.1,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 28,
+      "why": "taxi intersects rail",
+      "id": -1000032,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 6191.51,
+      "last": 6196.48,
+      "x": 3283.1,
+      "z": -1753.76,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": -1000031,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 6197.47,
+      "last": 6199.43,
+      "x": 3288.05,
+      "z": -1757.09,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 28,
+      "why": "bus intersects abutment",
+      "id": -1000023,
+      "road": "Kai Wah Street",
+      "other": -1000024,
+      "otherRoad": "Kai Shing Street",
+      "d": 6583.03,
+      "last": 6583.96,
+      "x": 3576.09,
+      "z": -1848.66,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": -1000021,
+      "road": "Kai Wah Street",
+      "other": -1000021,
+      "otherRoad": "Kai Wah Street",
+      "d": 6697.91,
+      "last": 6697.91,
+      "x": 3689.86,
+      "z": -1857.4,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1090746596,
+      "road": "",
+      "other": 1090746597,
+      "otherRoad": "Kwun Tong Bypass",
+      "d": 7769.58,
+      "last": 7789.65,
+      "x": 3981.59,
+      "z": -870.75,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 28,
+      "why": "taxi intersects rail",
+      "id": 1090746596,
+      "road": "",
+      "other": 1090746597,
+      "otherRoad": "Kwun Tong Bypass",
+      "d": 7777.11,
+      "last": 7785.79,
+      "x": 3986.75,
+      "z": -865.25,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1132725266,
+      "road": "",
+      "other": 310075930,
+      "otherRoad": "",
+      "d": 9910.94,
+      "last": 9911.84,
+      "x": 5556.4,
+      "z": 408.6,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1188603774,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603773,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11022.01,
+      "last": 11022.01,
+      "x": 6193.67,
+      "z": 1198.87,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1188603774,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603774,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11022.91,
+      "last": 11024.73,
+      "x": 6193.95,
+      "z": 1197.93,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1188603774,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603774,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11027.44,
+      "last": 11036.65,
+      "x": 6195.89,
+      "z": 1193.4,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 676171994,
+      "road": "Cha Kwo Ling Road",
+      "other": 1120727254,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 11038.27,
+      "last": 11048.08,
+      "x": 6204.44,
+      "z": 1185.46,
+      "max": null,
+      "samples": 13
+    },
+    {
+      "number": 28,
+      "why": "taxi intersects rail",
+      "id": 676171994,
+      "road": "Cha Kwo Ling Road",
+      "other": 1120727254,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 11040.71,
+      "last": 11045.58,
+      "x": 6206.92,
+      "z": 1184.35,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 676171994,
+      "road": "Cha Kwo Ling Road",
+      "other": 1120933223,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 11050.65,
+      "last": 11060.65,
+      "x": 6217.58,
+      "z": 1183.43,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 28,
+      "why": "taxi intersects rail",
+      "id": 676171994,
+      "road": "Cha Kwo Ling Road",
+      "other": 1120933223,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 11054.11,
+      "last": 11057.86,
+      "x": 6221.19,
+      "z": 1184.39,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1460770358,
+      "road": "Cha Kwo Ling Road",
+      "other": 1460770358,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11062.43,
+      "last": 11071.1,
+      "x": 6229.49,
+      "z": 1189.46,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 1460770358,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603772,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11075.62,
+      "last": 11075.62,
+      "x": 6234.81,
+      "z": 1201.83,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 28,
+      "why": "bus intersects rail",
+      "id": 676171992,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603772,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11076.58,
+      "last": 11088.59,
+      "x": 6234.84,
+      "z": 1202.09,
+      "max": null,
+      "samples": 14
+    },
+    {
+      "number": 28,
+      "why": "taxi intersects rail",
+      "id": 676171992,
+      "road": "Cha Kwo Ling Road",
+      "other": 1188603772,
+      "otherRoad": "Cha Kwo Ling Road",
+      "d": 11078.49,
+      "last": 11084.11,
+      "x": 6235.76,
+      "z": 1203.77,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 485786021,
+      "road": "Kowloon City Road",
+      "other": -1000047,
+      "otherRoad": "Mok Cheong Street",
+      "d": 1053.43,
+      "last": 1063.91,
+      "x": 2165.23,
+      "z": -1385.2,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 485786021,
+      "road": "Kowloon City Road",
+      "other": -1000047,
+      "otherRoad": "Mok Cheong Street",
+      "d": 1056.29,
+      "last": 1060.11,
+      "x": 2166.46,
+      "z": -1387.78,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 961213233,
+      "road": "Sung Wong Toi Road",
+      "other": -1000102,
+      "otherRoad": "Kai Tak Tunnel",
+      "d": 1274.9,
+      "last": 1285.71,
+      "x": 2106.66,
+      "z": -1531.61,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 961213233,
+      "road": "Sung Wong Toi Road",
+      "other": -1000102,
+      "otherRoad": "Kai Tak Tunnel",
+      "d": 1277.88,
+      "last": 1281.8,
+      "x": 2104.07,
+      "z": -1533.04,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1187954304,
+      "road": "Sung Wong Toi Road",
+      "other": -1000105,
+      "otherRoad": "Sung Wong Toi Road",
+      "d": 1352.13,
+      "last": 1352.13,
+      "x": 2042.36,
+      "z": -1572.24,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1187954304,
+      "road": "Sung Wong Toi Road",
+      "other": -1000106,
+      "otherRoad": "Sung Wong Toi Road",
+      "d": 1353.11,
+      "last": 1361.94,
+      "x": 2041.69,
+      "z": -1572.95,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 1187954304,
+      "road": "Sung Wong Toi Road",
+      "other": -1000106,
+      "otherRoad": "Sung Wong Toi Road",
+      "d": 1356.05,
+      "last": 1361.94,
+      "x": 2039.65,
+      "z": -1575.07,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 85201002,
+      "road": "Sung Wong Toi Road",
+      "other": -1000106,
+      "otherRoad": "Sung Wong Toi Road",
+      "d": 1362.9,
+      "last": 1367.63,
+      "x": 2033.57,
+      "z": -1579.12,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 85201002,
+      "road": "Sung Wong Toi Road",
+      "other": -1000106,
+      "otherRoad": "Sung Wong Toi Road",
+      "d": 1362.9,
+      "last": 1371.38,
+      "x": 2033.57,
+      "z": -1579.12,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 39601227,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3658.98,
+      "last": 3668.72,
+      "x": 2907.48,
+      "z": -3388.24,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 39601227,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3662.45,
+      "last": 3666.93,
+      "x": 2907.94,
+      "z": -3391.68,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 992526723,
+      "road": "Po Kong Village Road",
+      "other": 108037398,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3669.66,
+      "last": 3669.66,
+      "x": 2908.93,
+      "z": -3398.82,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 992526723,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3729.47,
+      "last": 3729.47,
+      "x": 2918.5,
+      "z": -3457.86,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 992526722,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3730.46,
+      "last": 3738.37,
+      "x": 2918.67,
+      "z": -3458.84,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 992526722,
+      "road": "Po Kong Village Road",
+      "other": 37669449,
+      "otherRoad": "Lung Cheung Road",
+      "d": 3732.44,
+      "last": 3736.4,
+      "x": 2919.02,
+      "z": -3460.78,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133164,
+      "otherRoad": "",
+      "d": 9178.75,
+      "last": 9180.64,
+      "x": 4139.44,
+      "z": -7744.13,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133164,
+      "otherRoad": "",
+      "d": 9178.75,
+      "last": 9183.49,
+      "x": 4139.44,
+      "z": -7744.13,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 9184.44,
+      "last": 9189.74,
+      "x": 4139.95,
+      "z": -7749.81,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 1205133163,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 9187.17,
+      "last": 9189.74,
+      "x": 4140.12,
+      "z": -7752.55,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 1205133162,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 9190.54,
+      "last": 9195.72,
+      "x": 4140.2,
+      "z": -7755.85,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1205133162,
+      "road": "Tate's Cairn Highway",
+      "other": 1205133160,
+      "otherRoad": "",
+      "d": 9190.54,
+      "last": 9198.55,
+      "x": 4140.2,
+      "z": -7755.85,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 1206047460,
+      "road": "Tate's Cairn Highway",
+      "other": 1206047458,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 12524.08,
+      "last": 12528.83,
+      "x": 4872.1,
+      "z": -10679.13,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 1206047460,
+      "road": "Tate's Cairn Highway",
+      "other": 1206047458,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 12526.93,
+      "last": 12528.83,
+      "x": 4869.84,
+      "z": -10680.87,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 13252.19,
+      "last": 13254.06,
+      "x": 4352.58,
+      "z": -11183.36,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 13252.19,
+      "last": 13256.87,
+      "x": 4352.58,
+      "z": -11183.36,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 29,
+      "why": "bus intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 13259.69,
+      "last": 13283.55,
+      "x": 4351.36,
+      "z": -11190.77,
+      "max": null,
+      "samples": 27
+    },
+    {
+      "number": 29,
+      "why": "taxi intersects rail",
+      "id": 135619197,
+      "road": "Tate's Cairn Highway",
+      "other": 209321614,
+      "otherRoad": "Tate's Cairn Highway",
+      "d": 13264.38,
+      "last": 13278.1,
+      "x": 4350.37,
+      "z": -11195.37,
+      "max": null,
+      "samples": 16
+    },
+    {
+      "number": 30,
+      "why": "bus intersects rail",
+      "id": 875712328,
+      "road": "Yuen Long Highway",
+      "other": 875712329,
+      "otherRoad": "Yuen Long Highway",
+      "d": 4973.35,
+      "last": 4984.02,
+      "x": -13539.24,
+      "z": -14902.79,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1466830445,
+      "road": "Pak Lam Road",
+      "other": 1466830444,
+      "otherRoad": "Pak Lam Road",
+      "d": 187.8,
+      "last": 197.68,
+      "x": -11298.72,
+      "z": -4388.74,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 1466830445,
+      "road": "Pak Lam Road",
+      "other": 1466830444,
+      "otherRoad": "Pak Lam Road",
+      "d": 190.72,
+      "last": 194.7,
+      "x": -11295.83,
+      "z": -4389.19,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 111897969,
+      "road": "Pak Lam Road",
+      "other": 876032297,
+      "otherRoad": "Pak Lam Road",
+      "d": 225.29,
+      "last": 225.29,
+      "x": -11263.12,
+      "z": -4399.82,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 876032297,
+      "road": "Pak Lam Road",
+      "other": 832076843,
+      "otherRoad": "Pak Lam Road",
+      "d": 228.8,
+      "last": 231.02,
+      "x": -11260.32,
+      "z": -4401.9,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076843,
+      "road": "Pak Lam Road",
+      "other": 832076843,
+      "otherRoad": "Pak Lam Road",
+      "d": 231.78,
+      "last": 234.26,
+      "x": -11258.04,
+      "z": -4403.81,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076843,
+      "road": "Pak Lam Road",
+      "other": 876032297,
+      "otherRoad": "Pak Lam Road",
+      "d": 235.13,
+      "last": 236.06,
+      "x": -11255.1,
+      "z": -4405.4,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076843,
+      "road": "Pak Lam Road",
+      "other": 832076843,
+      "otherRoad": "Pak Lam Road",
+      "d": 236.99,
+      "last": 248.15,
+      "x": -11253.32,
+      "z": -4405.92,
+      "max": null,
+      "samples": 13
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076843,
+      "road": "Pak Lam Road",
+      "other": 832076840,
+      "otherRoad": "Pak Lam Road",
+      "d": 249.08,
+      "last": 250.94,
+      "x": -11241.55,
+      "z": -4405.65,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076840,
+      "road": "Pak Lam Road",
+      "other": 832076843,
+      "otherRoad": "Pak Lam Road",
+      "d": 251.87,
+      "last": 253.72,
+      "x": -11238.98,
+      "z": -4404.61,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076840,
+      "road": "Pak Lam Road",
+      "other": 832076840,
+      "otherRoad": "Pak Lam Road",
+      "d": 254.65,
+      "last": 264.84,
+      "x": -11236.75,
+      "z": -4402.94,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832076840,
+      "road": "Pak Lam Road",
+      "other": 832082947,
+      "otherRoad": "Pak Lam Road",
+      "d": 265.76,
+      "last": 267.6,
+      "x": -11230.7,
+      "z": -4393.94,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 832082947,
+      "road": "Pak Lam Road",
+      "other": 832076840,
+      "otherRoad": "Pak Lam Road",
+      "d": 268.5,
+      "last": 270.22,
+      "x": -11230.01,
+      "z": -4391.31,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1124678226,
+      "road": "Pak Lam Road",
+      "other": 832082947,
+      "otherRoad": "Pak Lam Road",
+      "d": 274.5,
+      "last": 275.33,
+      "x": -11230.14,
+      "z": -4385.32,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 805411648,
+      "road": "Ma Wan Road",
+      "other": 832082947,
+      "otherRoad": "Pak Lam Road",
+      "d": 277.01,
+      "last": 278.74,
+      "x": -11230.56,
+      "z": -4382.95,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 805411648,
+      "road": "Ma Wan Road",
+      "other": 805411648,
+      "otherRoad": "Ma Wan Road",
+      "d": 279.65,
+      "last": 279.65,
+      "x": -11229.61,
+      "z": -4380.53,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 876032298,
+      "road": "Ma Wan Road",
+      "other": 234103483,
+      "otherRoad": "Ma Wan Road",
+      "d": 420.42,
+      "last": 421.37,
+      "x": -11227.43,
+      "z": -4239.71,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 114439410,
+      "road": "Ma Wan Road",
+      "other": 875742672,
+      "otherRoad": "Lantau Link",
+      "d": 1454.96,
+      "last": 1501.58,
+      "x": -11343.24,
+      "z": -4109.33,
+      "max": null,
+      "samples": 48
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 114439410,
+      "road": "Ma Wan Road",
+      "other": 875742672,
+      "otherRoad": "Lantau Link",
+      "d": 1470.88,
+      "last": 1491.76,
+      "x": -11328.52,
+      "z": -4115.37,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1184210786,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1184210785,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 3806.3,
+      "last": 3822.57,
+      "x": -9097.72,
+      "z": -4803.23,
+      "max": null,
+      "samples": 18
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 1184210786,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1184210785,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 3809.17,
+      "last": 3819.69,
+      "x": -9095.02,
+      "z": -4804.23,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1184217465,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1184210785,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 3823.53,
+      "last": 3826.47,
+      "x": -9081.72,
+      "z": -4809.67,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1184210789,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1184210791,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 3937.12,
+      "last": 3961.33,
+      "x": -8982.97,
+      "z": -4863.17,
+      "max": null,
+      "samples": 27
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 1184210789,
+      "road": "North West Tsing Yi Interchange",
+      "other": 1184210791,
+      "otherRoad": "North West Tsing Yi Interchange",
+      "d": 3943.75,
+      "last": 3954.9,
+      "x": -8978.72,
+      "z": -4868.25,
+      "max": null,
+      "samples": 13
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 962408440,
+      "road": "Tsing Tsuen Road",
+      "other": 962408439,
+      "otherRoad": "Tsing Tsuen Road",
+      "d": 6920.49,
+      "last": 6921.38,
+      "x": -6776.56,
+      "z": -5466.21,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 111978719,
+      "road": "Tsuen Tsing Interchange",
+      "other": 1071279397,
+      "otherRoad": "Tsuen Wan Road",
+      "d": 8585.85,
+      "last": 8619.14,
+      "x": -5677.96,
+      "z": -6047.74,
+      "max": null,
+      "samples": 35
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 111978719,
+      "road": "Tsuen Tsing Interchange",
+      "other": 1071279397,
+      "otherRoad": "Tsuen Wan Road",
+      "d": 8591.81,
+      "last": 8612.64,
+      "x": -5682.42,
+      "z": -6051.68,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 151834888,
+      "road": "Tai Chung Road Intercahnge",
+      "other": 819343573,
+      "otherRoad": "Tai Chung Road Intercahnge",
+      "d": 9252.98,
+      "last": 9252.98,
+      "x": -6156.55,
+      "z": -6511.89,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 112284901,
+      "road": "Tai Chung Road",
+      "other": 662540598,
+      "otherRoad": "Sha Tsui Road",
+      "d": 9904.13,
+      "last": 9905.07,
+      "x": -6121.63,
+      "z": -6984.75,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 31,
+      "why": "bus intersects rail",
+      "id": 1473895410,
+      "road": "Sha Tsui Road",
+      "other": 1201418207,
+      "otherRoad": "Tai Chung Road",
+      "d": 9923.19,
+      "last": 9933.39,
+      "x": -6103.2,
+      "z": -6977.33,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 31,
+      "why": "taxi intersects rail",
+      "id": 1473895410,
+      "road": "Sha Tsui Road",
+      "other": 1201418207,
+      "otherRoad": "Tai Chung Road",
+      "d": 9926.09,
+      "last": 9930.78,
+      "x": -6100.77,
+      "z": -6975.73,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 32,
+      "why": "bus intersects rail",
+      "id": 1228039232,
+      "road": "Cheung Sha Wan Road",
+      "other": 1087483655,
+      "otherRoad": "Cheung Sha Wan Road",
+      "d": 821.79,
+      "last": 826.54,
+      "x": -2414.86,
+      "z": -2953.52,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 32,
+      "why": "bus intersects rail",
+      "id": 151705835,
+      "road": "Cheung Sha Wan Road",
+      "other": 1087483655,
+      "otherRoad": "Cheung Sha Wan Road",
+      "d": 827.49,
+      "last": 836.11,
+      "x": -2420.85,
+      "z": -2953.15,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 32,
+      "why": "taxi intersects rail",
+      "id": 151705835,
+      "road": "Cheung Sha Wan Road",
+      "other": 1087483655,
+      "otherRoad": "Cheung Sha Wan Road",
+      "d": 829.41,
+      "last": 833.26,
+      "x": -2422.74,
+      "z": -2952.8,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 32,
+      "why": "taxi intersects rail",
+      "id": 331674678,
+      "road": "Castle Peak Road",
+      "other": 1087483662,
+      "otherRoad": "Castle Peak Road",
+      "d": 1173.09,
+      "last": 1174.92,
+      "x": -2742.72,
+      "z": -2967.21,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 32,
+      "why": "bus intersects rail",
+      "id": 331674678,
+      "road": "Castle Peak Road",
+      "other": 1087483662,
+      "otherRoad": "Castle Peak Road",
+      "d": 1173.09,
+      "last": 1177.67,
+      "x": -2742.72,
+      "z": -2967.21,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 32,
+      "why": "bus intersects rail",
+      "id": 111048483,
+      "road": "Butterfly Valley Interchange",
+      "other": 850511021,
+      "otherRoad": "Butterfly Valley Interchange",
+      "d": 1926.27,
+      "last": 1926.27,
+      "x": -2849.55,
+      "z": -3412.45,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 152360006,
+      "road": "Pak Tai Street",
+      "other": -1000052,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2429.19,
+      "last": 2435.86,
+      "x": 1994.23,
+      "z": -1455.5,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": 152360006,
+      "road": "Pak Tai Street",
+      "other": -1000052,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2435.86,
+      "last": 2435.86,
+      "x": 1997.01,
+      "z": -1461.56,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 152360006,
+      "road": "Pak Tai Street",
+      "other": -1000051,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2436.82,
+      "last": 2436.82,
+      "x": 1997.4,
+      "z": -1462.43,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": -1000051,
+      "road": "Mok Cheong Street",
+      "other": -1000051,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2437.76,
+      "last": 2437.76,
+      "x": 2000.3,
+      "z": -1463.56,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000051,
+      "road": "Mok Cheong Street",
+      "other": -1000051,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2437.76,
+      "last": 2438.71,
+      "x": 2000.3,
+      "z": -1463.56,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects abutment",
+      "id": -1000045,
+      "road": "Mok Cheong Street",
+      "other": -1000044,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2900.57,
+      "last": 2901.57,
+      "x": 2419.84,
+      "z": -1268.18,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects abutment",
+      "id": -1000044,
+      "road": "Mok Cheong Street",
+      "other": -1000045,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2902.56,
+      "last": 2903.56,
+      "x": 2421.64,
+      "z": -1267.33,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000044,
+      "road": "Mok Cheong Street",
+      "other": -1000043,
+      "otherRoad": "To Kwa Wan Road",
+      "d": 2962.05,
+      "last": 2962.05,
+      "x": 2475.67,
+      "z": -1242.38,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000043,
+      "road": "To Kwa Wan Road",
+      "other": -1000044,
+      "otherRoad": "Mok Cheong Street",
+      "d": 2963.01,
+      "last": 2963.01,
+      "x": 2472.97,
+      "z": -1240.81,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000043,
+      "road": "To Kwa Wan Road",
+      "other": -1000043,
+      "otherRoad": "To Kwa Wan Road",
+      "d": 2970.9,
+      "last": 2977.6,
+      "x": 2473.65,
+      "z": -1248.86,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000032,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 3971.33,
+      "last": 3979.29,
+      "x": 3280.62,
+      "z": -1752.1,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": -1000032,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 3974.31,
+      "last": 3979.29,
+      "x": 3283.1,
+      "z": -1753.76,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000031,
+      "road": "Shing Kai Road",
+      "other": 1185434606,
+      "otherRoad": "Kai Tak Interchange",
+      "d": 3980.27,
+      "last": 3982.24,
+      "x": 3288.05,
+      "z": -1757.09,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 33,
+      "why": "bus intersects abutment",
+      "id": -1000023,
+      "road": "Kai Wah Street",
+      "other": -1000024,
+      "otherRoad": "Kai Shing Street",
+      "d": 4365.83,
+      "last": 4366.76,
+      "x": 3576.09,
+      "z": -1848.66,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": -1000021,
+      "road": "Kai Wah Street",
+      "other": -1000021,
+      "otherRoad": "Kai Wah Street",
+      "d": 4480.71,
+      "last": 4480.71,
+      "x": 3689.86,
+      "z": -1857.4,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1090746596,
+      "road": "",
+      "other": 1090746597,
+      "otherRoad": "Kwun Tong Bypass",
+      "d": 5552.38,
+      "last": 5572.45,
+      "x": 3981.59,
+      "z": -870.75,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": 1090746596,
+      "road": "",
+      "other": 1090746597,
+      "otherRoad": "Kwun Tong Bypass",
+      "d": 5559.91,
+      "last": 5568.6,
+      "x": 3986.75,
+      "z": -865.25,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1132725266,
+      "road": "",
+      "other": 310075930,
+      "otherRoad": "",
+      "d": 7693.74,
+      "last": 7694.64,
+      "x": 5556.4,
+      "z": 408.6,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1120940577,
+      "road": "Lam Tin Interchange",
+      "other": 1120727254,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 8873.17,
+      "last": 8885.97,
+      "x": 6219.19,
+      "z": 1117.35,
+      "max": null,
+      "samples": 14
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": 1120940577,
+      "road": "Lam Tin Interchange",
+      "other": 1120727254,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 8876.12,
+      "last": 8883.02,
+      "x": 6220.64,
+      "z": 1114.78,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1120727254,
+      "road": "Lam Tin Interchange",
+      "other": 1120727254,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 8886.95,
+      "last": 8888.89,
+      "x": 6225.88,
+      "z": 1105.31,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 561312080,
+      "road": "Lam Tin Interchange",
+      "other": 561312079,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 8913.15,
+      "last": 8927.88,
+      "x": 6234.2,
+      "z": 1080.49,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": 561312080,
+      "road": "Lam Tin Interchange",
+      "other": 561312079,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 8915.91,
+      "last": 8924.19,
+      "x": 6235.75,
+      "z": 1078.21,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1590410404,
+      "road": "Lam Tin Interchange",
+      "other": 1121169293,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 9807.38,
+      "last": 9809.36,
+      "x": 6422.01,
+      "z": 901.95,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 33,
+      "why": "taxi intersects rail",
+      "id": 1117111655,
+      "road": "Tseung Lam Highway",
+      "other": 1122667104,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 12909.94,
+      "last": 12910.92,
+      "x": 9108.74,
+      "z": 1719.58,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 33,
+      "why": "bus intersects rail",
+      "id": 1117111655,
+      "road": "Tseung Lam Highway",
+      "other": 1122667104,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 12909.94,
+      "last": 12913.88,
+      "x": 9108.74,
+      "z": 1719.58,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 1132732693,
+      "road": "Tseung Kwan O Road",
+      "other": 1132732695,
+      "otherRoad": "",
+      "d": 4890.3,
+      "last": 4922.6,
+      "x": 6360.54,
+      "z": -104.35,
+      "max": null,
+      "samples": 35
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 1132732693,
+      "road": "Tseung Kwan O Road",
+      "other": 1132732695,
+      "otherRoad": "",
+      "d": 4898.2,
+      "last": 4903.89,
+      "x": 6353.58,
+      "z": -100.59,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 255259364,
+      "road": "Cha Kwo Ling Road",
+      "other": -1000154,
+      "otherRoad": "Lei Yue Mun Road",
+      "d": 5397.2,
+      "last": 5407.1,
+      "x": 6095.78,
+      "z": -18.04,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 255259364,
+      "road": "Cha Kwo Ling Road",
+      "other": -1000154,
+      "otherRoad": "Lei Yue Mun Road",
+      "d": 5400.48,
+      "last": 5403.26,
+      "x": 6097.61,
+      "z": -20.76,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 252844074,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000164,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5593.44,
+      "last": 5593.44,
+      "x": 5951.83,
+      "z": -133.87,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 252844074,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000165,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5594.42,
+      "last": 5599.31,
+      "x": 5951.3,
+      "z": -134.7,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 252844074,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000164,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5596.38,
+      "last": 5596.38,
+      "x": 5950.24,
+      "z": -136.34,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 252844074,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000165,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5597.36,
+      "last": 5599.31,
+      "x": 5949.71,
+      "z": -137.16,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 1134206876,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000165,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5600.3,
+      "last": 5634.13,
+      "x": 5948.43,
+      "z": -139.05,
+      "max": null,
+      "samples": 35
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 1134206876,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000165,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5600.3,
+      "last": 5631.14,
+      "x": 5948.43,
+      "z": -139.05,
+      "max": null,
+      "samples": 32
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 1134206876,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000166,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5632.14,
+      "last": 5651.04,
+      "x": 5922.94,
+      "z": -158.14,
+      "max": null,
+      "samples": 20
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 1134206876,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000166,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5635.12,
+      "last": 5651.04,
+      "x": 5920.55,
+      "z": -159.93,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 676823835,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000166,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5652.03,
+      "last": 5653.02,
+      "x": 5907.01,
+      "z": -170.09,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 676823835,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000166,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5652.03,
+      "last": 5660.88,
+      "x": 5907.01,
+      "z": -170.09,
+      "max": null,
+      "samples": 10
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 1134206870,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000175,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5964.52,
+      "last": 5965.49,
+      "x": 5638.59,
+      "z": -326.98,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 1134206874,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000175,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5966.45,
+      "last": 5976.91,
+      "x": 5637.17,
+      "z": -327.52,
+      "max": null,
+      "samples": 12
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": 1134206874,
+      "road": "Kwun Tong Road underpass",
+      "other": -1000175,
+      "otherRoad": "Kwun Tong Road",
+      "d": 5967.4,
+      "last": 5973.11,
+      "x": 5636.23,
+      "z": -327.69,
+      "max": null,
+      "samples": 7
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": -1000183,
+      "road": "Kwun Tong Road",
+      "other": 1128468449,
+      "otherRoad": "Kwun Tong Road",
+      "d": 6679.11,
+      "last": 6683.09,
+      "x": 4976.59,
+      "z": -594.43,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": -1000183,
+      "road": "Kwun Tong Road",
+      "other": 1128468449,
+      "otherRoad": "Kwun Tong Road",
+      "d": 6682.1,
+      "last": 6683.09,
+      "x": 4973.79,
+      "z": -595.48,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": -1000188,
+      "road": "Kai Fuk Road Flyover",
+      "other": -1000187,
+      "otherRoad": "Kai Fuk Road Flyover",
+      "d": 7343.21,
+      "last": 7344.18,
+      "x": 4423.81,
+      "z": -912.97,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": -1000188,
+      "road": "Kai Fuk Road Flyover",
+      "other": -1000187,
+      "otherRoad": "Kai Fuk Road Flyover",
+      "d": 7343.21,
+      "last": 7348.09,
+      "x": 4423.81,
+      "z": -912.97,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 34,
+      "why": "taxi intersects rail",
+      "id": -1000188,
+      "road": "Kai Fuk Road Flyover",
+      "other": 1130871799,
+      "otherRoad": "",
+      "d": 7345.16,
+      "last": 7345.16,
+      "x": 4421.86,
+      "z": -912.84,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 34,
+      "why": "bus intersects rail",
+      "id": 37664009,
+      "road": "East Kowloon Corridor",
+      "other": -1000058,
+      "otherRoad": "San Shan Road",
+      "d": 10117.35,
+      "last": 10132.19,
+      "x": 2115.53,
+      "z": -1217.42,
+      "max": null,
+      "samples": 16
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 925402158,
+      "road": "North Point Interchange",
+      "other": 925402159,
+      "otherRoad": "North Point Interchange",
+      "d": 740.51,
+      "last": 741.49,
+      "x": 3757.68,
+      "z": 1794.23,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1121976727,
+      "road": "Lam Tin Interchange",
+      "other": -1000135,
+      "otherRoad": "",
+      "d": 4878.33,
+      "last": 4893.92,
+      "x": 6678.11,
+      "z": 876.46,
+      "max": null,
+      "samples": 17
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 1121976727,
+      "road": "Lam Tin Interchange",
+      "other": -1000135,
+      "otherRoad": "",
+      "d": 4882.26,
+      "last": 4889.07,
+      "x": 6679.13,
+      "z": 872.66,
+      "max": null,
+      "samples": 8
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 561312072,
+      "road": "Lam Tin Interchange",
+      "other": 561312074,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 5073.45,
+      "last": 5094.14,
+      "x": 6557.88,
+      "z": 806.98,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 561312072,
+      "road": "Lam Tin Interchange",
+      "other": 561312074,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 5077.39,
+      "last": 5089.21,
+      "x": 6554.11,
+      "z": 808.12,
+      "max": null,
+      "samples": 13
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1121023512,
+      "road": "Lam Tin Interchange",
+      "other": 1121023511,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 5196.52,
+      "last": 5211.14,
+      "x": 6436.97,
+      "z": 825.69,
+      "max": null,
+      "samples": 16
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 1121023512,
+      "road": "Lam Tin Interchange",
+      "other": 1121023511,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 5204.31,
+      "last": 5207.24,
+      "x": 6429.18,
+      "z": 825.71,
+      "max": null,
+      "samples": 4
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 561312069,
+      "road": "Lam Tin Interchange",
+      "other": 1121023511,
+      "otherRoad": "Lam Tin Interchange",
+      "d": 5212.11,
+      "last": 5212.11,
+      "x": 6421.38,
+      "z": 825.72,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1590410404,
+      "road": "Lam Tin Interchange",
+      "other": 1121169293,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 5625.54,
+      "last": 5627.53,
+      "x": 6422.01,
+      "z": 901.95,
+      "max": null,
+      "samples": 3
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1122667090,
+      "road": "Tseung Lam Highway",
+      "other": 1122667088,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8192.65,
+      "last": 8213.16,
+      "x": 8629.35,
+      "z": 1484.4,
+      "max": null,
+      "samples": 22
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 1122667090,
+      "road": "Tseung Lam Highway",
+      "other": 1122667088,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8196.56,
+      "last": 8204.37,
+      "x": 8632.88,
+      "z": 1486.06,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1117124926,
+      "road": "Tseung Lam Highway",
+      "other": 1117124925,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8532.06,
+      "last": 8556.79,
+      "x": 8821.07,
+      "z": 1315.48,
+      "max": null,
+      "samples": 26
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 1117124926,
+      "road": "Tseung Lam Highway",
+      "other": 1117124925,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8540.96,
+      "last": 8552.83,
+      "x": 8822.36,
+      "z": 1306.67,
+      "max": null,
+      "samples": 13
+    },
+    {
+      "number": 35,
+      "why": "taxi intersects rail",
+      "id": 1121019109,
+      "road": "Tseung Lam Highway",
+      "other": 1117124925,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8559.75,
+      "last": 8560.72,
+      "x": 8822.81,
+      "z": 1288.23,
+      "max": null,
+      "samples": 2
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1121019109,
+      "road": "Tseung Lam Highway",
+      "other": 1117124925,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8559.75,
+      "last": 8563.64,
+      "x": 8822.81,
+      "z": 1288.23,
+      "max": null,
+      "samples": 5
+    },
+    {
+      "number": 35,
+      "why": "bus intersects rail",
+      "id": 1121019109,
+      "road": "Tseung Lam Highway",
+      "other": 1117124926,
+      "otherRoad": "Tseung Lam Highway",
+      "d": 8564.61,
+      "last": 8564.61,
+      "x": 8822.57,
+      "z": 1283.36,
+      "max": null,
+      "samples": 1
+    },
+    {
+      "number": 36,
+      "why": "bus intersects rail",
+      "id": 1343771162,
+      "road": "Cheung Tsing Highway",
+      "other": 1343771161,
+      "otherRoad": "Cheung Tsing Highway",
+      "d": 3543.91,
+      "last": 3565.34,
+      "x": -8365.71,
+      "z": -3996.56,
+      "max": null,
+      "samples": 24
+    },
+    {
+      "number": 36,
+      "why": "taxi intersects rail",
+      "id": 1343771162,
+      "road": "Cheung Tsing Highway",
+      "other": 1343771161,
+      "otherRoad": "Cheung Tsing Highway",
+      "d": 3548.59,
+      "last": 3560.72,
+      "x": -8368.77,
+      "z": -4000.1,
+      "max": null,
+      "samples": 14
+    },
+    {
+      "number": 36,
+      "why": "bus intersects rail",
+      "id": 1184210823,
+      "road": "Tsing Long Highway",
+      "other": 1184210821,
+      "otherRoad": "Tsing Long Highway",
+      "d": 6263.07,
+      "last": 6291.34,
+      "x": -9535.45,
+      "z": -6435.76,
+      "max": null,
+      "samples": 31
+    },
+    {
+      "number": 36,
+      "why": "taxi intersects rail",
+      "id": 1184210823,
+      "road": "Tsing Long Highway",
+      "other": 1184210821,
+      "otherRoad": "Tsing Long Highway",
+      "d": 6270.61,
+      "last": 6279.08,
+      "x": -9538.89,
+      "z": -6442.46,
+      "max": null,
+      "samples": 9
+    },
+    {
+      "number": 36,
+      "why": "bus intersects rail",
+      "id": 1453169399,
+      "road": "Kam Sheung Road",
+      "other": 756193979,
+      "otherRoad": "Kam Sheung Road",
+      "d": 15482.96,
+      "last": 15487.63,
+      "x": -10531,
+      "z": -14070.69,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 37,
+      "why": "bus intersects rail",
+      "id": 1343751716,
+      "road": "Cheung Tsing Highway",
+      "other": 303635153,
+      "otherRoad": "",
+      "d": 2165.19,
+      "last": 2175,
+      "x": -8137.05,
+      "z": -3882.4,
+      "max": null,
+      "samples": 11
+    },
+    {
+      "number": 37,
+      "why": "taxi intersects rail",
+      "id": 1343751716,
+      "road": "Cheung Tsing Highway",
+      "other": 303635153,
+      "otherRoad": "",
+      "d": 2167.13,
+      "last": 2172.05,
+      "x": -8138.88,
+      "z": -3883.08,
+      "max": null,
+      "samples": 6
+    },
+    {
+      "number": 37,
+      "why": "bus intersects rail",
+      "id": 1184210823,
+      "road": "Tsing Long Highway",
+      "other": 1184210821,
+      "otherRoad": "Tsing Long Highway",
+      "d": 5137.3,
+      "last": 5165.57,
+      "x": -9535.45,
+      "z": -6435.76,
+      "max": null,
+      "samples": 31
+    },
+    {
+      "number": 37,
+      "why": "taxi intersects rail",
+      "id": 1184210823,
+      "road": "Tsing Long Highway",
+      "other": 1184210821,
+      "otherRoad": "Tsing Long Highway",
+      "d": 5144.84,
+      "last": 5153.32,
+      "x": -9538.89,
+      "z": -6442.46,
+      "max": null,
+      "samples": 9
+    }
+  ],
+  "totals": {
+    "routes": 37,
+    "metres": 503493,
+    "poses": 517581,
+    "decks": 98335,
+    "tunnel": 61976,
+    "road": 357270,
+    "portals": 38,
+    "failures": 2580,
+    "checks": {
+      "bus intersects rail": 1845,
+      "taxi intersects rail": 727,
+      "bus intersects abutment": 8
+    }
+  },
+  "scope": {
+    "sampleSpacingMetres": 1,
+    "seamToleranceMetres": 0.16,
+    "selectedFloorToleranceMetres": 1.1,
+    "deckPavingToleranceMetres": 0.24,
+    "staticDeckCollisionVehicles": [
+      "taxi",
+      "bus"
+    ],
+    "staticDeckCollisionTrace": "deck lane and eased heading"
+  }
+}

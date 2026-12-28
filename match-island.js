@@ -246,7 +246,12 @@ function desVoeux(m) {
 function johnston(m) {
   shelter(m,3.36,19.3,13.9,1.36,0x40806d,0xe6eeee)
   m.railing(2.72,12.0,26.1,0x46816c)
-  m.sign(3.24,2.93,12.17,1.6,1.14,["柯布連道","O'Brien Road"],'#e7e5d1','#294e42')
+  const signX = 3.5, signDepth = 12.17, signYaw = -.016
+  const signHeight = m.ground(signX, signDepth) + 2.93
+  for (const offset of [-.58, .58]) {
+    m.post(signX + offset * Math.cos(signYaw), signDepth + offset * Math.sin(signYaw), signHeight - .60, steel, .095)
+  }
+  m.sign(signX,signHeight,signDepth,1.6,1.14,["柯布連道","O'Brien Road"],'#e7e5d1','#294e42',signYaw)
   for(let j=0;j<10;j++) {
     const d=16.3+j*3.2, x=15.53+j*.07, y=m.ground(x,d)
     m.box(x+.25,y+8.34,d,.17,12.6,3.21,j%2 ? 0x4d8560 : 0x528261)

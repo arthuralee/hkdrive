@@ -1,8 +1,65 @@
+import {fitLandings} from './landing-fit.js'
 // Keep the shared part of a fork on the through street. Distances are
 // measured along deck links, independent of way direction and way splits.
 import {height,terrainVersion} from './elevation.js'
 
 const prepared=new WeakMap()
+const groundShoulders=new WeakMap()
+const shoulderReach=.65
+const shoulderRise=1.35
+function shoulderCoverage(road,x,z){
+ const dx=x-road.a.x,dz=z-road.a.z
+ const along=dx*road.dx+dz*road.dz
+ const across=Math.abs(dx*road.dz-dz*road.dx)-road.r.w/2
+ const outside=Math.max(0,across,-along,along-road.len)
+ const t=Math.max(0,1-outside/shoulderReach)
+ return t*t*(3-2*t)
+}
+// Only blend at verified shallow overlaps. Elsewhere a near-parallel
+// street can belong to a different level, e.g. the far side of a cutting.
+const banked=new Set([
+ 736516642,829702264,837569414,1306575662,875712329,
+ 1120727254,1120933223,-1000047,-1000102,-1000105,-1000106,
+ -1000052,-1000164,-1000165,-1000166,-1000135
+])
+function markGroundShoulder(net,e){
+ if(!banked.has(e.r.id))return
+ // Retain a suspended approach even when a street passes underneath.
+ if(Math.min(e.a.fitted-e.a.base,e.b.fitted-e.b.base)>4.15)return
+ const {a,b}=e,half=e.r.w/2+.34
+ const probes=[],samples=Math.max(2,Math.ceil(e.len/4))
+ for(let j=0;j<=samples;j++){
+  const t=j/samples
+  const y=a.fitted+t*(b.fitted-a.fitted)
+  const x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z)
+  for(const side of [-1,1]){
+   const X=x+side*half*e.dz,Z=z-side*half*e.dx
+   const rise=y-height(X,Z)
+   if(rise>-.20&&rise<shoulderRise)probes.push([X,Z])
+  }
+ }
+ if(!probes.length)return
+ const near=new Set(),steps=Math.max(1,Math.ceil(e.len/35))
+ for(let j=0;j<=steps;j++){
+  const t=j/steps
+  for(const street of net.around(a.x+t*(b.x-a.x),a.z+t*(b.z-a.z))){
+   if(!street.r.deck&&!street.r.tunnel&&(!street.rev||street.id<street.rev.id)&&
+      Math.abs(e.dx*street.dx+e.dz*street.dz)>.48)near.add(street)
+  }
+ }
+ const shoulders=[...near].filter(street=>probes.some(([x,z])=>shoulderCoverage(street,x,z)>0))
+ if(!shoulders.length)return
+ for(const n of [a,b]){
+  if(!groundShoulders.has(n))groundShoulders.set(n,new Set())
+  for(const street of shoulders)groundShoulders.get(n).add(street)
+ }
+}
+export function hasGroundShoulder(a,b){
+ return groundShoulders.has(a)||groundShoulders.has(b)
+}
+export function drapedDeck(a,b){
+ return Math.min(a.apron,b.apron)<16||hasGroundShoulder(a,b)
+}
 export const deckNetworks=new WeakMap()
 export function fitRamps(net) {
  if(!terrainVersion || prepared.get(net)===terrainVersion)return
@@ -21,6 +78,7 @@ export function fitRamps(net) {
  }
  for(const [n,list] of legs){
   n.fitted=n.design; n.base=height(n.x,n.z)
+  groundShoulders.delete(n)
   n.seam=Infinity
   n.apron=Infinity
   // A through deck can share an OSM node with the street far below it.
@@ -60,6 +118,7 @@ export function fitRamps(net) {
  // Preserve overhead crossings. Only refit the low end of the approach,
  // and propagate the grade constraint so the original deck is met gradually.
  const lower=[]
+ fitLandings(net,lower)
  for(const n of legs.keys()){
   if(n.apron>5)continue
   const h=n.base
@@ -107,6 +166,7 @@ export function fitRamps(net) {
   }
   return best
  }
+ for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){
    deckNetworks.set(leg,net)
@@ -114,7 +174,7 @@ export function fitRamps(net) {
    if(!leg.after&&!leg.b.atGrade)leg.supportAfter=continuation(leg,leg.b,1)
    leg.y0=leg.a.fitted
    leg.slope=(leg.b.fitted-leg.a.fitted)/leg.len
-   leg.landing=Math.min(leg.a.apron,leg.b.apron)<16
+   leg.landing=drapedDeck(leg.a,leg.b)
   }
  }
 }
@@ -133,5 +193,18 @@ export function rampLevel(a,b,t,x,z,y){
  // above it. Clamping here leaves a vertical crack at the first open span.
  const rise=y-center+(center-ground)*d*d*(3-2*d)
  const blend=Math.min(1,Math.max(along,seam-3.5)/3.5)
- return ground+rise-rise*(1-blend)**2
+ const floor=ground+rise-rise*(1-blend)**2
+ const start=groundShoulders.get(a),end=groundShoulders.get(b)
+ const exposure=floor-ground
+ if((!start&&!end)||exposure<=0||exposure>=shoulderRise)return floor
+ // Bring the edge into a verified ground carriageway. A nearby low
+ // shoulder can meet the street across the bank without lowering a
+ // grade-separated span. Interpolate support from shared nodes so the
+ // two adjoining meshes agree at their mitre.
+ let before=0,after=0
+ if(start)for(const street of start)before=Math.max(before,shoulderCoverage(street,x,z))
+ if(end)for(const street of end)after=Math.max(after,shoulderCoverage(street,x,z))
+ const cover=before+(after-before)*t
+ const taper=Math.max(0,Math.min(1,(shoulderRise-exposure)/(shoulderRise-.52)))
+ return floor-exposure*cover*taper*taper*(3-2*taper)
 }

@@ -7,8 +7,8 @@ const panelLength=.8
 const roadClearance=Math.max(...fleet.map(vehicle=>vehicle.height))+.3
 const vehicleReach=Math.max(...fleet.map(vehicle=>vehicle.len))/2
 
-export function deckAbutments(data,net,joints,roadY){
- const distance=approachDistances(joints),caps=new Map(),tracks=new Map()
+export function deckAbutments(data,net,joints,roadY,deckFloor){
+ const distance=approachDistances(joints),caps=new Map(),tracks=new Map(),turns=new WeakMap()
  const cell=(x,z)=>Math.floor(x/40)+1000*Math.floor(z/40)
  for(const {p} of data.tracks||[])for(let i=1;i<p.length;i++){
   const [x,z]=p[i-1],[X,Z]=p[i],len=Math.hypot(X-x,Z-z)
@@ -27,6 +27,20 @@ export function deckAbutments(data,net,joints,roadY){
   const key=[points[0],points.at(-1)].map(({top:[x,,z]})=>Math.round(x*1000)+','+Math.round(z*1000)).sort().join('/')
   if(caps.has(key))caps.delete(key)
   else caps.set(key,{points,quad})
+ }
+
+ function turnReach(edge){
+  if(!edge)return 0
+  if(!turns.has(edge)){
+   let reach=0
+   for(const next of net.options(edge)){
+    if(next.r.tunnel||next.b===edge.a)continue
+    const alignment=edge.dx*next.dx+edge.dz*next.dz
+    reach=Math.max(reach,Math.sqrt(Math.max(0,(1-alignment)/2)))
+   }
+   turns.set(edge,reach)
+  }
+  return turns.get(edge)
  }
 
  function span(r,i,pt,length,around,quad){
@@ -56,25 +70,33 @@ export function deckAbutments(data,net,joints,roadY){
      const u=(x-edge.a.x)*edge.dx+(z-edge.a.z)*edge.dz
      const t=Math.max(0,Math.min(edge.len,u))
      const px=edge.a.x+t*edge.dx,pz=edge.a.z+t*edge.dz
-     const radius=edge.track?1.85:edge.r.w/2+(continuation.has(edge)?0:.43)
-     if((x-px)**2+(z-pz)**2>=radius**2){
+     let radius=edge.track?1.85:edge.r.w/2+(continuation.has(edge)?0:.43)
+     if(!edge.track&&!edge.r.deck&&!edge.r.tunnel){
+      // A long body swings into the verge while its front takes a turn.
+      // Reserve room for the mapped exits on either end of the street.
+      const enter=turnReach(edge.rev)*Math.max(0,vehicleReach-t)
+      const leave=turnReach(edge)*Math.max(0,vehicleReach-edge.len+t)
+      radius+=Math.max(enter,leave)
+     }
+     const pavement=edge.r?.deck?deckFloor(edge,x,z):undefined
+     if(pavement===undefined&&(x-px)**2+(z-pz)**2>=radius**2){
       if(edge.track||edge.r.deck)return true
       // The nose and rear overhang still occupy the street at a junction.
       const lateral=(x-edge.a.x)*edge.dz-(z-edge.a.z)*edge.dx
       if(Math.abs(lateral)>=radius||Math.abs(u-t)>vehicleReach)return true
      }
-     const floor=edge.track||!edge.r.deck&&!edge.r.tunnel?height(x,z):roadY(edge,px,pz)
-     // Keep both the surveyed lane and the banked running surface clear.
+     const floor=edge.track||!edge.r.deck&&!edge.r.tunnel?height(x,z):pavement??roadY(edge,x,z)
+     // A mitred pavement can extend beyond the nominal road width. Its
+     // actual running surface also governs the safe height at a curved seam.
      const line=edge.landing?edge.y0+t*edge.slope:floor
-     const contact=edge.landing?roadY(edge,x,z):floor
-     return y<Math.min(floor,line,contact)+.075||Y>Math.max(floor,line,contact)+roadClearance
+     return y<Math.min(floor,line)+.075||Y>Math.max(floor,line)+roadClearance
     })
    }
-   return clearAt(x,z)&&(x===X&&z===Z||clearAt(X,Z))
+   return clearAt(x,z)&&(x===X&&z===Z||clearAt(X,Z)&&clearAt((x+X)*.5,(z+Z)*.5))
   }
 
-  function point(t,s,batter=0){
-   const top=pt(t,s,0),foot=pt(t,s-Math.sign(s)*batter,0)
+  function point(t,s,batter=0,recess=0){
+   const top=pt(t,s,-recess),foot=pt(t,s-Math.sign(s)*batter,0)
    foot[1]=Math.min(top[1]-.06,height(foot[0],foot[2])-.23)
    return {top,foot}
   }
@@ -83,7 +105,11 @@ export function deckAbutments(data,net,joints,roadY){
    const top=pt(t,side*(half+.34),0)
    const above=top[1]-height(top[0],top[2])
    const batter=continuation.size?0:Math.min(.24,Math.max(0,above)*.065)
-   return {outer:point(t,side*(half+.34-inset),batter),inner:point(t,side*(half+.02-inset),batter),above}
+   // A recessed wing has the wearing surface above it. Finish it
+   // below the slab so it cannot protrude into the banked lane.
+   const recess=Math.min(.24,inset*.2)
+   return {outer:point(t,side*(half+.34-inset),batter,recess),
+    inner:point(t,side*(half+.02-inset),batter,recess),above}
   }
 
   // A ramp may meet its feeder at a shallow angle. Recess the outer wall
@@ -140,15 +166,22 @@ export function deckAbutments(data,net,joints,roadY){
    // Close the end of the retained fill across the width only where the
    // whole footprint has room. Shared sections cancel inside a ramp.
    if(sides!==2)continue
-   const row=t=>Array.from({length:width+1},(_,k)=>point(t,(half+.34)*(2*k/width-1)))
+   function row(t){
+    const points=Array.from({length:width+1},(_,k)=>point(t,(half+.34)*(2*k/width-1)))
+    // A cross-wall sits below the lowest running surface across this
+    // mitre. On a banked landing the two shoulders can be considerably
+    // higher than the tyre track between them.
+    const reach=vehicleReach/length
+    const running=[Math.max(0,t-reach),t,Math.min(1,t+reach)]
+    const ceiling=Math.min(...running.map(s=>pt(s,0)[1]),...points.map(({top})=>top[1]))-.18
+    for(const {top,foot} of points){
+     top[1]=Math.min(top[1],ceiling)
+     foot[1]=Math.min(foot[1],top[1]-.01)
+    }
+    return points
+   }
    const start=row(t),end=row(u)
    if([start,row(m),end].every(row=>row.every(clear))){
-    // The fill terminates beneath the asphalt. Recess the transverse
-    // wall by the slab thickness, keeping the outer wing joints intact.
-    for(const row of [start,end])for(let k=1;k<row.length-1;k++){
-     const {top,foot}=row[k]
-     top[1]=Math.max(foot[1]+.01,top[1]-.12)
-    }
     cap(start,quad)
     cap(end,quad)
    }

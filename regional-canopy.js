@@ -12,7 +12,7 @@ const northbound=new Set([
  1086693750,1086693751,437909531,1086693767,1086693760,1086693768
 ])
 const up=new T.Vector3(0,1,0)
-const ribSpacing=6
+const ribSpacing=4.5
 
 export function regionalCanopy(world,net){
  const group=new T.Group()
@@ -87,7 +87,8 @@ export function regionalCanopy(world,net){
   if(previous){
    const {frame:a,wallAllowed:closed}=previous
    for(let j=2;j<frame.length-1;j++)quad(roof,a[j],frame[j],frame[j+1],a[j+1])
-   for(const j of [2,3,5,6])beam(a[j],frame[j],.11)
+   for(const j of [2,3,4,5,6])beam(a[j],frame[j],.16)
+   for(const f of [.25,.5,.75])beam(a[4].clone().lerp(a[5],f),frame[4].clone().lerp(frame[5],f),.105)
    if(wallAllowed&&closed){
     quad(curb,a[0],frame[0],frame[1],a[1])
     quad(wall,a[1],frame[1],frame[2],a[2])
@@ -96,7 +97,7 @@ export function regionalCanopy(world,net){
   previous={frame,wallAllowed}
  }
  if(parts.length){
-  const steel=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x6b8581}),parts.length)
+  const steel=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial({color:0x587066}),parts.length)
   parts.forEach((matrix,i)=>steel.setMatrixAt(i,matrix))
   group.add(steel)
  }
@@ -108,7 +109,7 @@ export function regionalCanopy(world,net){
   group.add(new T.Mesh(geometry,new T.MeshLambertMaterial({side:T.DoubleSide,...material})))
  }
  install(curb,{color:0xa4aaa0})
- install(wall,{color:0x82b1a0,transparent:true,opacity:.62,depthWrite:false})
- install(roof,{color:0x97c4b3,transparent:true,opacity:.62,depthWrite:false})
+ install(wall,{color:0x75b891,transparent:true,opacity:.79,depthWrite:false})
+ install(roof,{color:0x6bb390,transparent:true,opacity:.8,depthWrite:false})
  return (x,z)=>{group.visible=Math.abs(x+19840)<580&&z>start-500&&z<end+500}
 }

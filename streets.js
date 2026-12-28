@@ -545,9 +545,10 @@ function crossingArm(net, art, arm, junction, cross, signal) {
     const edge = road.half - .55;
     const count = Math.max(3, Math.floor(edge * 2 / .84));
     const pitch = 2 * edge / count;
+    const center = at(road, p.s + setback * dir);
     for (let i = 0; i < count; i++) {
       const side = -edge + pitch * (i + .5);
-      art.stripe(pointAt(setback - 1.32, side), pointAt(setback + 1.32, side), pitch * .58, YELLOW, .032);
+      art.stripe(move(center, -1.32, side), move(center, 1.32, side), pitch * .58, YELLOW, .032);
     }
   }
   if (arm.entry && signal) {
@@ -727,6 +728,11 @@ function paintText(draw) {
   };
 }
 
+function streetSignSize(road) {
+  const width = THREE.MathUtils.clamp((road.en?.length || 11) * 0.072 + 0.32, 1.02, 2.02);
+  return {width, postOffset: width / 2 - .16};
+}
+
 function streetSigns(draw, art) {
   if (typeof document === 'undefined') return () => {};
   const cache = new Map();
@@ -776,13 +782,17 @@ function streetSigns(draw, art) {
   }
 
   return (p, road) => {
-    const width = THREE.MathUtils.clamp((road.en?.length || 11) * 0.072 + 0.32, 1.02, 2.02);
+    const {width, postOffset} = streetSignSize(road);
     const height = 0.43;
     const ground = terrainHeight(p.x, p.z);
     const level = ground + 2.25;
     const {material, uv} = artFor(road);
     draw.mark(makeProp('sign',p,ground+SIDEWALK))
-    art.rod(point(p.x, p.z, ground + SIDEWALK), point(p.x, p.z, level + 0.16), 0.042, 0.041, POLE);
+    for (const side of [-1, 1]) {
+      const post = move(p, 0, side * postOffset);
+      art.rod(point(post.x, post.z, terrainHeight(post.x, post.z) + SIDEWALK),
+        point(post.x, post.z, level + .014), .042, .041, POLE);
+    }
     art.box(p, level, 0.043, width, height, SIGNAL);
     for (const dir of [1, -1]) {
       const left = move(p, dir * 0.0234, dir * width / 2);
@@ -956,7 +966,12 @@ function* decorateJunctions(net, art, furniture, streetPlate, signalNodes) {
       const pos = at(arm.road, arm.p.s + arm.dir * dist, -arm.dir * (arm.road.half + 0.75));
       if (net.nearest(pos, 0.32) < 0.32 || !spaced(lastSign, pos, 19)) continue;
       // The plate spans the sidestep axis. Rotate its normal toward the kerb.
-      if (furniture.reserve(pos, 0.28, 1.25)) streetPlate({...pos, dx: -pos.dz, dz: pos.dx}, arm.road);
+      const {postOffset} = streetSignSize(arm.road);
+      const posts = [-postOffset, postOffset].map(offset => move(pos, offset, 0));
+      if (posts.every(post => clearFlyoverFixture(post) && net.nearest(post, .28) >= .28) &&
+          furniture.reserve(pos, .28, postOffset + .7)) {
+        streetPlate({...pos, dx: -pos.dz, dz: pos.dx}, arm.road);
+      }
       if (signals && chance < 0.19) {
         const cabinet = at(arm.road, arm.p.s + arm.dir * (dist + 2.1), -arm.dir * (arm.road.half + 1.03));
         if (furniture.reserve(cabinet, 0.62, 1.6)) furniture.utility(cabinet);
@@ -1128,7 +1143,10 @@ function* streetConstruction(roads, signals, clip, markings, openings, stops=[],
   net.markings=markings;
   for(const [white,pts] of markings){
     yield;
-    art.flat(pts.map(([x,z])=>({x,z})),white?WHITE:0xffc537,.04);
+    const contour = pts.map(([x, z]) => new THREE.Vector2(x, z));
+    for (const triangle of THREE.ShapeUtils.triangulateShape(contour, [])) {
+      art.flat(triangle.map(i => ({x: contour[i].x, z: contour[i].y})), white ? WHITE : 0xffc537, .04);
+    }
   }
   const legend = paintText(draw);
   yield* locateBusBays(net, stops);

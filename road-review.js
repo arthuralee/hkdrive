@@ -1,3 +1,4 @@
+import {photoSheet} from './photo-sheet.js'
 import {regionalPhotos} from './regional-photos.js'
 import {tripod} from './road-cameras.js'
 import {report} from './road-report.js'
@@ -5,7 +6,7 @@ import {report} from './road-report.js'
 // portrait orientation. Extremely long lenses need a wider view to see a
 // useful portion of the road from a playable lane.
 export function cameraFor(row,profile){
- if(profile.regional)return {heading:profile.heading,elevation:profile.elevation,pitch:profile.pitch,fov:profile.fov,time:'day',rain:false}
+ if(profile.regional)return {east:profile.east,south:profile.south,heading:profile.heading,elevation:profile.elevation,pitch:profile.pitch,fov:profile.fov,time:'day',rain:false}
  const ratio=row.width/row.height
  const focal=row.lens||25
  const vertical=360/Math.PI*Math.atan(43.27/(2*focal*Math.hypot(1,ratio)))
@@ -53,6 +54,7 @@ export async function startReview(){
  document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,viewport-fit=cover'
  document.body.style.touchAction='auto'
  for(const child of document.body.children)child.inert=true
+ if(regional&&params.has("sheet"))return photoSheet(rows,cameraFor)
  const root=document.createElement('main')
  root.id='road-review'
  root.innerHTML=`
