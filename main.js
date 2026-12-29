@@ -251,7 +251,7 @@ async function main(){
   // A double-decker may not fit where a car was parked.
   const free=()=>!contact.blocked(test,test.x,test.z,test.ang,under)
   if(!free()){
-   Object.assign(test,net.pose(near.e,near.t,net.lane(near.e,Math.floor((near.e.r.lanes-1)/2))))
+   Object.assign(test,net.pose(near.e,near.t,net.lane(near.e,Math.floor((near.e.r.lanes-1)/2),near.t)))
    if(!free()){contact.setPlayer(hero);return false}
   }
   scene.remove(hero);hero=model;scene.add(hero)
@@ -279,7 +279,7 @@ async function main(){
  }
  function warp(n){
   if(!n)return
-  let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2)))
+  let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2),n.t))
   Object.assign(player,p,{flight:null,viewGrade:null,v:0,side:0,spin:0,vx:0,vz:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
 
   scenic=n.view||null
@@ -509,7 +509,7 @@ async function main(){
    // Use the same active world and renderer as driving. Complete streamed
    // tiles first so the result is independent of scroll speed and order.
    return (await gallery).connect(cameraStops,(stop,view,size)=>{
-    const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2)))
+    const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2),stop.t))
     const [x,y,z]=surveyEye(stop,pos,view,height,floorFor(stop.e))
     const angle=view.heading*Math.PI/180
     view.eye=[x,y,z]

@@ -1,3 +1,5 @@
+import {fittedJoins} from './fitted-joins.js'
+import {widening,transitionAt,laneAxis} from './lane-transitions.js'
 import {aprons} from './merge-aprons.js'
 import {shoulders} from './swept-shoulders.js'
 import {drapedDeck,fitRamps,rampLevel} from './ramp-grade.js'
@@ -75,6 +77,13 @@ export function sections(r,net,joints){
    return [-joint.dz*sign,joint.dx*sign]
   }
   if(i===0||i===last){
+   // The two faces of a flared main line must share the same cut even
+   // when a third arm meets it at a shallow angle.
+   const q=i===0?r.transition?.start:r.transition?.end
+   if(q&&[1343460362,151705949,1128468449,-1000183,813593899,255259364].includes(r.id)&&q.source==='fork'){
+    widths[i]=base+(q.narrow?q.growth:0)+.35
+    return [q.nx,q.nz]
+   }
    const branches=joints.legs.get(node(i))
    if(branches.length>1||node(i).atGrade)widths[i]+=Math.min(.9,3.8/base)
   }
@@ -90,6 +99,45 @@ export function sections(r,net,joints){
   return [-1,1].map(side=>Math.max(apron,...offsets.map(([x,z,width])=>
    side*(x*a+z*b)>.85?width:0)))
  })
+ // Flare the outer strips independently, never scale the through lanes
+ // across the new lane. The slab, collision mesh and deckSupport all
+ // consume this same section. Preserve the swept-vehicle clearances.
+ if(!fittedJoins.has(r.id))for(let i=0;i<=last;i++){
+  const s=lengths[i],q=transitionAt(r,s)
+  if(q?.narrow){
+   const l=widening(r,s,-1),h=widening(r,s,1)
+   widths[i]=Math.max(widths[i],base+Math.min(l,h))
+   flare[i][0]=Math.max(flare[i][0],base+l-widths[i])
+   flare[i][1]=Math.max(flare[i][1],base+h-widths[i])
+  }
+  // Spread the former single-station fork shoulder along both arms.
+  // A shoulder at the node alone otherwise produces a sawtooth in the rail.
+  if(q?.source==='fork'){
+   const d=q===r.transition.start?s:lengths[last]-s
+   const u=Math.max(0,1-d/Math.min(14,q.run))
+   const w=base+(q.narrow?q.growth:0)
+   const shoulder=Math.min(.9,3.8/w)*u*u*(3-2*u)
+   widths[i]=Math.max(widths[i],base+Math.min(widening(r,s,-1),widening(r,s,1))+shoulder)
+  }
+  for(const f of r.throats||[]){
+   const d=f.start?s:lengths[last]-s
+   if(d>=f.reach)continue
+   const u=1-d/f.reach,j=f.side>0?1:0
+   const extent=Math.min(lengths[last]/2,4)
+   const tip=Math.min(1,d/extent,(lengths[last]-d)/extent)
+   // Keep the inside of the slip paved while it overlaps the main
+   // deck. Avoid pushing the main parapet out past the slip road.
+   if(!f.main)flare[i][j]+=1.25*u*u*(3-2*u)*tip
+  }
+ }
+ // On a constrained three-lane split, carry only the far-side
+ // shoulder out to the through lane. The inner edge already meets the slip.
+ if(fittedJoins.has(r.id))for(let i=0;i<=last;i++){
+  const q=transitionAt(r,lengths[i])
+  if(!q?.narrow||!q.shift)continue
+  const j=q.side>0?0:1
+  flare[i][j]=Math.max(flare[i][j],base+widening(r,lengths[i],-q.side)-widths[i])
+ }
  return {normals,widths,flare,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
 }
 
@@ -99,7 +147,7 @@ export function deckOffset(offset,half,width){
  return Math.abs(offset)>=half?offset+Math.sign(offset)*(width-half):offset*width/half
 }
 
-export function deckSpan(r,i,{normals,widths,flare,nodes}){
+export function deckSpan(r,i,{normals,widths,flare,nodes,lengths},paint=false){
  const [x,z]=r.p[i-1],[X,Z]=r.p[i],w=r.w/2
  const a=normals[i-1],b=normals[i],A=nodes[i-1],B=nodes[i]
  const y=A.fitted??r.y[i-1],slope=(B.fitted??r.y[i])-y
@@ -109,8 +157,9 @@ export function deckSpan(r,i,{normals,widths,flare,nodes}){
   if(r.id===249578516)s*=1+1.49*((i-1+t)/(r.p.length-1))**2
   const side=s<0?0:1
   const margin=Math.sign(s)*Math.min(1,Math.max(0,(Math.abs(s)-w+.42)/.42))
-  const left=(deckOffset(s,w,widths[i-1])+margin*flare[i-1][side])*(1-t)
-  const right=(deckOffset(s,w,widths[i])+margin*flare[i][side])*t
+  const axis=paint==='axis'?s:paint?laneAxis(r,lengths[i-1]+(lengths[i]-lengths[i-1])*t,s):0
+  const left=paint?axis*(1-t):(deckOffset(s,w,widths[i-1])+margin*flare[i-1][side])*(1-t)
+  const right=paint?axis*t:(deckOffset(s,w,widths[i])+margin*flare[i][side])*t
   const px=x+(X-x)*t+left*a[0]+right*b[0],pz=z+(Z-z)*t+left*a[1]+right*b[1]
   const level=near?rampLevel(A,B,t,px,pz,y+slope*t):y+slope*t
   return [px,level+h+.012,pz]

@@ -70,7 +70,7 @@ export function regionalItinerary(net,index){
    else left=middle
   }
   const span=spans[left],e=span.e,t=clamp(span.t+d-span.d,0,e.len)
-  const offset=net.lane(e,Math.floor((e.r.lanes-1)/2))
+  const offset=net.lane(e,Math.floor((e.r.lanes-1)/2),t,true)
   return {e,t,d,...net.pose(e,t,offset)}
  }
  return {from,to,start:{...start,e:spans[0].e,t:spans[0].t},end,distance,route,spans,sample}

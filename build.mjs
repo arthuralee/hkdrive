@@ -7,6 +7,14 @@ import fs from 'node:fs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
+if(fs.existsSync('lane-results.json')){
+ const laneReport=JSON.parse(fs.readFileSync('lane-results.json'))
+ laneReport.routes=JSON.parse(fs.readFileSync('lane-routes.json'))
+ laneReport.views=fs.readdirSync('lane-views').filter(name=>name.endsWith('.webp')).map(name=>Number(name.split('.')[0]))
+ fs.cpSync('lane-views','dist/lane-views',{recursive:true})
+ fs.copyFileSync('lane-audit.html','dist/lane-audit.html')
+ fs.writeFileSync('dist/lane-results.json',JSON.stringify(laneReport))
+}
 fs.cpSync('references/regional/renders','dist/region-renders',{recursive:true})
 fs.cpSync('references/regional/previews','dist/region-photos',{recursive:true})
 fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
@@ -21,6 +29,8 @@ fs.copyFileSync('terrain.bin','dist/terrain.bin')
 fs.copyFileSync('template.html','dist/index.html')
 for(const file of ["regional-audit.html","regional-results.json","regional-overlaps.json","regional-recheck.json","flyovers.html","bridge-report.json","structure-audit.html","structure-results.json"])fs.copyFileSync(file,"dist/"+file)
 const data=JSON.parse(fs.readFileSync('data.json'))
+data.chunks=JSON.parse(zlib.gunzipSync(fs.readFileSync('lane-paving/chunks.bin')))
+for(const file of fs.readdirSync('lane-paving'))if(file!=='chunks.bin')fs.copyFileSync('lane-paving/'+file,'dist/'+file)
 const samples=zlib.gunzipSync(fs.readFileSync('terrain.bin'))
 setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
 data.retail=packRetail(data,planRetail(data))

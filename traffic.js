@@ -1,3 +1,4 @@
+import {nextLane} from './lane-transitions.js'
 import {trafficPlan} from './traffic-density.js'
 import {roadY,atLevel} from './decks.js'
 import {resolveImpact} from './impacts.js'
@@ -81,7 +82,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
  function spawn(e,t,kind,lane){
   if(kind==='bus'&&stops.size||kind==='taxi'&&pickups.has(e))lane=0
   lane=Math.min(lane,e.r.lanes-1)
-  const p=net.pose(e,t,net.lane(e,lane))
+  const p=net.pose(e,t,net.lane(e,lane,t))
   if(p.x>1498&&p.x<1526&&p.z>3293&&p.z<3317)return
   const len=kind==='bus'?10.8:4.7
   if(Math.hypot(p.x-player.x,p.z-player.z)<(len+player.len)*.5+3)return
@@ -180,7 +181,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
     q.v<3||time<(q.consider??0)||e.len-q.t<Math.max(34,q.v*3.6))return
   q.consider=time+.85+rand()*.6
   let lead=false
-  const here=net.lane(e,q.lane)
+  const here=net.lane(e,q.lane,q.t)
   for(const other of bodies){
    if(other===q||other.v+1.3>q.cruise||other.v<1)continue
    const edge=other===player?playerEdge:other.e
@@ -192,7 +193,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   if(!lead)return
   for(const lane of [q.lane+1,q.lane-1]){
    if(lane<0||lane>=e.r.lanes)continue
-   const offset=net.lane(e,lane)
+   const offset=net.lane(e,lane,q.t)
    if(bodies.some(o=>{
     if(o===q)return false
     const edge=o===player?playerEdge:o.e
@@ -229,11 +230,11 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    const score=e=>Math.abs(wrap(e.ang-current.ang))+(e.r.en===current.r.en?0:.7)
    choices.sort((a,b)=>score(a)-score(b))
    next=choices.length===1||rand()<.87?choices[0]:choices[Math.floor(rand()*choices.length)]
-   lane=Math.min(next.r.lanes-1,q.lane)
+   lane=Math.min(next.r.lanes-1,nextLane(current,next,q.lane))
   }
   const turn=wrap(next.ang-current.ang)
   if(Math.abs(turn)>.36){
-   const a=net.lane(current,q.lane),b=net.lane(next,lane)
+   const a=net.lane(current,q.lane,current.len),b=net.lane(next,lane)
    const offset=(b-a*Math.cos(turn))/Math.sin(turn)
    plan.entry+=clamp(offset,-Math.min(5,current.len*.65),5)
    plan.lead=clamp((q.kind==='bus'?6.6:4.1)*Math.tan(Math.abs(turn)*.5),1,8)
@@ -376,8 +377,9 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      limit=Math.min(limit,Math.sqrt(bend*bend+9*Math.max(0,plan.entry-plan.lead-q.t)))
     }
    }
-   const curbLane=net.lane(q.e,q.lane)
-   let laneOffset=curbLane,slope=0
+   const curbLane=net.lane(q.e,q.lane,q.t)
+   let laneOffset=curbLane,slope=q.e.r.transition?
+     net.lane(q.e,q.lane,q.t+.5)-net.lane(q.e,q.lane,q.t-.5):0
    if(q.shift){
     const c=q.shift,u=clamp(c.travel/c.length,0,1)
     laneOffset=lerp(c.from,curbLane,u*u*u*(10-15*u+6*u*u))
@@ -440,7 +442,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true;q.shift=null;q.plan=null
    let best=Infinity
    for(let i=0;i<(q.e.r.one?q.e.r.lanes:1);i++){
-    const aim=net.pose(q.e,q.t,net.lane(q.e,i)),d=Math.hypot(q.x-aim.x,q.z-aim.z)
+    const aim=net.pose(q.e,q.t,net.lane(q.e,i,q.t)),d=Math.hypot(q.x-aim.x,q.z-aim.z)
     if(d<best){q.lane=i;best=d}
    }
   }

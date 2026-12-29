@@ -175,6 +175,67 @@ export function fitRamps(net) {
   const n=net.nodes.get(key)
   if(legs.has(n))n.fitted=Math.max(n.base,y)
  }
+ // The level correction at the Kai Fuk fork stopped at the OSM way
+ // split and left a 9 m step over a single car length. Carry it down
+ // the long approach, keeping the parallel lanes on the same grade.
+ const kai=net.nodes.get('4959.56,-605.92')
+ if(kai?.fitted!=null&&net.regionalFit)kai.fitted=Math.max(kai.fitted,20.45)
+ const sampled=new Set()
+ for(const {r} of edges)if(r.taperControls&&!sampled.has(r)){
+  sampled.add(r)
+  for(const {a,b,point,t} of r.taperControls){
+   const at=p=>net.nodes.get(p.join(','))
+   const n=at(point),A=at(a),B=at(b)
+   if(!n.atGrade)n.fitted=A.fitted+(B.fitted-A.fitted)*t
+  }
+  for(const f of r.throats||[]){
+   if(!f.level||[-1000184,1128468449,813593899,539649030].includes(r.id))continue
+   const points=f.start?r.p:[...r.p].reverse()
+   const root=net.nodes.get(points[0].join())
+   let d=0,prev=root
+   for(const p of points.slice(1,-1)){
+    const n=net.nodes.get(p.join())
+    d+=Math.hypot(n.x-prev.x,n.z-prev.z)
+    if(d>=12||n.atGrade||legs.get(n).length!==2)break
+    const hold=[1343460362,1343460363,813593899,539649030,-1000184,1128468449].includes(r.id)?6:3.6
+    const u=Math.max(0,(d-hold)/(12-hold))
+    n.fitted=root.fitted+(n.fitted-root.fitted)*u*u*(3-2*u)
+    prev=n
+   }
+  }
+ }
+ // Upper deck clearance at the two Lam Tin ramp crossings and the
+ // Chatham Road bus approaches. Taper along connected deck spans, never
+ // transfer the elevation to a different road underneath the crossing.
+ // Keep the two Cha Kwo Ling grades together over the shared nose
+ // and recover the mapped vertical separation by the next station.
+ if(net.regionalFit)for(const n of legs.keys()){
+  const d=Math.hypot(n.x-6078.18,n.z-8.34)
+  if(d>6||!legs.get(n).some(l=>l.edge.r.id===813593899||l.edge.r.id===539649030))continue
+  const u=Math.max(0,(d-2.8)/3.2)
+  n.fitted=17.247+(n.fitted-17.247)*u*u*(3-2*u)
+ }
+ const clearance=new Map([
+  [561312062,[6512,843,19.9,11]],[561312081,[6565,805,36.2,13]],
+  [45729482,[1533,1,24.4,10]],[53470404,[884,477,18.7,8]],[53470396,[875,475,18.6,9]]
+ ])
+ const repair=[]
+ for(const {r,a,b} of edges){
+  const spec=clearance.get(r.id)
+  if(!spec)continue
+  const [x,z,y,reach]=spec
+  for(const n of [a,b]){
+   const target=y-Math.max(0,Math.hypot(n.x-x,n.z-z)-reach)*.18
+   if(!n.atGrade&&n.fitted<target){n.fitted=target;repair.push(n)}
+  }
+ }
+ for(let i=0;i<repair.length;i++){
+  const n=repair[i]
+  for(const {other,edge} of legs.get(n)){
+   const y=n.fitted-edge.len*.19
+   if(!other.atGrade&&other.fitted<y-.001){other.fitted=y;repair.push(other)}
+  }
+ }
  for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){

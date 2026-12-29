@@ -1,3 +1,4 @@
+import {planTransitions,taperSections,laneAxis,transitionAt} from './lane-transitions.js'
 import {roundRoads} from './road-curves.js'
 import {fitCrossings,prepareCrossings} from './crossing-fit.js'
 import {registerNetwork} from './ramp-openings.js'
@@ -21,11 +22,15 @@ export function separateQueensway(r){
   return [x-.36*shift,z+.933*shift]
  })
 }
-export function network(data,raw=false){
+export function network(data,raw=false,lanes=true){
  if(raw!==true)prepareCrossings(data)
  if(!raw)fitCrossings(data)
  for(const r of data.roads)separateQueensway(r)
- if(!raw)roundRoads(data)
+ if(!raw){
+  roundRoads(data)
+  if(lanes)planTransitions(data)
+  if(lanes)for(const r of data.roads)taperSections(r)
+ }
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
  function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
  for(const [a,b,r] of data.bans){
@@ -49,11 +54,15 @@ export function network(data,raw=false){
    exits.get(r.bore).push(portal)
   })
   if(r.deadEnd)node(r.deadEnd).deadEnd=true
-  let a=node(r.p[0]),prior
+  let a=node(r.p[0]),prior,station=0
   for(let i=1;i<r.p.length;i++){
    const p=r.p[i]
    const b=node(p);if(a===b)continue;
    const e=edge(a,b,r);if(!r.one)e.rev=edge(b,a,r)
+   if(r.transition){
+    e.station=station;e.dir=1;station+=e.len
+    if(e.rev){e.rev.station=station;e.rev.dir=-1}
+   }
    if(!r.deck&&!r.tunnel)a.atGrade=b.atGrade=true
    if(r.deck){
     if(prior){
@@ -158,11 +167,31 @@ export function network(data,raw=false){
   }
   return null
  }
- function lane(e,index=0){
+ function nominalLane(e,index=0){
   const n=e.r.lanes
   return e.r.one?((n-1)/2-clamp(index,0,n-1))*e.r.w/n:n>1?e.r.w/Math.max(n,2)*.5:0
  }
- function pose(e,t,off=lane(e)){
+ function lane(e,index=0,t=0,through=false){
+  const offset=nominalLane(e,index),n=e.r.lanes
+  if(!e.r.transition)return offset
+  const s=e.station+t*e.dir,q=transitionAt(e.r,s)
+  if(!q)return offset
+  const lat=-e.dir*laneAxis(e.r,s,-e.dir*offset)
+  // A dropping lane must merge before its usable width falls below a
+  // car width. The neighbouring through lane keeps its own centre.
+  if(!q.narrow&&q.side*e.dir*offset<0&&Math.abs(offset)>=e.r.w/2-e.r.w/n*.51){
+   const d=q===e.r.transition.start?s:e.r.transition.length-s
+   const partial=(offset+lat)*.5
+   // On a street retain the option to take a turn lane. For a through
+   // itinerary move into the continuing lane in advance of the split.
+   if(!e.r.one||!e.r.deck&&!through||q.source==='fork'&&Math.abs(q.shift)<.5)return partial
+   const u=clamp(1-d/Math.min(q.run,28),0,1)
+   const adjacent=-e.dir*laneAxis(e.r,s,-e.dir*offset-q.side*e.r.w/n)
+   return lerp(partial,adjacent,u*u*(3-2*u))
+  }
+  return lat
+ }
+ function pose(e,t,off=lane(e,0,t)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
  const net={regionalFit:!raw&&data.roads.some(r=>r.regional),nodes,links,around,driveable,nearest,options,route,pose,lane}

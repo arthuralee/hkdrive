@@ -1,3 +1,4 @@
+import {extraDividers,laneAxis} from './lane-transitions.js'
 import {adjoiningDecks,edgeState} from './deck-edges.js'
 import {drapeDeckBand} from './ramp-openings.js'
 import {deckNetworks,drapedDeck,hasGroundShoulder,rampLevel} from './ramp-grade.js'
@@ -251,6 +252,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
   const pts=r.p,w=r.w/2
   const edges=[edgeMarking(r,-1),edgeMarking(r,1)], boundaries=laneBoundaries(r),code=laneStyleCode(r,true)
   const section=sections(r,net,joints),{widths,start,end}=section
+  const extra=extraDividers(r)
   const spanCount=pts.length-1
   const spanIndices=streamed?spanGroups.get(r):null
   for(let j=0;j<(spanIndices?.length??spanCount);j++){
@@ -263,7 +265,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    const starts=geometryAudit&&parts.map(part=>part.length)
    let complete=false
    const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
-   const pt=deckSpan(r,i,section)
+   const pt=deckSpan(r,i,section),paint=r.transition?deckSpan(r,i,section,true):pt
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=drapedDeck(section.nodes[i-1],section.nodes[i])
    const dx=(X-x)/length,dz=(Z-z)/length
@@ -277,7 +279,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
     if(k===0){
      const ox=p[0]-x,oz=p[2]-z
      const rise=landing?Math.max(0,Math.min(1,(p[1]-height(p[0],p[2])-.024)/.43)):1
-     parts[5].push(traveled+ox*dx+oz*dz,oz*dx-ox*dz,code,street*2+rise)
+     parts[5].push(traveled+ox*dx+oz*dz,oz*dx-ox*dz-laneAxis(r,traveled+ox*dx+oz*dz,0),code,street*2+rise)
     }
    }
    function quad(k,a,b,c,d,color){
@@ -313,7 +315,8 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
      quad(6,l,r,bottom[k],bottom[j],0xb1aca1)
     }
    }
-   function band(k,u,v,h,g,color,t0=0,t1=1){
+   const outer=pt
+   function band(k,u,v,h,g,color,t0=0,t1=1,pt=outer){
     // Road and paint batches have separate material finishes.
     if(k===0 && color!==asphalt)k=4
     if(!landing||k!==0&&k!==4){
@@ -374,17 +377,20 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    const green=r.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(r.en)
    const high=green?2.35:.84
    const adjacent=adjoiningDecks(net,joints,r,i,pt,around)
-   function mark(offset, width, style, colour, from=0, to=1){
+   function mark(offset, width, style, colour, from=0, to=1, surface=paint){
     for(const [a,b] of markedIntervals(traveled+from*length,traveled+to*length,style)){
      for(const delta of pairedOffsets(style)){
-      band(4,offset+delta-width/2,offset+delta+width/2,.014,.014,colour,(a-traveled)/length,(b-traveled)/length)
+      const steps=surface===pt?1:Math.ceil((b-a)/1.6)
+      for(let k=0;k<steps;k++)
+       band(4,offset+delta-width/2,offset+delta+width/2,.014,.014,colour,
+        (a-traveled+(b-a)*k/steps)/length,(a-traveled+(b-a)*(k+1)/steps)/length,surface)
      }
     }
    }
    for(const s of [-1,1]){
     const marking=edges[s<0?0:1]
     const edge=(f,g)=>{
-     if(marking)mark(s*(w-.42),.12,marking.style,marking.colour==='yellow'?yellow:white,f,g)
+     if(marking)mark(s*(w-.42),.12,marking.style,marking.colour==='yellow'?yellow:white,f,g,pt)
     }
     let begin=-1
     const u=s*(w+.06),v=s*(w+.34)
@@ -433,6 +439,10 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
     }
    }
    for(const {offset,style} of boundaries)mark(offset,.13,style,white)
+   for(const {offset,from,to,style} of extra){
+    if(to<=traveled||from>=traveled+length)continue
+    mark(offset,.13,style,white,Math.max(0,(from-traveled)/length),Math.min(1,(to-traveled)/length))
+   }
    // Cable-supported main spans have no repeated concrete piers.
    const pierStart=parts[2].length
    const suspended=regional&&/^(Tsing Ma|Stonecutters|Kap Shui Mun|Ting Kau) Bridge$/.test(r.en)

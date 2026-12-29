@@ -43,8 +43,23 @@ export function routeDeckGeometry(data,net,trips){
    }
   }
  }
+ // Keep the full road graph for joins, occlusion and abutments. Skip
+ // building a distant mesh only when its entire swept bounds miss the
+ // test corridor, including the outermost abutment and pier overhangs.
+ const near={...data,roads:data.roads.filter(r=>{
+  if(!r.deck)return false
+  const pad=r.w+28
+  for(let i=1;i<r.p.length;i++){
+   const [x,z]=r.p[i-1],[X,Z]=r.p[i]
+   let hit=false
+   cells(Math.min(x,X)-pad,Math.min(z,Z)-pad,Math.max(x,X)+pad,Math.max(z,Z)+pad,
+    k=>{if(bins.has(k))hit=true})
+   if(hit)return true
+  }
+  return false
+ })}
  for(const regional of [false,true]){
-  const deck=regionalDecks(new Group(),data,net,regional,null,null,index)
+  const deck=regionalDecks(new Group(),near,net,regional,null,null,index)
   deck.auditAll()
   deck.dispose()
  }
@@ -123,14 +138,14 @@ export function routeCollisionTrace(net){
  const joints=deckJoints(net),profiles=new WeakMap()
  return function trace(e,prior,next,laneOffset){
   let at,reverse=false
-  const offset=laneOffset??net.lane(e,Math.floor((e.r.lanes-1)/2)),r=e.r
+  const r=e.r
   if(r.deck){
    if(!profiles.has(r)){
     const profile=sections(r,net,joints),spans=new Map()
     for(let i=1;i<r.p.length;i++){
      const a=net.nodes.get(r.p[i-1].join(',')),b=net.nodes.get(r.p[i].join(','))
      const edge=a.out.find(possible=>possible.r===r&&possible.b===b)
-     if(edge)spans.set(edge,deckSpan(r,i,profile))
+     if(edge)spans.set(edge,deckSpan(r,i,profile,r.transition?'axis':false))
     }
     profiles.set(r,spans)
    }
@@ -142,6 +157,7 @@ export function routeCollisionTrace(net){
   const enter=prior?wrap(prior.ang-e.ang)*.5:0,exit=next?wrap(next.ang-e.ang)*.5:0
   return p=>{
    const t=p.t/e.len
+   const offset=laneOffset??net.lane(e,Math.floor((r.lanes-1)/2),p.t,true)
    const [x,,z]=at?at(reverse?1-t:t,reverse?offset:-offset):[p.x,0,p.z]
    const ang=e.ang+enter*Math.max(0,1-p.t/easing)+exit*Math.max(0,1-(e.len-p.t)/easing)
    return {...p,x,z,ang}

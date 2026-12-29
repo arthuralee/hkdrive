@@ -6,6 +6,10 @@ import {writeFileSync} from 'node:fs'
 import {Group} from 'three'
 import assert from 'node:assert/strict'
 const {data,net}=auditNetwork(),joints=deckJoints(net)
+// Allow fast retests of every arm of a lane transition. The edge
+// classifier still uses all road surfaces and heights in the full map.
+const subset=process.argv.includes('--transitions')
+const scope=subset?{...data,roads:data.roads.filter(r=>r.transition||r.throats)}:data
 const world=new Group()
 const file=process.argv[2]||'../rails24.json'
 let road,section
@@ -53,11 +57,11 @@ audit.span=(r,i,vertices,first)=>{
  }
 }
 for(const regional of [false,true]){
- const run=regionalDecks(world,data,net,regional,audit)
+ const run=regionalDecks(world,scope,net,regional,audit)
  run.auditAll()
  run.dispose()
  console.log(regional?'all':'core',JSON.stringify({...totals,locations:totals.locations.slice(0,2)}))
  writeFileSync(file,JSON.stringify(totals))
 }
-assert.equal(totals.spans,data.roads.reduce((n,r)=>n+(r.deck?r.p.length-1:0),0))
+assert.equal(totals.spans,scope.roads.reduce((n,r)=>n+(r.deck?r.p.length-1:0),0))
 assert.equal(totals.missing,0)

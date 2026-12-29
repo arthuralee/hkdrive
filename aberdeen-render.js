@@ -1,3 +1,4 @@
+import {laneAxis,widening,extraDividers} from './lane-transitions.js'
 import * as T from 'three'
 import {aberdeenAlignment} from './aberdeen.js'
 import {height} from './elevation.js'
@@ -85,13 +86,15 @@ export function aberdeenTubes(scene,data){
    const previous=segments[i-1]||(legacy?before[0]:startLink)||e
    const next=segments[i+1]||(legacy?after[0]:endLink)||e
    const start=frame(previous,e),end=frame(e,next)
-   function pt(t,side,y){
+   function pt(t,side,y,mark=false){
     const run=Math.min(22,span),hold=Math.min(5.6,run/3)
     const taper=d=>1-Math.max(0,d-hold)/(run-hold)
     const corner=(a,b)=>Math.min(1.45,2.8*Math.abs(a.dx*b.dz-a.dz*b.dx))
     const clearance=road.restoredTunnel?Math.max(i?corner(previous,e)*(1-t/e.len):0,
       i<segments.length-1?corner(e,next)*t/e.len:0):0
-    side+=side/half*Math.max(clearance,taper(t+e.s)*(startWidth-half),taper(span-e.s-t)*(endWidth-half))
+    if(mark&&road.transition)side=-laneAxis(road,e.s+t,-side)
+    else side+=side/half*Math.max(clearance,taper(t+e.s)*(startWidth-half),taper(span-e.s-t)*(endWidth-half),
+      widening(road,e.s+t,-Math.sign(side)))
     const f=t/e.len
     return [e.x+e.dx*t+side*(start[0]+f*(end[0]-start[0])),
      elevation(e.s+t,e)+y,e.z+e.dz*t+side*(start[1]+f*(end[1]-start[1]))]
@@ -235,6 +238,7 @@ export function aberdeenTubes(scene,data){
     for(const part of exposed(road,p,junction.volume))polygon(0,part,face.normal.y>.35?0x444649:face.normal.y<-.35?0x454448:0xc0bba5,false)
    }
   }
+  const extra=extraDividers(road)
   for(const [i,{e,pt,n,volumes}] of sections.entries()){
    const paint=painted[i].pt
    for(let j=0;j<n;j++){
@@ -325,10 +329,13 @@ export function aberdeenTubes(scene,data){
     }
     // Use the same lane boundaries as traffic, including three- and
     // four-lane harbour tubes. A centre stripe would bisect the middle lane.
-    for(let lane=1;lane<road.lanes;lane++){
-     const u=road.w*(lane/road.lanes-.5)
-     band(u-.075,.012,u+.075,.012,0xf3eed9,a,Math.min(b,a+2.5),false)
+    function line(u,l=a,h=Math.min(b,a+2.5)){
+     if(h<=l)return
+     const point=(t,v)=>pt(t,v,.012,true)
+     quad(tile,point(l,u-.075),point(l,u+.075),point(h,u+.075),point(h,u-.075),0xf3eed9,false)
     }
+    for(let lane=1;lane<road.lanes;lane++)line(road.w*(lane/road.lanes-.5))
+    for(const {offset,from,to} of extra)line(-offset,Math.max(a,from-e.s),Math.min(b,a+2.5,to-e.s))
     if(road.deadEnd){
      const [x,z]=road.deadEnd
      const t=i===0&&j===0&&x===e.x&&z===e.z?0:

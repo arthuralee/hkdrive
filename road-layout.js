@@ -1,3 +1,4 @@
+import {laneAxis} from './lane-transitions.js'
 import {DataTexture, FloatType, NearestFilter, RGBAFormat} from 'three'
 
 const tileSize=200
@@ -43,6 +44,7 @@ export function roadLayout(roads){
   const radius=road.w*.5+step*.75
   const [startX,startZ]=p[0],[endX,endZ]=p.at(-1)
   const reverse=Math.abs(endX-startX)>Math.abs(endZ-startZ)?endX<startX:endZ<startZ
+  let station=reverse?road.transition?.length||0:0
   let distance
   for(let i=1;i<p.length;i++){
    const [x,z]=p[reverse?p.length-i:i-1],[X,Z]=p[reverse?p.length-i-1:i]
@@ -50,7 +52,8 @@ export function roadLayout(roads){
    if(length<.01)continue
    const dx=(X-x)/length,dz=(Z-z)/length
    distance??=x*dx+z*dz
-   const segment={x,z,X,Z,dx,dz,length,distance,radius,code,angle:Math.atan2(dz,dx)}
+   const segment={x,z,X,Z,dx,dz,length,distance,radius,code,angle:Math.atan2(dz,dx),station,road,dir:reverse?-1:1}
+   station+=segment.dir*length
    distance+=length
    // Sample the bounding strip by tile, avoiding oversized tile lists
    // on diagonals. The rasterizer below still scores exact segment distance.
@@ -75,7 +78,7 @@ export function roadLayout(roads){
   const values=new Float32Array(samples*samples*4)
   const scores=new Float32Array(samples*samples).fill(Infinity)
   const x0=x+step/2,z0=z+step/2
-  for(const {x:ax,z:az,X,Z,dx,dz,length,distance,radius,code,angle} of segments){
+  for(const {x:ax,z:az,X,Z,dx,dz,length,distance,radius,code,angle,station,road,dir} of segments){
    const minX=Math.max(0,Math.ceil((Math.min(ax,X)-radius-x0)/step))
    const maxX=Math.min(samples-1,Math.floor((Math.max(ax,X)+radius-x0)/step))
    const minZ=Math.max(0,Math.ceil((Math.min(az,Z)-radius-z0)/step))
@@ -91,7 +94,7 @@ export function roadLayout(roads){
      scores[index]=score
      const texel=index*4
      values[texel]=distance+forward
-     values[texel+1]=across
+     values[texel+1]=across-dir*laneAxis(road,station+dir*forward,0)
      values[texel+2]=angle
      values[texel+3]=code
     }

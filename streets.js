@@ -58,6 +58,8 @@ function addTo(map, key, value) {
   values.push(value);
 }
 
+import {laneAxis,widening,extraDividers} from './lane-transitions.js'
+
 function* buildNetwork(input,openings) {
   const roads = [];
   const index = new Map();
@@ -101,6 +103,8 @@ function* buildNetwork(input,openings) {
       const dot = d2 ? d2.x * d.x + d2.z * d.z : 1;
       a.nx = -d.z / Math.max(0.64, dot);
       a.nz = d.x / Math.max(0.64, dot);
+      const join = !prev ? road.transition?.start : !b ? road.transition?.end : null;
+      if (join) { a.nx = join.nx; a.nz = join.nz; }
       if (d2) {
         a.dx = d2.x;
         a.dz = d2.z;
@@ -330,13 +334,16 @@ function makeIllustrator(draw,openings) {
   }
 
   function* roadStripe(road, start, end, offset, width, color, edge=false) {
+    const stripeAt = (s, d) => at(road, s, d + (edge
+      ? offset + Math.sign(offset) * widening(road, s, Math.sign(offset))
+      : laneAxis(road, s, offset)));
     let s = start;
     while (s + 0.006 < end) {
       yield;
-      const a = at(road, s, offset - width / 2);
-      const t = Math.min(end, a.end);
+      const a = stripeAt(s, -width / 2);
+      const t = Math.min(end, a.end, road.transition ? s+1.6 : Infinity);
       if (t <= s) break;
-      const quad=[a, at(road, t, offset - width / 2), at(road, t, offset + width / 2), at(road, s, offset + width / 2)];
+      const quad=[a, stripeAt(t, -width / 2), stripeAt(t, width / 2), stripeAt(s, width / 2)];
       if(edge && openings) openings.clip(quad.map(p=>[p.x,0,p.z]),piece=>{
         for(let i=2;i<piece.length;i++)flat([piece[0],piece[i-1],piece[i]].map(([x,,z])=>({x,z})),color)
       },.22);
@@ -499,6 +506,13 @@ function* drawRoads(net, art) {
           from = Math.max(from, bay.end);
           if (from >= end) break;
         }
+      }
+    }
+    for (const {offset, from, to, style} of extraDividers(road)) {
+      for (const [a,b] of road.laneSpans) {
+        if (a >= to || b <= from) continue;
+        for (const [l,h] of markedIntervals(Math.max(from,a),Math.min(to,b),style))
+          yield* art.roadStripe(road, l,h,offset,.132,white);
       }
     }
     for (const {offset, style} of boundaries) {

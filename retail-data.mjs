@@ -11,7 +11,7 @@ import {planCityRetail} from './buildings.js'
 
 export function planRetail(data){
  const omitted=landmarks(new T.Group(),data)
- for(const b of omitKowloon(data,photoStops(network(data))))omitted.add(b)
+ for(const b of omitKowloon(data,photoStops(network(data,false,false))))omitted.add(b)
  const buildings=data.buildings.filter(b=>!omitted.has(b)&&keepSouthBuilding(b))
  return planCityRetail(buildings,data.roads.filter(r=>!r.tunnel),data.signals,shopRecords)
 }
