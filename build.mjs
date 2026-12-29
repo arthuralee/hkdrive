@@ -91,3 +91,11 @@ for(const p of regionalPhotos)notices+=p.road+' · '+p.creator+' · '+p.license+
 notices+='\nSurface Light Rail alignments © OpenStreetMap contributors, ODbL 1.0 · light-rail-lines.js\n'
 fs.copyFileSync('light-rail-lines.js','dist/light-rail-lines.js')
 fs.writeFileSync('dist/credits.txt',notices)
+
+// Reference captures are tracked in cotton-views. Keep the comparison
+// stations in sync with the camera script and reject incomplete pairs.
+const {cottonViews}=await import('./cotton-route.mjs')
+for(const id of cottonViews)for(const version of ['before','after'])
+ fs.accessSync('cotton-views/'+version+'/'+id+'.webp')
+fs.cpSync('cotton-views','dist/cotton',{recursive:true})
+fs.writeFileSync('dist/cotton-audit.html',fs.readFileSync('cotton-audit.html','utf8').replace('/*STATIONS*/[]',JSON.stringify(cottonViews)))

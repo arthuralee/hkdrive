@@ -31,7 +31,23 @@ const packed=process.argv.includes('--packed')
 const data=JSON.parse(packed?gunzipSync(readFileSync('dist/kowloon.bin')):readFileSync('data.json'))
 const grid=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
-const net=network(data),stops=photoStops(net)
+// The climb crosses stacked roads near Mount Kellett. Use the same
+// graph and elevation fit as main.js, keeping core scenery in this test.
+let graph=data
+if(packed&&process.argv.includes('--peak')){
+ const {setRegionalTerrain}=await import('./elevation.js')
+ const read=name=>gunzipSync(readFileSync('dist/'+name+'.bin'))
+ const region=JSON.parse(read('regional-roads')),dem=read('regional-terrain')
+ setRegionalTerrain(new Int16Array(dem.buffer,dem.byteOffset,dem.length/2))
+ graph={...data}
+ for(const k of ['roads','signals','bans'])graph[k]=data[k].concat(region[k])
+}
+const net=network(graph),stops=photoStops(net)
+if(graph!==data){
+ data.roads=graph.roads.filter(r=>!r.regional)
+ const {registerNetwork}=await import('./ramp-openings.js')
+ registerNetwork(data,net)
+}
 assert.equal(stops.length,profiles.length)
 for(const field of ['road','url'])assert.equal(new Set(profiles.map(p=>p[field])).size,profiles.length)
 for(const stop of stops){

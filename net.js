@@ -25,7 +25,13 @@ export function separateQueensway(r){
 export function network(data,raw=false,lanes=true){
  if(raw!==true)prepareCrossings(data)
  if(!raw)fitCrossings(data)
- for(const r of data.roads)separateQueensway(r)
+ for(const r of data.roads){
+  separateQueensway(r)
+  // The 16 m link between two three-lane decks was tagged as a single
+  // lane. Carry the adjacent section through the split for tyres, paint,
+  // traffic and rails instead of scaling only its rendered end.
+  if(!raw&&r.id===249578516&&r.deck){r.lanes=3;r.w=10.34}
+ }
  if(!raw){
   roundRoads(data)
   if(lanes)planTransitions(data)

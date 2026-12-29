@@ -10,19 +10,32 @@ import {traffic} from './traffic.js'
 // Follow the live navigation route with an 80 Hz pursuit controller.
 // Targets are one metre apart. The car moves via the same dynamics,
 // contact triangles, wheel support and layer selection as in the game.
-export function climb({scene,net,hero,collisions,surfaceAt,load},withCars){
- const [start,end]=['Admiralty','The Peak'].map(n=>locate(net,places.find(p=>p[0]===n)))
- const route=net.route(start,end)
+export function climb({scene,net,hero,collisions,surfaceAt,load},withCars,trip){
+ const [start,end]=trip?[trip.start]:['Admiralty','The Peak'].map(n=>locate(net,places.find(p=>p[0]===n)))
+ const route=trip?.route??net.route(start,end)
  const points=[]
  let length=0
  for(const [i,e] of route.path.entries()){
   const a=route.points[i],b=route.points[i+1],d=Math.hypot(a.x-b.x,a.z-b.z)
-  const offset=net.lane(e,Math.floor((e.r.lanes-1)/2))
   while(points.length<length+d){
    const t=(a.x-e.a.x)*e.dx+(a.z-e.a.z)*e.dz+points.length-length
+   const offset=net.lane(e,Math.floor((e.r.lanes-1)/2),t,true)
    points.push({...net.pose(e,t,offset),e})
   }
   length+=d
+ }
+ if(trip&&!trip.full)points.length=Math.min(points.length,1451)
+ // Choosing the middle lane by index can switch lanes at an even/odd
+ // change. Keep the pursuit targets continuous through that manoeuvre.
+ const raw=points.slice()
+ for(let j=1;j<raw.length;j++){
+  const a=raw[j-1],b=raw[j]
+  if(a.e.r.lanes===b.e.r.lanes||Math.hypot(b.x-a.x,b.z-a.z)<1.45)continue
+  for(let i=Math.max(j-7,7);i<Math.min(j+7,raw.length-7);i++){
+   let x=0,z=0
+   for(let k=i-7;k<=i+7;k++){x+=raw[k].x;z+=raw[k].z}
+   points[i]={...raw[i],x:x/15,z:z/15}
+  }
  }
  const dt=1/80,p={...points[0],v:0,steer:0,side:0,spin:0,slip:0,len:4.63,lift:0,pitch:0,roll:0}
  p.reverseWait=0;p.mass=1690;p.width=1.94
@@ -87,6 +100,11 @@ export function climb({scene,net,hero,collisions,surfaceAt,load},withCars){
  }
  console.log({i,bumps,steps,hit,maxErr,maxJump,initialY,prevY})
  assert(!hit&&i>=points.length-5)
+ if(trip){
+  assert(initialY<12&&prevY>125&&maxJump<.15&&maxErr<2)
+  assert.deepEqual([...roads].filter(Boolean),['Cotton Tree Drive','Garden Road','Magazine Gap Road',...(trip.full?['Peak Road']:[])])
+  return
+ }
  assert(initialY<12&&prevY>380)
  if(withCars)assert.equal(bumps,0)
  else{

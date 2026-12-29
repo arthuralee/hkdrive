@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "test:cotton": "node cotton-check.mjs && node rail-check.mjs ../cotton-rails.json --cotton",
     "test:structures": "node structure-check.mjs",
     "test:queensway": "node flyover-check.mjs --vehicle=taxi --ways=882502505,85243293,85243300 --step=.25 && node flyover-check.mjs --vehicle=bus --ways=882502505,85243293,85243300 --step=.25",
     "test:fronts": "node deck-shell-check.mjs && node deck-approach-check.mjs && node photo-check.mjs --packed --scene --taxi --compare",

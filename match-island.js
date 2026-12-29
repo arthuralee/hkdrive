@@ -351,6 +351,11 @@ export function matchIsland(world, data, stops, net) {
 
 // Preserve the mapped approaches and stairs, while drawing each replaced span once.
 const replacedSpans = new Map([
+  // Sidewalks carried by the road decks in cotton-fit.js.
+  ['-1368.86,3905.45', 2],
+  ['-1372.63,3915.21', 1],
+  ['-1358.51,3690.03', 10],
+  ['-1329.09,3663.99', 8],
   ['7195.87,5143.32', 2],
   ['-1189.49,2971.28', 2],
   ['-1200.6,3042.64', 1],
@@ -362,6 +367,11 @@ const replacedSpans = new Map([
 
 export function islandFootbridges(bridges) {
   return bridges.flatMap(bridge => {
+    if(bridge.p[0]?.join(',')==='-1418.82,3710.03')return [
+      bridge,
+      {kind:'steps',p:[bridge.p[0],[-1432.9,3713.9]]},
+      {kind:'steps',p:[bridge.p.at(-1),[-1425.1,3681.2]]}
+    ]
     const count = replacedSpans.get(bridge.p[0]?.join(','))
     if (count === undefined) return [bridge]
     return bridge.p.length-count >= 2 ? [{...bridge,p:bridge.p.slice(count)}] : []

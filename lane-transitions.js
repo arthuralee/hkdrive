@@ -123,6 +123,10 @@ export function planTransitions(data){
   const share=fixed?Number(usableShoulder):n.run/Math.max(.001,span)
   n.shift=-n.side*n.pitch*.5*share
   w.shift=w.side*w.pitch*.5*(1-share)
+  // At Cotton Tree the surface lanes run alongside the left edge of
+  // the merge. Carry a little more of the shift into the wider deck so
+  // the double-decker clears the parapet on both levels.
+  if(a.r.id===85243299&&b.r.id===88822725){n.shift+=.36;w.shift+=.36}
   n.scale=n.pitch*n.lanes/a.r.w-1
   w.scale=0
  }

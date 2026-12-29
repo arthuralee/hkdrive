@@ -1,3 +1,4 @@
+import {cottonSections} from './cotton-fit.js'
 import {fittedJoins} from './fitted-joins.js'
 import {widening,transitionAt,laneAxis} from './lane-transitions.js'
 import {aprons} from './merge-aprons.js'
@@ -138,6 +139,7 @@ export function sections(r,net,joints){
   const j=q.side>0?0:1
   flare[i][j]=Math.max(flare[i][j],base+widening(r,lengths[i],-q.side)-widths[i])
  }
+ cottonSections(r,pts,normals,widths,flare,lengths,joints.legs,node)
  return {normals,widths,flare,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
 }
 
@@ -153,8 +155,6 @@ export function deckSpan(r,i,{normals,widths,flare,nodes,lengths},paint=false){
  const y=A.fitted??r.y[i-1],slope=(B.fitted??r.y[i])-y
  const near=drapedDeck(A,B)
  return (t,s,h=0)=>{
-  // The short Cotton Tree connector fans back into three lanes.
-  if(r.id===249578516)s*=1+1.49*((i-1+t)/(r.p.length-1))**2
   const side=s<0?0:1
   const margin=Math.sign(s)*Math.min(1,Math.max(0,(Math.abs(s)-w+.42)/.42))
   const axis=paint==='axis'?s:paint?laneAxis(r,lengths[i-1]+(lengths[i]-lengths[i-1])*t,s):0

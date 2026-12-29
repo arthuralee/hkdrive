@@ -1,3 +1,4 @@
+import {deckWalk} from './cotton-fit.js'
 import {extraDividers,laneAxis} from './lane-transitions.js'
 import {adjoiningDecks,edgeState} from './deck-edges.js'
 import {drapeDeckBand} from './ramp-openings.js'
@@ -336,6 +337,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    abutments?.span(r,i,pt,length,around,quad)
    const depth=Math.max(.12,Math.min(.78,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
+   deckWalk(r,i,pt,quad)
    // Only open a parapet where another drivable surface actually reaches
    // the edge at this level. A parallel ground road is not a slip lane.
    function conflict(x,z,margin,ground=false,y=cy){

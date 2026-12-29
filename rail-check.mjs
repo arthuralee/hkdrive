@@ -9,7 +9,12 @@ const {data,net}=auditNetwork(),joints=deckJoints(net)
 // Allow fast retests of every arm of a lane transition. The edge
 // classifier still uses all road surfaces and heights in the full map.
 const subset=process.argv.includes('--transitions')
-const scope=subset?{...data,roads:data.roads.filter(r=>r.transition||r.throats)}:data
+let scope=subset?{...data,roads:data.roads.filter(r=>r.transition||r.throats)}:data
+if(process.argv.includes('--cotton')){
+ const {cottonRoute,adjacentWays}=await import('./cotton-route.mjs')
+ const ids=new Set([...adjacentWays,...cottonRoute(net,true).spans.filter(s=>s.d<1450).map(s=>s.e.r.id)])
+ scope={...data,roads:data.roads.filter(r=>ids.has(r.id))}
+}
 const world=new Group()
 const file=process.argv[2]||'../rails24.json'
 let road,section

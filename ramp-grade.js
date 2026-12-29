@@ -1,3 +1,4 @@
+import {fitCottonGrades} from './cotton-fit.js'
 import offsets from './overlap-levels.js'
 import {fitLandings} from './landing-fit.js'
 // Keep the shared part of a fork on the through street. Distances are
@@ -19,6 +20,7 @@ function shoulderCoverage(road,x,z){
 // Only blend at verified shallow overlaps. Elsewhere a near-parallel
 // street can belong to a different level, e.g. the far side of a cutting.
 const banked=new Set([
+ 85201064,85243299,25604844,
  736516642,829702264,837569414,1306575662,875712329,
  1120727254,1120933223,-1000047,-1000102,-1000105,-1000106,
  -1000052,-1000164,-1000165,-1000166,-1000135
@@ -234,6 +236,14 @@ export function fitRamps(net) {
   for(const {other,edge} of legs.get(n)){
    const y=n.fitted-edge.len*.19
    if(!other.atGrade&&other.fitted<y-.001){other.fitted=y;repair.push(other)}
+  }
+ }
+ if(net.regionalFit){
+  fitCottonGrades(net,edges)
+  // The Garden Road slip ends inside the full width of the main
+  // carriageway. Drape the whole shared apron over the same terrain.
+  for(const e of edges)if(e.r.id===42255308||e.r.id===284648294){
+   for(const n of [e.a,e.b]){n.apron=0;n.seam=0;n.fitted=n.base}
   }
  }
  for(const e of edges)markGroundShoulder(net,e)

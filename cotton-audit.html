@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cotton Tree Drive · Flyover audit</title>
+<style>
+*{box-sizing:border-box}html{background:#101419;color:#f5f6f7;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}body{margin:0}main{max-width:1610px;margin:auto;padding:28px clamp(15px,4vw,68px) 70px}
+header,nav,.line{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}header{padding-bottom:21px;border-bottom:1px solid #384049}strong,small{color:#ffce54;font-size:13px;letter-spacing:.12em;text-transform:uppercase;font-weight:750}
+a,button{display:inline-block;text-decoration:none;background:#282f38;color:white;border:0;border-radius:7px;font:600 14px/1.3 system-ui;padding:11px 16px;cursor:pointer}a,button[aria-pressed=true]{background:#ffcf56;color:#101419}button:hover,a:hover{filter:brightness(1.12)}
+h1{font-size:clamp(30px,3.5vw,52px);line-height:1.09;letter-spacing:-.045em;margin:27px 0 13px}p{color:#bdc6ce;margin:5px 0 18px;max-width:90ch}details{border-top:1px solid #323a43;padding:14px 0;font-size:15px;color:#dadfe4}summary{cursor:pointer;font-weight:600}details p{margin:12px 0}
+nav{position:sticky;top:0;z-index:1;background:#101419f5;justify-content:flex-start;padding:13px 0;border-bottom:1px solid #384049}nav span{margin-left:auto;color:#a8b4c0;font-size:14px}
+article{padding:27px 0 34px;border-bottom:1px solid #384049}h2{margin:0;font-size:clamp(21px,2vw,29px);letter-spacing:-.035em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+figure{margin:0;position:relative}figure a{padding:0;display:block;background:none}img{display:block;width:100%;height:auto;border-radius:7px}figcaption{pointer-events:none;position:absolute;top:12px;left:12px;font-size:13px;font-weight:700;padding:5px 11px;color:white;background:#111821e8;border-radius:5px}figure+figure figcaption{background:#ffcf56;color:#101419}
+footer{font-size:13px;color:#99a5b0;padding-top:18px}footer a{font-size:inherit;padding:0;background:none;color:inherit;text-decoration:underline}
+@media(max-width:740px){.pair{grid-template-columns:1fr}nav span{display:none}nav button{padding:10px 13px}figcaption{top:6px;left:6px;font-size:12px}header strong{font-size:11px}main{padding-top:16px}.line{gap:5px}}
+</style>
+<main>
+<header><strong>/// &nbsp; Hong Kong &nbsp; · &nbsp; Flyover audit</strong><a href="/?flyover=85201064">Drive from the start</a></header>
+<h1>Cotton Tree Drive to Magazine Gap Road</h1>
+<p>The taxi reached the Peak without a collision. The uphill audit covered 18 elevated road sections and 5,893 lane positions. Both the taxi and double-decker cleared the barriers at every sampled position.</p>
+<details><summary>Test coverage and remaining issues</summary>
+<p>The 5.64 km drive used the player taxi, an automated steering controller and no traffic. The detailed checks cover the first 1.45 km via Garden Road. At intervals of 50 cm or less we checked pavement height and vehicle contact against the rendered road structures. The largest height difference on the climb was 4 cm.</p>
+<p>Including adjacent roads, 3,073 exposed edge samples required a rail. All had one. Another 323 samples opened onto adjoining pavement and 370 met the ground. The double-decker still touched overhead structures on Tramway Lane and Plunkett’s Road, outside the uphill route.</p>
+<p>These are in-game renders. Cameras use the same route distances and follow the grade of each version. Negative station IDs in the capture script select an aerial view. Traffic can vary. The revised grades and footways are fitted to the game map.</p></details>
+<nav><button aria-pressed="true">Key changes</button><button aria-pressed="false">All 31 views</button><span>Open any image at full size</span></nav>
+<section></section>
+<footer>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="/credits.txt">Credits and licences</a></footer>
+</main>
+<script>
+const stations=/*STATIONS*/[]
+const notes={
+ 42:['Lower merge','The slip road now joins on a shared angle. The left barrier follows the taper clear of the surface road beside it.'],
+ 580:['Right-hand exit','The exit used to sit above the through lanes with both parapets in the driving path. The decks now share a grade until the roads diverge.'],
+ 592:['Exit opening','The wall now follows the outside of the turn, leaving the entry open.'],
+ '-574':['Exit from above','The two decks separate after the shared pavement. The inside barrier begins at the split.'],
+ '-701':['Upper split from above','The old connector pinched to one lane, then spread past both sides of the next deck. All three lanes now continue through the junction.'],
+ 708:['Upper split','The left branch opens beside the through lanes. The right parapet and the broken white lines continue around the bend.'],
+ 759:['Upper Cotton Tree Drive','The walkway that hung over the lane now follows the side of the bridge. The adjacent ramp also meets the through deck at the same height.'],
+ 859:['Garden Road footbridge','The pedestrian crossing stays above the traffic lanes. Stairs connect the ends to the hillside and pavement.'],
+ 1298:['Magazine Gap Road','The short overhead strips on both sides were duplicate footways. Both now follow the bridge edges at kerb height.']
+}
+function draw(all){
+ const ids=all?stations:[580,-574,708,-701,759,859,1298,42]
+ document.querySelector('section').innerHTML=ids.map(id=>{
+  const d=Math.abs(id),road=d<847?'Cotton Tree Drive':d<1177?'Garden Road':'Magazine Gap Road'
+  const [title,note]=notes[id]||[road,d<235?'Lower flyover and Queensway approaches.':d<318?'Surface connection between the two flyovers.':d<590?'Uphill approach to the right-hand exit.':d<847?'Upper flyover and connecting ramps.':d<1177?'Approach to the Magazine Gap Road turn.':'Approach to the first bridge.']
+  const images=['Before','After'].map(label=>{
+   const url='cotton/'+label.toLowerCase()+'/'+id+'.webp'
+   return '<figure><a href="'+url+'"><img width="880" height="504" loading="lazy" alt="'+label+' · '+title+' at '+d+' metres" src="'+url+'"></a><figcaption>'+label+'</figcaption></figure>'
+  }).join('')
+  return '<article><div class="line"><h2>'+title+'</h2><small>'+d.toLocaleString('en')+' m'+(id<0?' · Aerial':'')+'</small></div><p>'+note+'</p><div class="pair">'+images+'</div></article>'
+ }).join('')
+}
+const buttons=document.querySelectorAll('button')
+buttons.forEach((b,i)=>b.onclick=()=>{
+ buttons.forEach(q=>q.setAttribute('aria-pressed',q===b))
+ draw(i===1)
+ if(document.querySelector('nav').getBoundingClientRect().top<=1)document.querySelector('nav').scrollIntoView()
+})
+draw(false)
+</script>
+</html>
