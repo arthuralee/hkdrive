@@ -1,3 +1,4 @@
+import {signContext} from './mobile-profile.js'
 import {fixture,bindRange} from './breakaway.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
@@ -168,11 +169,11 @@ function signAtlas() {
     }
     if (!page || page.y + h + 2 > size) {
       const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = size;
+      const ctx = signContext(canvas, size, size, .375);
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 4;
-      page = {c: canvas.getContext('2d'), x: 2, y: 2, row: 0,
+      page = {c: ctx, x: 2, y: 2, row: 0,
         material: new THREE.MeshBasicMaterial({map, alphaTest: 0.42, toneMapped: false})};
       pages.push(page);
     }

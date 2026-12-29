@@ -4,6 +4,7 @@ import {roundRoads} from './road-curves.js'
 import {fitCrossings,prepareCrossings} from './crossing-fit.js'
 import {registerNetwork} from './ramp-openings.js'
 import {fitRamps} from './ramp-grade.js'
+import {compact} from './mobile-profile.js'
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b)), wrap=x=>Math.atan2(Math.sin(x),Math.cos(x)), lerp=(a,b,f)=>a+(b-a)*f;
 // The interpolated Cotton Tree exit cut into Queensway's outer through
 // lane while still 1.25 m above it. Move only the internal shape points,
@@ -46,16 +47,64 @@ export function network(data,raw=false,lanes=true){
   if(lanes)for(const r of data.roads)taperSections(r)
  }
  const nodes=new Map, grid=new Map, links=[],rules=new Map, portals=new Map, exits=new Map;
- function node([x,z]){let k=x+','+z;if(!nodes.has(k))nodes.set(k,{x,z,out:[]});return nodes.get(k)}
+ function node([x,z]){
+  const k=x+','+z
+  let n=nodes.get(k)
+  if(!n){n={x,z,out:[],atGrade:undefined};nodes.set(k,n)}
+  return n
+ }
  for(const [a,b,r] of data.bans){
   if(!rules.has(a))rules.set(a,{no:new Set,only:new Set})
   rules.get(a)[r.startsWith('only')?'only':'no'].add(b)
  }
+ // Move the four read-only numeric values off each link on touch devices.
+ // Float64 preserves the same road position, grade and heading arithmetic.
+ const geometry=compact?new Float64Array(4*data.roads.reduce((n,r)=>n+(r.p.length-1)*(r.one?1:2),0)):null
+ class CompactLink{
+  constructor(a,b,r,id,len,dx,dz,ang){
+   this.a=a
+   this.b=b
+   this.r=r
+   this.id=id
+   this.rev=undefined
+   const i=4*id
+   geometry[i]=len
+   geometry[i+1]=dx
+   geometry[i+2]=dz
+   geometry[i+3]=ang
+  }
+  get len(){return geometry[4*this.id]}
+  get dx(){return geometry[4*this.id+1]}
+  get dz(){return geometry[4*this.id+2]}
+  get ang(){return geometry[4*this.id+3]}
+ }
  function edge(a,b,r){
-  let dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-  let e={a,b,r,len,dx:dx/len,dz:dz/len,ang:Math.atan2(dx,-dz),id:links.length};a.out.push(e);links.push(e);return e
+  const X=b.x-a.x,Z=b.z-a.z,len=Math.hypot(X,Z)
+  const dx=X/len,dz=Z/len,ang=Math.atan2(X,-Z),id=links.length
+  const e=geometry?new CompactLink(a,b,r,id,len,dx,dz,ang):{a,b,r,len,dx,dz,ang,id,rev:undefined}
+  // Most nodes only have one or two outgoing links. Reserve exactly
+  // those slots instead of keeping a growable backing array per node.
+  if(a.out.length===0)a.out=[e]
+  else if(a.out.length===1)a.out=[a.out[0],e]
+  else a.out.push(e)
+  links.push(e)
+  return e
  }
  const cell=(x,z)=>Math.floor(x/40)+Math.floor(z/40)*4096;
+ function indexEdge(e,visit){
+  const {a,b,len}=e,steps=Math.ceil(len/15)
+  let prior
+  for(let i=0;i<=steps;i++){
+   const k=cell(lerp(a.x,b.x,i/steps),lerp(a.z,b.z,i/steps))
+   if(k!==prior){visit(k,e.id);prior=k}
+  }
+ }
+ const cellCounts=[]
+ function countCell(k){
+  let i=grid.get(k)
+  if(i===undefined){i=cellCounts.length;grid.set(k,i);cellCounts.push(0)}
+  cellCounts[i]++
+ }
  for(const r of data.roads){
   if(r.bore)r.portals.forEach(({approach,end},i)=>{
    i=end??i
@@ -87,18 +136,24 @@ export function network(data,raw=false,lanes=true){
     e.y0=r.y[i-1];e.slope=(r.y[i]-e.y0)/e.len
     if(e.rev){e.rev.y0=r.y[i];e.rev.slope=-e.slope}
    }
-   for(let i=0;i<=Math.ceil(e.len/15);i++){
-    const k=cell(lerp(a.x,b.x,i/Math.ceil(e.len/15)),lerp(a.z,b.z,i/Math.ceil(e.len/15)));
-    if(!grid.has(k))grid.set(k,[]);let list=grid.get(k);if(list.at(-1)!==e)list.push(e)
-   }
+   indexEdge(e,countCell)
    a=b
   }
  }
+ // Pack the spatial index into one buffer while retaining the original
+ // link order within every cell for nearest-road tie breaks.
+ const cellOffsets=new Uint32Array(cellCounts.length+1)
+ for(let i=0;i<cellCounts.length;i++)cellOffsets[i+1]=cellOffsets[i]+cellCounts[i]
+ const cellLinks=new Uint32Array(cellOffsets.at(-1))
+ const cellCursor=cellOffsets.slice(0,-1)
+ const putCell=(k,id)=>{cellLinks[cellCursor[grid.get(k)]++]=id}
+ for(const e of links)if(e.rev||e.r.one)indexEdge(e,putCell)
  for(let p of data.signals||[]){const n=nodes.get(p.join(','));if(n)n.signal=true}
  function around(x,z,n=1){
   const k=cell(x,z),list=new Set
   for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){
-   const c=grid.get(k+j*4096+i);if(c)for(let e of c)list.add(e)
+   const c=grid.get(k+j*4096+i)
+   if(c!==undefined)for(let p=cellOffsets[c];p<cellOffsets[c+1];p++)list.add(links[cellLinks[p]])
   }
   return [...list]
  }
@@ -157,7 +212,11 @@ export function network(data,raw=false,lanes=true){
    let i=heap.length,v={e,d,f:d+Math.hypot(dest.x-e.b.x,dest.z-e.b.z)}
    while(i>0&&heap[(i-1)>>1].f>v.f){heap[i]=heap[(i-1)>>1];i=(i-1)>>1}heap[i]=v
   }
-  const initial=start.e===dest.e&&dest.t<start.t?{...start.e}:start.e
+  let initial=start.e
+  if(initial===dest.e&&dest.t<start.t){
+   const {len,dx,dz,ang}=initial
+   initial={...initial,len,dx,dz,ang}
+  }
   push(initial,start.e.len-start.t,null);
   if(!start.e.r.one){let q=start.e.b.out.find(q=>q.b===start.e.a);if(q)push(q,start.t,null)}
   while(heap.length){

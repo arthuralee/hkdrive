@@ -1,3 +1,4 @@
+import {compact} from './mobile-profile.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 
@@ -63,7 +64,7 @@ export function southSite(stop, net) {
   }
   function plaque(x,y,z,w,h,draw,turn=0) {
     const canvas=document.createElement('canvas')
-    canvas.width=768;canvas.height=Math.max(128,Math.round(768*h/w))
+    canvas.width=compact?384:768;canvas.height=Math.max(96,Math.round(canvas.width*h/w))
     draw(canvas.getContext('2d'),canvas.width,canvas.height)
     const tex=new T.CanvasTexture(canvas)
     tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4

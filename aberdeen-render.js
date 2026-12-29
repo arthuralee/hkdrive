@@ -1,9 +1,11 @@
+import {signContext} from './mobile-profile.js'
 import {laneAxis,widening,extraDividers} from './lane-transitions.js'
 import * as T from 'three'
 import {aberdeenAlignment} from './aberdeen.js'
 import {height} from './elevation.js'
 import {ConvexHull} from 'three/addons/math/ConvexHull.js'
 
+const portalLabels=new Map(),laneLamps=new Map()
 export function aberdeenTubes(scene,data){
  const roots=new Map(),material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  const color=new T.Color(),surface=new Map()
@@ -413,14 +415,18 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   for(const side of [-1,1])slab(side*(half+1),3.12,-.96,1.96,7.48,2.53,0x928e7f)
   slab(0,-.93,-.96,2*half+3.6,1.72,2.53,0x777568)
  }
+ const label=(road.en||'Road underpass')+'|'+(road.zh||'')
+ let map=portalLabels.get(label)
+ if(!map){
  const canvas=document.createElement('canvas')
- canvas.width=1024;canvas.height=192
- const c=canvas.getContext('2d')
+ const c=signContext(canvas,1024,192)
  c.fillStyle='#e3dfcb';c.fillRect(0,0,1024,192)
  c.fillStyle='#171e1c';c.textAlign='center'
  c.font='bold 65px Arial';c.fillText((road.en||'Road underpass').toUpperCase(),512,road.zh?75:120,975)
  if(road.zh){c.font='bold 66px sans-serif';c.fillText(road.zh,512,156,975)}
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ portalLabels.set(label,map)
+ }
  const sign=new T.Mesh(new T.PlaneGeometry(Math.min(7,2*half),.98),new T.MeshBasicMaterial({map}))
  sign.position.set(0,6.15,.659)
  sign.userData.concealed=obscured(0,6.15,.659)
@@ -428,6 +434,8 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
  const lanes=Math.max(1,road.lanes||2)
  for(let lane=0;lane<lanes;lane++){
   const x=road.w*((lane+.5)/lanes-.5)
+  let panel=laneLamps.get(!!p.entry)
+  if(!panel){
   const lamp=document.createElement('canvas')
   lamp.width=72;lamp.height=72
   const context=lamp.getContext('2d')
@@ -435,7 +443,9 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   context.font='bold 58px sans-serif';context.textAlign='center'
   context.fillStyle=p.entry?'#69eb8d':'#f36a68'
   context.fillText(p.entry?'↓':'×',36,55)
-  const panel=new T.CanvasTexture(lamp);panel.colorSpace=T.SRGBColorSpace
+  panel=new T.CanvasTexture(lamp);panel.colorSpace=T.SRGBColorSpace
+  laneLamps.set(!!p.entry,panel)
+  }
   const arrow=new T.Mesh(new T.PlaneGeometry(.68,.68),new T.MeshBasicMaterial({map:panel}))
   arrow.position.set(x,5.05,.69)
   arrow.userData.concealed=obscured(x,5.05,.69)

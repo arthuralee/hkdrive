@@ -1,4 +1,9 @@
 import * as T from 'three'
+import {facadeReflectionShader} from './survey-material.js'
+
+// The greater distance keeps the tops of tall buildings behind the light's
+// near plane. Its direction puts sunlit and shaded faces across the street.
+export const pilotSunOffset = new T.Vector3(156, 233, 117)
 
 // Central and Admiralty share an atlas section. Mong Kok has its own.
 const studyAreas = [
@@ -40,9 +45,9 @@ function makeOcclusionAtlas(buildings) {
         if (distanceSquared >= spread * spread) continue
         const distance = Math.sqrt(distanceSquared)
         // A tight joint shadow sits within a softer falloff across the pavement.
-        const core = Math.max(0, 1 - distance / 2.2)
+        const core = Math.max(0, 1 - distance / 2.8)
         const falloff = 1 - distance / spread
-        const value = Math.round(strength * (.67 * core + .33 * falloff * falloff))
+        const value = Math.round(strength * (.51 * core + .49 * falloff * falloff))
         const index = offset + col
         pixels[index] = Math.max(pixels[index], value)
       }
@@ -58,8 +63,8 @@ function makeOcclusionAtlas(buildings) {
       first[1] > south - 220 && first[1] < north + 220)
     if (!region) continue
     const buildingHeight = h || 12
-    const spread = T.MathUtils.clamp(4.1 + buildingHeight * .027, 4.3, 8.2)
-    const strength = T.MathUtils.clamp(125 + buildingHeight * 1.6, 132, 255)
+    const spread = T.MathUtils.clamp(4.6 + buildingHeight * .048, 4.9, 15)
+    const strength = T.MathUtils.clamp(152 + buildingHeight * 1.6, 158, 255)
     for (let i = 0; i < p.length; i++) stampEdge(region, p[i], p[(i + 1) % p.length], spread, strength)
   }
 
@@ -73,7 +78,10 @@ function makeOcclusionAtlas(buildings) {
         xz.y >= ${literal(region.south - 8)} && xz.y <= ${literal(region.north + 8)}) {
       vec2 uv = (xz - vec2(${literal(region.x)}, ${literal(region.z)})) / ${literal(metresPerPixel)};
       uv.y += ${literal(region.row)};
-      return texture2D(pilotOcclusionMap, uv / vec2(${literal(width)}, ${literal(height)})).r;
+      vec2 edge = min(xz - vec2(${literal(region.west - 8)}, ${literal(region.south - 8)}),
+        vec2(${literal(region.east + 8)}, ${literal(region.north + 8)}) - xz);
+      return texture2D(pilotOcclusionMap, uv / vec2(${literal(width)}, ${literal(height)})).r *
+        smoothstep(0.0, 14.0, min(edge.x, edge.y));
     }`).join('\n')
   return {texture, sampling}
 }
@@ -91,14 +99,16 @@ function decorate(material, key, modify) {
 export function createPilotLighting(buildings) {
   const {texture, sampling} = makeOcclusionAtlas(buildings)
   const daylight = {value: 0}
+  const facadeEnvironment = {value: null}
   const groundMaterials = new WeakSet()
   const cityMaterials = new WeakSet()
   const skyFill = new T.Color(0xf1f6ff)
   const groundFill = new T.Color(0xc8c1bc)
-  const pilotSky = new T.Color(0xebf4ff)
-  const pilotGround = new T.Color(0xc7c5bf)
-  const sunlight = new T.Color(0xfff7ed)
-  const haze = new T.Color(0xbccdd5)
+  const pilotSky = new T.Color(0xe3eefb)
+  const pilotGround = new T.Color(0xc1b7ab)
+  const sunlight = new T.Color(0xfff1da)
+  const haze = new T.Color(0xc2d2df)
+  const sunDirection = pilotSunOffset.clone().normalize()
   let wideShadows = false
 
   function decorateGround(material) {
@@ -124,7 +134,7 @@ export function createPilotLighting(buildings) {
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
         if (pilotDaylight > 0.0) {
           float contact = pilotGroundOcclusion(vPilotGroundXZ) * pilotDaylight;
-          outgoingLight *= 1.0 - contact * vec3(.52, .49, .46);
+          outgoingLight *= 1.0 - contact * vec3(.61, .57, .53);
         }
         #include <opaque_fragment>
       `)
@@ -134,26 +144,53 @@ export function createPilotLighting(buildings) {
   function decorateCity(material) {
     if (cityMaterials.has(material)) return
     cityMaterials.add(material)
-    decorate(material, '|pilot-office-glass', shader => {
+    decorate(material, '|pilot-office-glass-v2', shader => {
       shader.uniforms.pilotDaylight = daylight
+      shader.uniforms.facadeEnvironment = facadeEnvironment
       shader.fragmentShader = 'uniform float pilotDaylight;\n' + shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${facadeReflectionShader}`)
         .replace('.34*reflection', '.34*reflection*(1.0-pilotDaylight)')
-        .replace('#include <emissivemap_fragment>', `
-          #include <emissivemap_fragment>
+        .replace('#include <opaque_fragment>', `
           if (pilotDaylight > 0.0 && cell >= 12.0 && cell <= 14.0) {
             vec2 pane = fract(localUv + vec2(0.0, .00001)) * 256.0;
             float halfBay = mod(pane.x - 8.0, 120.0);
             float border = min(min(halfBay - 3.0, 117.0 - halfBay), min(pane.y - 11.0, 218.0 - pane.y));
-            float glassMask = smoothstep(0.0, 2.0, border);
-            vec3 eye = normalize(vViewPosition);
-            vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
-            float fresnel = pow(1.0 - clamp(abs(dot(normal, eye)), 0.0, 1.0), 3.0);
-            float skyAmount = smoothstep(-.18, .58, ray.y);
-            vec3 reflectionTint = mix(vec3(.095, .115, .125), vec3(.38, .53, .61), skyAmount);
-            totalEmissiveRadiance += reflectionTint * (.065 + .25 * fresnel) * glassMask * pilotDaylight;
+            border = min(border, min(pane.x - 8.0, 248.0 - pane.x));
+            float edge = min(8.0, 256.0 * max(length(derivativesX), length(derivativesY)));
+            float glassMask = smoothstep(-edge, 2.0 + edge, border);
+            if (glassMask > 0.0) {
+              vec3 eye = normalize(vViewPosition);
+              vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
+              float fresnel = facadeFresnel(normal, eye);
+              ray = normalize(ray + vec3(.018, .009, -.013) * (variation - .5));
+              vec3 reflected = facadeReflection(ray, 2.7 + variation * 1.5);
+              float amount = (.15 + .39 * fresnel) * (.81 + .19 * variation);
+              outgoingLight = mix(outgoingLight, reflected, amount * glassMask * pilotDaylight);
+            }
           }
+          #include <opaque_fragment>
         `)
     })
+  }
+
+  function decorateSky(material) {
+    material.uniforms.pilotDaylight = daylight
+    material.uniforms.pilotHaze = {value: haze}
+    material.uniforms.pilotSunDirection = {value: sunDirection}
+    material.fragmentShader = `
+      uniform float pilotDaylight;
+      uniform vec3 pilotHaze, pilotSunDirection;
+    ` + material.fragmentShader.replace('vec3 dusk=', `
+      if (pilotDaylight > 0.0) {
+        vec3 clearSky = mix(pilotHaze, vec3(.11, .32, .56), pow(alt, .62));
+        float cloudCover = smoothstep(.52, .79, cloud) * smoothstep(.025, .24, alt);
+        clearSky = mix(clearSky, vec3(.90, .92, .93), cloudCover * .78);
+        float glare = max(0.0, dot(d, pilotSunDirection));
+        clearSky += vec3(1.0, .86, .66) * (.065 * pow(glare, 8.0) + .22 * pow(glare, 60.0)
+                     + 1.6 * smoothstep(.99991, .99997, glare));
+        color = mix(color, clearSky, pilotDaylight);
+      }
+      vec3 dusk=`)
   }
 
   function updateEnvironment(scene, sun, hemi, renderer, player, night) {
@@ -166,25 +203,29 @@ export function createPilotLighting(buildings) {
       }
     }
     daylight.value = blend
+    facadeEnvironment.value = scene.environment
     hemi.color.copy(skyFill).lerp(pilotSky, blend)
     hemi.groundColor.copy(groundFill).lerp(pilotGround, blend)
-    hemi.intensity *= 1 - .29 * blend
+    hemi.intensity *= 1 - .30 * blend
     sun.color.lerp(sunlight, blend)
-    sun.intensity *= 1 + .12 * blend
+    sun.intensity *= 1 + .16 * blend
     scene.environmentIntensity *= 1 - .16 * blend
     scene.fog.color.lerp(haze, blend)
-    scene.fog.density += .00020 * blend
+    scene.fog.density += .00031 * blend
 
     const needsWideShadows = blend > .5
     if (wideShadows !== needsWideShadows) {
       wideShadows = needsWideShadows
-      const extent = wideShadows ? 76 : 62
-      Object.assign(sun.shadow.camera, {left: -extent, right: extent, bottom: -extent, top: extent})
+      const extent = wideShadows ? 89 : 62
+      const far = wideShadows ? 495 : 350
+      Object.assign(sun.shadow.camera, {left: -extent, right: extent, bottom: -extent, top: extent, far})
       sun.shadow.camera.updateProjectionMatrix()
-      sun.shadow.normalBias = wideShadows ? .032 : .045
+      sun.shadow.normalBias = wideShadows ? .048 : .045
+      sun.shadow.radius = wideShadows ? 1.75 : 2
       renderer.shadowMap.needsUpdate = true
     }
+    return blend
   }
 
-  return {decorateGround, decorateCity, updateEnvironment}
+  return {decorateGround, decorateCity, decorateSky, updateEnvironment}
 }

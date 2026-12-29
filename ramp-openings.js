@@ -60,6 +60,25 @@ export function rampOpenings(data){
  if(map.version===terrainVersion)return map.cache
  const {net}=map,joints=deckJoints(net),grid=new Map()
  const key=(x,z)=>Math.floor(x/20)+10000*Math.floor(z/20)
+ // Hundreds of thousands of ramp triangles used to retain five arrays of
+ // coefficients each. Store the same planes in contiguous Float64 pages.
+ // Only the nearby cells expand to the array interface used for clipping.
+ const pages=[],decoded=new Map(),stride=25,perPage=2048
+ let used=0
+ function patchAt(id){
+  let patch=decoded.get(id)
+  if(patch)return patch
+  const page=pages[Math.floor(id/perPage)],start=id%perPage*stride
+  const n=page[start+4],planes=[]
+  for(let i=0;i<n;i++){
+   const j=start+5+i*4
+   planes.push([page[j],page[j+1],page[j+2],page[j+3]])
+  }
+  patch={left:page[start],right:page[start+1],low:page[start+2],high:page[start+3],cut:n===5,planes}
+  if(decoded.size>=2048)decoded.delete(decoded.keys().next().value)
+  decoded.set(id,patch)
+  return patch
+ }
  function add(points,cut=false){
   let area=0
   for(let i=0;i<points.length;i++){
@@ -86,7 +105,11 @@ export function rampOpenings(data){
    const c=y-dx*x-dz*z
    planes.push([-dx,-dz,.0005-c,1],[dx,dz,c+5.25,-1])
   }
-  const patch={left,right,low,high,planes,cut}
+  const patch=used++,start=patch%perPage*stride
+  if(!start)pages.push(new Float64Array(perPage*stride))
+  const page=pages.at(-1)
+  page.set([left,right,low,high,planes.length],start)
+  for(let i=0;i<planes.length;i++)page.set(planes[i],start+5+i*4)
   for(let i=Math.floor((left-3)/20);i<=Math.floor((right+3)/20);i++)
    for(let j=Math.floor((low-3)/20);j<=Math.floor((high+3)/20);j++){
     const k=i+10000*j
@@ -147,7 +170,7 @@ export function rampOpenings(data){
  }
  function contains(x,z,margin=0){
   const candidates=grid.get(key(x,z))
-  return candidates?.some(p=>p.planes.every(([dx,dz,c,dy])=>dx*x+dz*z+c+(dy?dy*(height(x,z)+.15):0)>=-margin))
+  return candidates?.some(id=>patchAt(id).planes.every(([dx,dz,c,dy])=>dx*x+dz*z+c+(dy?dy*(height(x,z)+.15):0)>=-margin))
  }
  // Subtract a convex patch by retaining the portion outside each plane in
  // succession. The interior remainder alone advances to the next edge.
@@ -192,7 +215,8 @@ export function rampOpenings(data){
   }
   if(!patches)return emit(poly)
   let pieces=[poly]
-  for(const patch of patches){
+  for(const id of patches){
+   const patch=patchAt(id)
    if(patch.cut!==(surfaceLayer!==null))continue
    if(x>patch.right+margin||z>patch.high+margin||X<patch.left-margin||Z<patch.low-margin)continue
    const next=[]

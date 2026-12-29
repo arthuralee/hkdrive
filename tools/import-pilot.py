@@ -35,6 +35,7 @@ def pack(name, district):
 
     meshes = []
     textures = {}
+    paths = {}
     with zipfile.ZipFile(Path(sys.argv[1]) / (district['sheet']+'.zip')) as archive:
         for model in district['models']:
             prefix = 'BUILDING/'+model+'/'
@@ -47,15 +48,21 @@ def pack(name, district):
                     # Prioritise street-facing retail and the footbridge approaches.
                     faces=v[idx].reshape(-1,3,3)
                     area=np.linalg.norm(np.cross(faces[:,1]-faces[:,0],faces[:,2]-faces[:,0]),axis=1).sum()*.5
-                    size=256 if area<500 else 384 if base>15 else 512
-                    if model in ('B343651592302063A0','B343801584702063A0','B350401553902063A0') and area>3000:
-                        size=1536
-                    elif model in ('B354571995702063A0','B355032017402063A0','B355212010702063A0') and area>850:
-                        size=768
-                    image = subprocess.check_output(['convert','-','-thumbnail',f'{size}x{size}>','-strip','-quality','85','webp:-'],input=archive.read(prefix+uri))
-                    textures[prefix+uri] = append(image)
+                    # Always resident overview, with individual near-field levels.
+                    original = archive.read(prefix+uri)
+                    def convert(size,quality):
+                        return subprocess.check_output(['convert','-','-resize',f'{size}x{size}>','-unsharp','0x.65+.48+.025','-strip','-quality',str(quality),'webp:-'],input=original)
+                    textures[prefix+uri] = append(convert(160,81))
+                    key = model+'-'+str(len(meshes))
+                    size = 512 if area<450 else 1024 if base>15 else 1536
+                    if area>3400 and base<16:
+                        size=2048
+                    paths[prefix+uri] = [key,size]
+                    (root/'near'/(key+'.webp')).write_bytes(convert(size,89))
+                    if size>512:
+                        (root/'eco'/(key+'.webp')).write_bytes(convert(640,85))
                 meshes.append(dict(model=model,base=round(base,3),
-                    image=textures[prefix+uri],v=append(v.round(3).astype('<f4').tobytes()),
+                    detail=paths[prefix+uri],image=textures[prefix+uri],v=append(v.round(3).astype('<f4').tobytes()),
                     uv=append(uv.astype('<f4').tobytes()),idx=append(idx.astype('<u2').tobytes())))
     header=json.dumps(meshes,separators=(',',':')).encode()
     header+=b' '*(-len(header)%4)
@@ -64,5 +71,7 @@ def pack(name, district):
     print(name,len(meshes),len(bundle),flush=True)
 
 root=Path('pilot-data')
+for folder in ['near','eco']:
+    (root/folder).mkdir(exist_ok=True)
 for name,district in json.loads((root/'selection.json').read_text()).items():
     pack(name,district)

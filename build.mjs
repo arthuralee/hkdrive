@@ -21,6 +21,7 @@ fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
 fs.copyFileSync('road-review.css','dist/road-review.css')
 await build({entryPoints:['road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',format:'esm',outfile:'dist/road-review.js'})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
+fs.cpSync('shop-eco','dist/shop-eco',{recursive:true})
 fs.cpSync('shop-photos','dist/shop-photos',{recursive:true})
 fs.cpSync('climb','dist/climb',{recursive:true})
 fs.copyFileSync('tools/landsd.csv','dist/landsd.csv')
@@ -130,7 +131,7 @@ fs.writeFileSync('dist/flyover-audit.html',fs.readFileSync('flyover-audit.html',
 const readPilot=file=>JSON.parse(fs.readFileSync(file,'utf8'))
 const pilotViews=readPilot('pilot-views.json')
 const pilot={views:pilotViews,count:0,size:0,photos:readPilot('dist/road-photos/index.json').filter(p=>pilotViews.some(v=>v.id===p.id))}
-for(const stage of ['before','survey','after']){
+for(const stage of ['before','previous','survey','after']){
  const stats=pilot[stage]=readPilot('pilot-views/'+stage+'/stats.json')
  for(const [i,view] of pilotViews.entries()){
   const current=stats[i],base=pilot.before[i]

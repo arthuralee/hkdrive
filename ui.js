@@ -1,3 +1,4 @@
+import {compact} from './mobile-profile.js'
 import {destinations,badge,categories} from './sights.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {height} from './elevation.js'
@@ -99,7 +100,7 @@ function basemap(data){
  return (c,w,h,x,z,scale,full)=>{
   if(full&&scale<.12){
    const [l,t,r,b]=atlasBounds
-   overview??=raster(overviewData,l,t,r-l,b-t,.054)
+   overview??=raster(overviewData,l,t,r-l,b-t,compact?.028:.054)
    c.drawImage(overview,l,t,r-l,b-t)
    return null
   }
@@ -117,12 +118,18 @@ function basemap(data){
    }
    let image=cache.get(id)
    if(image)cache.delete(id)
-   else image=raster(tile,dx,dz,tileSize+2,tileSize+2,useMidrange?.27:1)
+   else image=raster(tile,dx,dz,tileSize+2,tileSize+2,useMidrange?(compact?.19:.27):(compact?.75:1))
    cache.set(id,image)
    c.drawImage(image,dx,dz,tileSize+2,tileSize+2)
    if(named)for(const road of tile.roads)named.add(road)
+   const limit=compact?(useMidrange?84:18):(useMidrange?280:72)
+   if(cache.size>limit){
+    const oldest=cache.keys().next().value
+    const evicted=cache.get(oldest)
+    cache.delete(oldest)
+    evicted.width=evicted.height=1
+   }
   }
-  while(cache.size>(useMidrange?280:72))cache.delete(cache.keys().next().value)
   return named
  }
 }
@@ -231,7 +238,10 @@ export function createUI(data,net,player,warp,change,stops){
  }
  function redraw(){
   let w=big.canvas.clientWidth,h=big.canvas.clientHeight;if(!w||!h)return
-  let d=Math.min(2,devicePixelRatio);big.canvas.width=w*d;big.canvas.height=h*d;big.setTransform(d,0,0,d,0,0)
+  let d=Math.min(compact?1.35:2,devicePixelRatio)
+  if(big.canvas.width!==Math.floor(w*d))big.canvas.width=w*d
+  if(big.canvas.height!==Math.floor(h*d))big.canvas.height=h*d
+  big.setTransform(d,0,0,d,0,0)
   draw(big,w,h,mx,mz,0,zoom,true)
  }
  function sourceLink(id,p){

@@ -1,3 +1,4 @@
+import {compact} from './mobile-profile.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 import {nightFactor} from './world.js'
@@ -24,7 +25,7 @@ export function shopTexture(key){
   const map=new T.Texture()
   if(typeof Image!=='undefined'){
    const image=new Image()
-   image.src='shop-photos/'+key+'.webp'
+   image.src=(compact?'shop-eco/':'shop-photos/')+key+'.webp'
    pending.push(image.decode().then(()=>{map.image=image;map.needsUpdate=true}).catch(()=>{
     // A missing texture should never prevent a drive.
     console.warn('Unavailable storefront photograph',key)
@@ -72,7 +73,7 @@ export function frontage(world,name,A,B,base=height(...A)){
  function picture(key,l,r,b,t,d,rect,glass=0,light=.58){
   let batch=images.get(key)
   if(!batch){batch={positions:[],uv:[],glass:[]};images.set(key,batch)}
-  const {size:[w,h]}=sources[key]
+  const [w,h]=key==='windows'?[1536,1024]:sources[key].size
   const [x,y,X,Y]=rect
   const uv=projection(rect.length===4?[x,y,X,y,X,Y,x,Y]:rect,w,h)
   const points=[[l,t,d],[r,t,d],[r,b,d],[l,b,d]]
@@ -81,14 +82,16 @@ export function frontage(world,name,A,B,base=height(...A)){
   }
  }
  function finish(){
-  const solid=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),boxes.length)
-  const o=new T.Object3D()
-  boxes.forEach(([x,y,z,w,h,d,angle,color],i)=>{
-   o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,0,angle);o.updateMatrix()
-   solid.setMatrixAt(i,o.matrix);solid.setColorAt(i,stone.setHex(color))
-  })
-  solid.name=name+' · frame';solid.userData.solid=true
-  solid.receiveShadow=true;solid.castShadow=true;group.add(solid)
+  if(boxes.length){
+   const solid=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),boxes.length)
+   const o=new T.Object3D()
+   boxes.forEach(([x,y,z,w,h,d,angle,color],i)=>{
+    o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,0,angle);o.updateMatrix()
+    solid.setMatrixAt(i,o.matrix);solid.setColorAt(i,stone.setHex(color))
+   })
+   solid.name=name+' · frame';solid.userData.solid=true
+   solid.receiveShadow=true;solid.castShadow=true;group.add(solid)
+  }
   for(const [key,batch] of images){
    const geometry=new T.BufferGeometry()
    geometry.setAttribute('position',new T.Float32BufferAttribute(batch.positions,3))

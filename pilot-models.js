@@ -1,3 +1,6 @@
+import {textureStream} from './texture-stream.js'
+import {surveyMaterial} from './survey-material.js'
+import {compact} from './mobile-profile.js'
 import * as T from 'three'
 import {gunzipSync,strFromU8} from 'fflate'
 import {height} from './elevation.js'
@@ -6,32 +9,19 @@ import selection from './pilot-data/selection.json' with {type:'json'}
 // Preserve the glTF image origin and repeated UVs on curtain walls.
 async function decode(bytes){
  const image=new Image()
- const url=URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))
+ const external=typeof bytes==='string'
+ const url=external?bytes:URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))
  try{
   image.src=url
   await image.decode()
- }finally{URL.revokeObjectURL(url)}
+ }finally{if(!external)URL.revokeObjectURL(url)}
  const map=new T.Texture(image)
  map.flipY=false
  map.wrapS=map.wrapT=T.RepeatWrapping
  map.colorSpace=T.SRGBColorSpace
- map.anisotropy=4
+ map.anisotropy=compact?2:6
  map.needsUpdate=true
- const material=new T.MeshLambertMaterial({map,side:T.DoubleSide})
- // Photogrammetry already captures sun and ambient shadow. Lift dark mids,
- // then blend directional shading with the original radiance in daylight.
- material.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-   #include <map_fragment>
-   float day = smoothstep(.25,1.20,hemisphereLights[0].skyColor.g);
-   vec3 imageColor = max(diffuseColor.rgb,vec3(0.0001));
-   diffuseColor.rgb = mix(imageColor, pow(imageColor,vec3(.79,.80,.78)),day);
-  `).replace('#include <opaque_fragment>',`
-   outgoingLight = mix(outgoingLight,diffuseColor.rgb,day*.58);
-   #include <opaque_fragment>
-  `)
- }
- return material
+ return map
 }
 
 async function district(name,models){
@@ -43,10 +33,17 @@ async function district(name,models){
  if(!models.every(id=>parts.some(p=>p.model===id)))throw Error('Incomplete survey for '+name)
  const array=(Type,[offset,size])=>new Type(data.buffer,data.byteOffset+start+offset,size/Type.BYTES_PER_ELEMENT)
  const textures=new Map()
- const meshes=await Promise.all(parts.map(async part=>{
+ const meshes=[]
+ for(const part of parts){
   const key=part.image[0]
-  if(!textures.has(key))textures.set(key,decode(array(Uint8Array,part.image)))
-  const material=await textures.get(key)
+  if(!textures.has(key)){
+   const base=await decode(array(Uint8Array,part.image))
+   const [id,size]=part.detail
+   textures.set(key,{base,material:surveyMaterial(base),key:id,size,
+    x0:Infinity,x1:-Infinity,z0:Infinity,z1:-Infinity,floor:Infinity})
+  }
+  const entry=textures.get(key)
+  const {material}=entry
   const xyz=array(Float32Array,part.v)
   for(let i=0;i<xyz.length;i+=3){
    // Extend only the base ring over small differences between survey and DEM.
@@ -59,29 +56,35 @@ async function district(name,models){
   geo.setAttribute('uv',new T.BufferAttribute(array(Float32Array,part.uv),2))
   geo.setIndex(new T.BufferAttribute(array(Uint16Array,part.idx),1))
   geo.computeVertexNormals()
+  geo.computeBoundingBox()
+  const {min,max}=geo.boundingBox
+  entry.x0=Math.min(entry.x0,min.x);entry.x1=Math.max(entry.x1,max.x)
+  entry.z0=Math.min(entry.z0,min.z);entry.z1=Math.max(entry.z1,max.z)
+  entry.floor=Math.min(entry.floor,min.y)
   const mesh=new T.Mesh(geo,material)
   mesh.name=part.model
   mesh.castShadow=mesh.receiveShadow=mesh.userData.solid=true
-  return mesh
- }))
+  meshes.push(mesh)
+ }
  const group=new T.Group()
  group.name='LandsD '+name
  group.add(...meshes)
- return group
+ return {group,entries:textures.values()}
 }
 
 export async function pilotModels(world,buildings,fullSurvey){
  const replaced=new Set()
- const installed=new Set()
+ const installed=new Set(),entries=[]
  // Commit a whole district together. Retain its original landmarks on any failure.
  await Promise.all(Object.entries(selection).map(async ([name,{replace,models,optional}])=>{
   if(optional&&!fullSurvey)return
   try{
-   const group=await district(name,models)
+   const {group,entries:added}=await district(name,models)
+   entries.push(...added)
    world.add(group)
    for(const index of replace)replaced.add(buildings[index])
    installed.add(name)
   }catch(error){console.warn('Retaining base map for '+name,error)}
  }))
- return {replaced,installed}
+ return {replaced,installed,...textureStream(entries,decode)}
 }

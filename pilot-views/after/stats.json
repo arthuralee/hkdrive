@@ -6,11 +6,11 @@
   "way": 492424409,
   "road": "Chater Road",
   "frame": 22,
-  "calls": 435,
-  "triangles": 659463,
+  "calls": 444,
+  "triangles": 665423,
   "points": 0,
   "lines": 431,
-  "textures": 89
+  "textures": 91
  },
  {
   "id": 29,
@@ -19,11 +19,11 @@
   "way": 771244186,
   "road": "Queensway",
   "frame": 23,
-  "calls": 579,
-  "triangles": 994689,
+  "calls": 588,
+  "triangles": 1000649,
   "points": 0,
   "lines": 403,
-  "textures": 125
+  "textures": 137
  },
  {
   "id": 1,
@@ -32,8 +32,8 @@
   "way": 980143685,
   "road": "Nathan Road",
   "frame": 24,
-  "calls": 318,
-  "triangles": 653356,
+  "calls": 306,
+  "triangles": 652164,
   "points": 0,
   "lines": 0,
   "textures": 141
@@ -45,11 +45,11 @@
   "way": 492424409,
   "road": "Chater Road",
   "frame": 25,
-  "calls": 485,
-  "triangles": 730642,
+  "calls": 494,
+  "triangles": 736602,
   "points": 0,
   "lines": 431,
-  "textures": 143
+  "textures": 146
  },
  {
   "id": 102,
@@ -58,11 +58,11 @@
   "way": 995099065,
   "road": "Chater Road",
   "frame": 26,
-  "calls": 526,
-  "triangles": 977659,
+  "calls": 535,
+  "triangles": 983619,
   "points": 0,
   "lines": 370,
-  "textures": 159
+  "textures": 158
  },
  {
   "id": 103,
@@ -71,11 +71,11 @@
   "way": 1206722412,
   "road": "Queensway",
   "frame": 27,
-  "calls": 549,
-  "triangles": 940784,
+  "calls": 558,
+  "triangles": 946744,
   "points": 0,
   "lines": 312,
-  "textures": 163
+  "textures": 152
  },
  {
   "id": 104,
@@ -88,7 +88,7 @@
   "triangles": 848466,
   "points": 0,
   "lines": 312,
-  "textures": 173
+  "textures": 167
  },
  {
   "id": 105,
@@ -97,11 +97,11 @@
   "way": 1200878748,
   "road": "Nathan Road",
   "frame": 29,
-  "calls": 410,
-  "triangles": 892971,
+  "calls": 398,
+  "triangles": 891779,
   "points": 0,
   "lines": 0,
-  "textures": 192
+  "textures": 191
  },
  {
   "id": 106,
@@ -110,11 +110,11 @@
   "way": 251338678,
   "road": "Mong Kok Road",
   "frame": 30,
-  "calls": 813,
-  "triangles": 1370627,
+  "calls": 810,
+  "triangles": 1375395,
   "points": 0,
   "lines": 0,
-  "textures": 229
+  "textures": 226
  },
  {
   "id": 107,
@@ -123,11 +123,11 @@
   "way": 311890781,
   "road": "Portland Street",
   "frame": 31,
-  "calls": 486,
-  "triangles": 949580,
+  "calls": 474,
+  "triangles": 948388,
   "points": 0,
   "lines": 0,
-  "textures": 232
+  "textures": 230
  },
  {
   "id": 4,
@@ -140,7 +140,7 @@
   "triangles": 496917,
   "points": 0,
   "lines": 0,
-  "textures": 233
+  "textures": 217
  },
  {
   "id": 108,
@@ -153,7 +153,7 @@
   "triangles": 945551,
   "points": 0,
   "lines": 358,
-  "textures": 218
+  "textures": 171
  },
  {
   "id": 109,
@@ -162,11 +162,11 @@
   "way": 771244186,
   "road": "Queensway",
   "frame": 34,
-  "calls": 828,
-  "triangles": 1321257,
+  "calls": 837,
+  "triangles": 1327217,
   "points": 0,
   "lines": 331,
-  "textures": 227
+  "textures": 180
  },
  {
   "id": 110,
@@ -179,6 +179,6 @@
   "triangles": 902188,
   "points": 0,
   "lines": 0,
-  "textures": 226
+  "textures": 210
  }
 ]

@@ -1,6 +1,7 @@
 import {towers} from './towers.js'
 import * as T from 'three'
 import {height,regionalTerrainBounds} from './elevation.js'
+import {compact} from './mobile-profile.js'
 
 // Use world coordinates for the skyline, so towers and ridgelines keep
 // their relative bearings from the harbour, across valleys and on the Peak.
@@ -53,10 +54,10 @@ function shoreline(polygons,x0,z0,step){
  }
 }
 export function horizon(world,data){
- const land=backdropMaterial(395),city=backdropMaterial(460)
+ const land=backdropMaterial(compact?285:395),city=backdropMaterial(compact?315:460)
  const green=new T.Color(0x456846),urban=new T.Color(0x93958a),c=new T.Color()
  const step=30,n=30,size=step*n
- const originX=-5800,originZ=-3000,visible=4800,retain=visible+size
+ const originX=-5800,originZ=-3000,visible=compact?3600:4800,retain=visible+(compact?size/2:size)
  const onLand=shoreline(data.regionalLand,originX,originZ,step)
  const tileKey=(i,j)=>i+128*j
  const blocks=new Map()
@@ -149,7 +150,7 @@ export function horizon(world,data){
   }
   // Nearby hills are needed immediately after a spawn or location change.
   // Stream the remaining meshes across frames to avoid a long upload stall.
-  let budget=3
+ let budget=compact?1:3
   while(pending.length&&(budget>0||pending.at(-1).distance<1450)){
    const next=pending.pop()
    tiles.set(next.key,{...next,tile:build(next)})

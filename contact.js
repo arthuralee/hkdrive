@@ -81,10 +81,12 @@ function* localScene(scene,x,z,y,r,under){
   if(!g.boundingSphere)g.computeBoundingSphere()
   o.updateWorldMatrix(true,false)
   sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
-  if(Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)meshes.push(o)
+  if(Math.abs(sphere.center.y-y)<=sphere.radius+r&&
+     Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)meshes.push(o)
  })
  yield
  for(const o of meshes){
+  if(!live(o,scene))continue
   const first=offset+vertices.length/9
   const geo=o.geometry
   if(o.isInstancedMesh){
@@ -163,6 +165,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   const distance=Math.hypot(x-lastX,z-lastZ)
   // A warp or a layer change cannot use the previous set for even one tick.
   if(force||tube!==lastTube||distance>18){
+   pending?.job.return()
    pending=null
    budget=Infinity
   }else if(!pending&&distance<10)return

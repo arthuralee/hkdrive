@@ -5,6 +5,7 @@ import { height as terrainHeight } from './elevation.js';
 import { districtProfileAt, profileFor } from './photo-roads.js';
 import { shopTexture } from "./photo-fronts.js";
 import { localTenant, makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
+import { compact } from './mobile-profile.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -187,8 +188,9 @@ function shutter(context) {
 
 function makeAtlas() {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = CELL * GRID;
+  canvas.width = canvas.height = (compact ? 160 : CELL) * GRID;
   const surface = canvas.getContext('2d');
+  if (compact) surface.scale(160/CELL,160/CELL);
   const tile = document.createElement('canvas');
   tile.width = tile.height = CELL;
   const context = tile.getContext('2d');
@@ -449,10 +451,10 @@ function beam(batch, edge, u0, u1, y0, y1, d0, d1, tile, tint, sides = 0, repeat
   if (back) batch.face([b, a, A, B], tile, tint, repeat, 1);
 }
 
-function roadIndex(roads) {
+function roadIndex(roads,net) {
   const size = 55;
   const cells = new Map();
-  for (const road of roads) {
+  if(!net)for (const road of roads) {
     if (road.tunnel) continue;
     const points = road.p || [];
     const width = Math.max(2, Number(road.w) || 6);
@@ -474,11 +476,34 @@ function roadIndex(roads) {
       }
     }
   }
+  // Reuse the driving graph instead of retaining a second copy of every
+  // street segment. Preserve original order for equal frontage scores.
+  function nearbySegments(x,z) {
+    const i=Math.floor(x/size), j=Math.floor(z/size), key=i+','+j;
+    if (!net || cells.has(key)) return cells.get(key) || [];
+    const result=[];
+    for(const e of net.around((i+.5)*size,(j+.5)*size,3).sort((a,b)=>a.id-b.id)){
+      const r=e.r;
+      if(r.tunnel)continue;
+      const width=Math.max(2,Number(r.w)||6),pad=27+width/2;
+      const {x:ax,z:az}=e.a,{x:bx,z:bz}=e.b;
+      if(Math.min(ax,bx)-pad>=(i+1)*size || Math.max(ax,bx)+pad<i*size ||
+         Math.min(az,bz)-pad>=(j+1)*size || Math.max(az,bz)+pad<j*size)continue;
+      const dx=bx-ax,dz=bz-az,lengthSq=dx*dx+dz*dz;
+      if(lengthSq<.04)continue;
+      const limitedAccess=/^(motorway|trunk_link|motorway_link)$/.test(r.kind)
+        || /\b(Bypass|Tunnel|Highway|Expressway|Corridor)\b/.test(r.en || '');
+      result.push({ax,az,dx,dz,lengthSq,width,profile:profileFor(r.en,r),limitedAccess,deck:r.deck,name:r.en});
+    }
+    if(cells.size>=256)cells.delete(cells.keys().next().value);
+    cells.set(key,result);
+    return result;
+  }
   // A shop can have a frontage on the lower street with a projecting
   // sign at bridge level. Size each projection for its actual mounting point.
   function surfaceMargin(x, z, deck) {
     let available = Infinity;
-    for (const s of cells.get(`${Math.floor(x/size)},${Math.floor(z/size)}`) || []) {
+    for (const s of nearbySegments(x,z)) {
       if (Boolean(s.deck) !== deck) continue;
       const t = Math.max(0, Math.min(1, ((x-s.ax)*s.dx+(z-s.az)*s.dz)/s.lengthSq));
       available = Math.min(available, Math.hypot(x-s.ax-t*s.dx,z-s.az-t*s.dz)-s.width/2-.48);
@@ -491,7 +516,7 @@ function roadIndex(roads) {
     const [x, , z] = edge.point(edge.length / 2, 0);
     let best;
     let bestScore = 30;
-    const nearby = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`) || [];
+    const nearby = nearbySegments(x,z);
     for (const segment of nearby) {
       const t = Math.max(0, Math.min(1, ((x - segment.ax) * segment.dx + (z - segment.az) * segment.dz) / segment.lengthSq));
       const dx = segment.ax + segment.dx * t - x, dz = segment.az + segment.dz * t - z;
@@ -1073,7 +1098,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   const artwork = makeRetailArtwork();
   const material = cityMaterial(artwork);
   options.pilotLighting?.decorateCity(material);
-  const findRoad = roadIndex(roads);
+  const findRoad = roadIndex(roads,options.net);
   const retail = options.retail ?? planCityRetail(buildings, roads, options.signals, options.records || [], findRoad);
   for (const edges of retail.edges.values()) {
     for (const [, bays] of edges) for (const shop of bays) artwork.sign(shop);
@@ -1084,6 +1109,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   const tiles=new Map, active=new Map, group=new THREE.Group();
   group.userData.retail=retail.coverage;
   const size=150;
+  const detailDistance=compact?155:245,immediateDistance=compact?145:240;
   for (const b of buildings) {
     let x=0,z=0;
     for (const point of b.p) {x+=point[0];z+=point[1]}
@@ -1117,12 +1143,16 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   }
   group.update=(x,z,budget=2,ms=Infinity)=>{
     if(Math.hypot(x-lx,z-lz)>14){
-      const jobs=new Map(queue.filter(e=>e.job).map(e=>[e.key,e.job]));
+      const jobs=new Map(queue.filter(e=>e.job).map(e=>[e.key,e]));
       lx=x;lz=z;queue=[];
-      const radius = 620 + Math.min(500, Math.max(0, (terrainHeight(x, z) - 20) * 3));
+      const radius = (compact?480:620) + Math.min(compact?140:500, Math.max(0, (terrainHeight(x, z) - 20) * 3));
       const reach = Math.ceil(radius / size);
       for(const [k,t] of active){
         const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
+        if(compact&&t.detailed&&d>220){
+          if(t.detail){group.remove(t.detail);t.detail.geometry.dispose();delete t.detail}
+          t.detailed=false
+        }
         if(d<radius+115)continue;
         for(const mesh of [t.base,t.detail])if(mesh){group.remove(mesh);mesh.geometry.dispose()}
         active.delete(k)
@@ -1131,23 +1161,32 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
         const key=a+1000*b,t=tiles.get(key);if(!t)continue
         const d=Math.hypot(x-t.x-size/2,z-t.z-size/2)
         if(d>radius)continue;
-        if(!active.has(key)||(!active.get(key).detailed&&d<245))queue.push({t,d,key,job:jobs.get(key)})
+        const record=active.get(key)
+        if(!record||(!record.detailed&&d<detailDistance)){
+          const previous=jobs.get(key)
+          const detail=Boolean(record)
+          if(previous&&previous.detail===detail)jobs.delete(key)
+          queue.push({t,d,key,detail,job:previous?.detail===detail?previous.job:null})
+        }
       }
+      for(const {job} of jobs.values())job.return()
       queue.sort((a,b)=>a.d-b.d)
     }
     const deadline=performance.now()+ms;
-    while(queue.length && (budget-->0 || queue[0].d<240)){
+    const uninterruptibleDistance=compact?100:180
+    while(queue.length && (budget-->0 || queue[0].d<immediateDistance)){
       const tile=queue[0];
       do {
-        tile.job??=prepareTile(tile,active.has(tile.key));
+        tile.job??=prepareTile(tile,tile.detail);
         while(!tile.job.next().done) {
-          if(tile.d>180 && performance.now()>=deadline) return;
+          if(tile.d>uninterruptibleDistance && performance.now()>=deadline) return;
         }
         tile.job=null;
-      } while(tile.d<245 && !active.get(tile.key).detailed);
+        tile.detail=true;
+      } while(tile.d<detailDistance && !active.get(tile.key).detailed);
       queue.shift();
-      if(queue[0]?.d>180 && performance.now()>=deadline) return;
+      if(queue[0]?.d>uninterruptibleDistance && performance.now()>=deadline) return;
     }
   }
-  scene.add(group);group.update(options.x||0,options.z||0,22);return group
+  scene.add(group);group.update(options.x||0,options.z||0,compact?2:22);return group
 }

@@ -1,9 +1,10 @@
+import {compact} from './mobile-profile.js'
 import {icc,buildICC} from './tower-icc.js'
 import {harbourSights} from './harbour-sights.js'
 import {culturalSights} from './cultural-sights.js'
 import {lanKwaiFong} from './lkf.js'
 import {soho} from './soho.js'
-import {photoFronts} from './photo-fronts.js'
+import {photoFronts,frontage} from './photo-fronts.js'
 import {towers,buildTower} from './towers.js'
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -120,7 +121,7 @@ function makeModel(scene, name, base) {
   function sign(face, offset, y, w, h, background, foreground, lines, projection = .16) {
     if (typeof document === 'undefined') return;
     const canvas = document.createElement('canvas');
-    canvas.width = 1024;
+    canvas.width = compact && lines[1] !== 'CAUSEWAY BAY' ? 448 : 1024;
     canvas.height = Math.max(128, Math.round(canvas.width * h / w));
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = background;
@@ -515,7 +516,10 @@ function nathanPodium(scene){
  const p=[[-71.5,-1144.5],[-80.6,-1194.0],[-42,-1201.2],[-32.4,-1152.3]]
  const base=terrainHeight(-72,-1146)
  const m=makeModel(scene,'700 Nathan Road · T.O.P',base)
- const tower=footprint(p,.81)
+ // The glass tower has a broad cut corner behind the tiled podium.
+ const [sw,nw,ne,se]=footprint(p,.86)
+ const cut=(to,t)=>sw.map((q,i)=>q+(to[i]-q)*t)
+ const tower=[cut(nw,.39),nw,ne,se,cut(se,.45)]
  m.mass(footprint(p,.925),0,5,0x252629)
  m.mass(p,4.8,22.6,0x343137)
  m.mass(tower,22.5,79.5,0x344b60)
@@ -525,52 +529,37 @@ function nathanPodium(scene){
  }
  const palette=[0x8f3929,0xbb4a29,0xc47243,0xe2ae72,0xb8a289,0xe6d6b1,0x363637,0x292c31]
  for(const face of edges(p)){
-  const length=face.length,n=Math.round(length/1.65),bay=length/n
+  const length=face.length,n=Math.round(length/1.52),bay=length/n
   for(let j=0;j<n;j++){
    const u=(j+.5)*bay-length/2
    if(j%3===1)m.panel(face,u,2.52,.42,5.1,.48,0x393739,-.39,true)
    for(let row=0;row<10;row++){
     const v=(Math.sin(j*71.3+row*133.5)*12345.6)%1
-    const k=Math.max(0,Math.min(5,Math.floor(row*.59+v*2.45)))
-    const shade=row<3+v*1.9||v>.86?6+(j+row)%2:k
+    const k=Math.max(0,Math.min(5,Math.floor(row*.57+v*3.7-1)))
+    const shade=row<3+v*2.65||Math.abs(v)>.9?6+(j+row)%2:k
     m.panel(face,u,5.94+row*1.74,bay-.045,1.68,.09,palette[shade])
    }
   }
   m.panel(face,0,5.02,length,.44,.74,0xcdc6b7)
   if(face.nx<-.7){
-   const display = length*.353
-   m.panel(face,display,17.75,10.45,6.07,.59,0x25282a,.08)
-   m.panel(face,display,17.75,9.96,5.60,.13,0x34383b,.69)
-   m.panel(face,display+3.46,18.37,1.9,3.04,.03,0x3d454d,.82)
-   const x = length*.11, y = 17.89
-   function stroke(points) {
-    for(let i=1;i<points.length;i++){
-     const point = ([u,v], depth) => {
-      const [X,Z]=framePoint(face,x+u,depth)
-      return [X,y+v,Z]
-     }
-     m.beam(point(points[i-1],.36),point(points[i],.36),.37,0x812f4b)
-     m.beam(point(points[i-1],.55),point(points[i],.55),.16,0xe6a65c)
-    }
+   const start=framePoint(face,-length*.5),end=framePoint(face,length*.5)
+   const f=frontage(scene,'Nathan Road · T.O.P arcade',start,end,base)
+   // Reference 01. Separate homographies keep the LED, lettering and
+   // louvres aligned to the podium without projecting the lamp across it.
+   const crop=(l,r,b,t,d,uv,glass=0)=>f.picture('top',l+length/2,r+length/2,b,t,d,uv,glass)
+   const display=length*.36
+   m.panel(face,display,17.75,10.65,6.32,.60,0x1a191a,.11)
+   crop(display-5.13,display+5.13,14.81,20.74,.73,[736,305,872,265,889,352,744,384],.24)
+   crop(-2.8,11.9,13.19,21.17,.14,[577,335,728,289,744,405,578,445],.06)
+   crop(-17.65,-4.5,5.29,11.74,.27,[337,516,500,488,502,575,337,590])
+   for(let k=0;k<12;k++){
+    const l=-length/2+1.92+k*3.88
+    const uv=[[646,632,710,630,709,673,646,673],[328,632,370,631,370,662,328,660],[481,619,555,614,555,658,481,656]][k%3]
+    crop(l,l+3.8,.18,4.57,-.69,uv,.38)
+    m.panel(face,l,2.35,.11,4.57,.19,0x777778,-.70)
    }
-   stroke([[-4,1.23],[-1.91,1.23]])
-   stroke([[-2.97,1.23],[-2.97,-1.33]])
-   stroke(Array.from({length:17},(_,i)=>[Math.cos(i*Math.PI/8)*1.13,Math.sin(i*Math.PI/8)*1.27]))
-   stroke([[2.15,-1.25],[2.15,1.24],[3.17,1.24],[3.65,.99],[3.77,.55],[3.58,.11],[3.12,-.03],[2.15,-.03]])
-   for(const offset of [-1.60,1.65])m.panel(face,x+offset,y-1.19,.20,.21,.13,0xe7a667,.47)
-   m.panel(face,x,y-1.70,8.35,.065,.06,0x282327,.11)
-   const board= -length*.215, boardY=8.65
-   m.panel(face,board,boardY,13.6,5.77,.22,0xc2c6c2,.10)
-   m.sign(face,board+3.05,boardY,7.25,5.49,'#ccd0cc','#3b494d',['樓 上','FOOD MARKET'],.38)
-   for(const [ring,color] of [0x924f53,0xbb7762,0xd6a778,0xd7b25f,0x9ba05c,0x716a8d,0xe7dfce].entries()){
-    const radius=4.27-ring*.52
-    for(let i=0;i<20;i++){
-     const a=(i+.5)*Math.PI/20
-     const u=board-2.68+Math.cos(a)*radius*.70
-     const v=boardY-2.64+Math.sin(a)*radius
-     m.panel(face,u,v,.28,.32,.05,color,.40)
-    }
-   }
+   for(let j=0;j<3;j++)m.panel(face,0,4.71,face.length-.4,.025,.028,0xe8d4ab,-.38+j*.35)
+   f.finish()
   }
  }
  for(let j=0;j<11;j++){
@@ -584,9 +573,63 @@ function nathanPodium(scene){
  m.finish()
 }
 
+// Align the stone bays with the actual south and north podium edges.
+// The shop photos are regional references, not assertions about tenants.
+function chaterArcade(scene){
+ const rows=[
+  [[-1241.8,3093.2],[-1190.7,3107.1],8,0xaba99f],
+  [[-1190.7,3107.1],[-1167.1,3111.8],4,0xa5a397],
+  [[-1146.3,3141.4],[-1210.3,3123.5],10,0xd2bda6],
+ ]
+ const displays=[
+  [3,2,0,5,4,1,7,6],
+  [9,8,11,10],
+  [17,13,12,14,15,16,18,19,20,21]
+ ]
+ const cuts=[0,181,353,520,685,850,1024]
+ const photos=[
+  ['pedder',[244,346,383,348,383,498,240,497]],
+  ['pedder',[586,350,710,352,710,434,592,441]],
+  ['queens',[362,171,671,175,670,339,359,336]],
+  ['interior',[115,80,526,317]]
+ ]
+ for(const [row,[a,b,count,stone]] of rows.entries()){
+  const {length,block,picture,grade,finish}=frontage(scene,'Chater Road · podium',a,b)
+  const bay=length/count
+  block(0,length,4.45,15.5,-.65,.095,stone)
+  block(0,length,4.17,4.54,-.6,.48,0x43403a)
+  block(0,length,15.28,15.68,-.36,.31,0x87827b)
+  for(let i=0;i<count;i++){
+   const start=i*bay, l=start+.46, r=start+bay-.46, floor=grade(start)
+   block(start,start+.48,floor-.23,15.3,-.65,.32,stone)
+   block(l,r,4.91,14.89,.09,.14,0x23292c)
+   for(let k=0;k<3;k++){
+    const u=l+.07+k*(r-l-.14)/3
+    block(u,u+.085,5,14.8,.15,.25,0x8a8275)
+    block(u+.085,u+(r-l-.14)/3,5,14.8,.14,.18,[0x394750,0x505f63,0x33414a,0x46545d,0x374949][(i*7+k)%5])
+    // Individual shadowed returns give the windows depth at oblique angles.
+    block(u,u+.045,5,14.82,.25,.33,0x66615a)
+   }
+   for(let h=6.6;h<14.7;h+=1.69)block(l,r,h,h+.055,.19,.24,0x252728)
+   block(l,r,floor,4.15,-.97,.07,0x252321)
+   const index=displays[row][i],col=index%3,band=Math.floor(index/3)
+   const [key,uv]=index<18?['windows',[col*512+32,cuts[band]+6,col*512+480,cuts[band+1]-6]]:photos[index-18]
+   picture(key,l,r,floor+.14,4.14,.09,uv,.74,.68)
+   for(let j=1;j<4;j++){
+    const u=l+(r-l)*j/4
+    block(u-.035,u+.035,floor,4.16,.10,.19,0x423c35)
+   }
+   block(l,r,floor+.11,floor+.22,.09,.25,0x615c52)
+   block(r,r+.46,floor-.21,15.3,-.65,.32,stone)
+  }
+  finish()
+ }
+}
+
 export function landmarks(scene, data, installed) {
   const surveyMK = installed?.has('mong-kok');
   photoFronts(scene,surveyMK);
+  if(installed?.has("central"))chaterArcade(scene);
   lanKwaiFong(scene);
   soho(scene);
   if(!installed?.has('top'))nathanPodium(scene);

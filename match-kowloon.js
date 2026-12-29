@@ -1,3 +1,4 @@
+import {compact} from './mobile-profile.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 
@@ -74,8 +75,8 @@ function model(stop, net) {
   function sign(u, y, v, w, h, lines, bg, fg, angle = 0, depth = .22, render = null) {
     block(u, y, v, w, h, depth, Number.parseInt(bg.slice(1), 16), angle)
     const canvas = document.createElement('canvas')
-    canvas.width = Math.min(1024, Math.max(128, Math.round(w * 65)))
-    canvas.height = Math.min(1024, Math.max(96, Math.round(h * 65)))
+    canvas.width = Math.min(1024, Math.max(128, Math.round(w * (compact ? 31 : 65))))
+    canvas.height = Math.min(1024, Math.max(96, Math.round(h * (compact ? 31 : 65))))
     const ctx = canvas.getContext('2d'), W = canvas.width, H = canvas.height
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, W, H)

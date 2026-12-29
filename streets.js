@@ -1,5 +1,6 @@
 import {rampOpenings} from './ramp-openings.js'
-import {fixture as makeProp,bindRange} from './breakaway.js'
+import {fixture as makeProp,bindRange,unbindRanges} from './breakaway.js'
+import {compact} from './mobile-profile.js'
 import {phase} from './signals.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
@@ -213,15 +214,15 @@ function at(road, s, offset = 0) {
   };
 }
 
-function makeGeometryBatches(group, clip) {
+function makeGeometryBatches(group, clip, ownMaterial) {
   const batches = new Map();
   let prop=null;
   const colors = new Map();
-  const paint = new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
+  const paint = ownMaterial(new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2}));
   wornPaint(paint);
-  const fixture = new THREE.MeshLambertMaterial({vertexColors: true});
+  const fixture = ownMaterial(new THREE.MeshLambertMaterial({vertexColors: true}));
   roadFurniture(fixture);
-  const glows = new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, toneMapped: false});
+  const glows = ownMaterial(new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, toneMapped: false}));
   const getColor = (hex) => {
     if (!colors.has(hex)) colors.set(hex, new THREE.Color(hex));
     return colors.get(hex);
@@ -289,7 +290,7 @@ function makeGeometryBatches(group, clip) {
   }
 
   function* flush() {
-    for (const batch of batches.values()) {
+    for (const [key, batch] of batches) {
       yield;
       const {material, tileX, tileZ, pos, idx, norm, col, uv, finish} = batch;
       const geometry = new THREE.BufferGeometry();
@@ -310,8 +311,8 @@ function makeGeometryBatches(group, clip) {
       if (material === fixture) mesh.userData.solid = true;
       if (material === paint || material.userData.groundPaint) mesh.renderOrder = 1;
       group.add(mesh);
+      batches.delete(key);
     }
-    batches.clear();
   }
 
   return {face, paint, fixture, glows, flush, mark(item){prop=item}};
@@ -700,7 +701,7 @@ function* drawPriority(net, art, legend, controls) {
   }
 }
 
-function paintText(draw) {
+function paintText(draw, ownMaterial) {
   if (typeof document === 'undefined') return () => {};
   const styles = {
     slow: ['慢駛', 'SLOW'],
@@ -729,9 +730,9 @@ function paintText(draw) {
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 4;
-      material = new THREE.MeshStandardMaterial({
+      material = ownMaterial(new THREE.MeshStandardMaterial({
         map, roughness: .88, alphaTest: .38, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-      });
+      }));
       material.userData.groundPaint = true;
       wornPaint(material);
       materials.set(key, material);
@@ -747,7 +748,7 @@ function streetSignSize(road) {
   return {width, postOffset: width / 2 - .16};
 }
 
-function streetSigns(draw, art) {
+function streetSigns(draw, art, clip, ownMaterial) {
   if (typeof document === 'undefined') return () => {};
   const cache = new Map();
   const cellW = 256, cellH = 92, columns = 4, rows = 6;
@@ -765,7 +766,7 @@ function streetSigns(draw, art) {
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
-      sheet = {canvas, ctx, tex, material: new THREE.MeshStandardMaterial({map: tex, roughness: 0.72, metalness: 0.06})};
+      sheet = {canvas, ctx, tex, material: ownMaterial(new THREE.MeshStandardMaterial({map: tex, roughness: 0.72, metalness: 0.06}))};
     }
     const cell = used++ % (columns * rows);
     const x = cell % columns * cellW, y = Math.floor(cell / columns) * cellH;
@@ -796,6 +797,7 @@ function streetSigns(draw, art) {
   }
 
   return (p, road) => {
+    if (clip && !clip(p.x,p.z)) return;
     const {width, postOffset} = streetSignSize(road);
     const height = 0.43;
     const ground = terrainHeight(p.x, p.z);
@@ -1147,11 +1149,38 @@ function* profileStreetscape(net, art, furniture, clip) {
   }
 }
 
-function* streetConstruction(roads, signals, clip, markings, openings, stops=[], controls=[]) {
+function* streetConstruction(...args) {
   const group = new THREE.Group();
   group.name = 'Kowloon road markings and street furniture';
+  const materials = new Set();
+  const ownMaterial = material => { materials.add(material); return material; };
+  group.dispose = () => {
+    group.removeFromParent();
+    for (const mesh of group.children) {
+      unbindRanges(mesh);
+      mesh.geometry.dispose();
+    }
+    group.clear();
+    delete group.tick;
+    for (const material of materials) {
+      material.map?.dispose();
+      material.dispose();
+    }
+    materials.clear();
+  };
+  let complete = false;
+  try {
+    yield* assembleStreetTile(group, ownMaterial, ...args);
+    complete = true;
+    return group;
+  } finally {
+    if (!complete) group.dispose();
+  }
+}
+
+function* assembleStreetTile(group, ownMaterial, roads, signals, clip, markings, openings, stops=[], controls=[]) {
   const net = yield* buildNetwork(roads,openings);
-  const draw = makeGeometryBatches(group, clip);
+  const draw = makeGeometryBatches(group, clip, ownMaterial);
   const art = makeIllustrator(draw,openings);
   const furniture = makeFurniture(net, art);
   net.markings=markings;
@@ -1162,12 +1191,12 @@ function* streetConstruction(roads, signals, clip, markings, openings, stops=[],
       art.flat(triangle.map(i => ({x: contour[i].x, z: contour[i].y})), white ? WHITE : 0xffc537, .04);
     }
   }
-  const legend = paintText(draw);
+  const legend = paintText(draw, ownMaterial);
   yield* locateBusBays(net, stops);
   yield* drawRoads(net, art);
   yield* drawBusBays(net, art, legend);
   yield* drawPriority(net, art, legend, controls);
-  yield* decorateJunctions(net, art, furniture, streetSigns(draw, art), signals);
+  yield* decorateJunctions(net, art, furniture, streetSigns(draw, art, clip, ownMaterial), signals);
   const signalNodes=new Set(signals.map(p=>p.join(',')));
   for(const r of net.roads)for(let i=0;i<r.pts.length;i++){
     yield;
@@ -1209,7 +1238,6 @@ function* streetConstruction(roads, signals, clip, markings, openings, stops=[],
     }
   };
   group.tick(0);
-  return group;
 }
 
 function finishStreetTile(scene, job, deadline=Infinity) {
@@ -1232,6 +1260,7 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
 export function streetTiles(scene,data){
  const openings=rampOpenings(data)
  const size=TILE*3,cells=new Map(),active=new Map()
+ const loadDistance=compact?190:270,retainDistance=compact?285:400
  function include(p,key,value,pad){
   let l=1e6,r=-1e6,t=1e6,b=-1e6
   for(let [x,z] of p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
@@ -1254,12 +1283,9 @@ export function streetTiles(scene,data){
    lx=x;lz=z;queue=[]
    for(const [id,tile] of cells){
     const d=Math.hypot(Math.max(Math.abs(x-tile.x-size/2)-size/2,0),Math.max(Math.abs(z-tile.z-size/2)-size/2,0))
-    if(d<270&&!active.has(id)&&tile.roads.length)queue.push({tile,d,id})
-    if(d>400&&active.has(id)){
-     const group=active.get(id);scene.remove(group)
-     const mats=new Set
-     for(let m of group.children){m.geometry.dispose();mats.add(m.material)}
-     for(let mat of mats){mat.map?.dispose();mat.dispose()}
+    if(d<loadDistance&&!active.has(id)&&tile.roads.length)queue.push({tile,d,id})
+    if(d>retainDistance&&active.has(id)){
+     active.get(id).dispose()
      active.delete(id)
     }
    }
@@ -1286,7 +1312,7 @@ export function streetTiles(scene,data){
   }
   for(let group of active.values()){
    group.tick(t)
-   for(let m of group.children)m.visible=Math.hypot(m.position.x+56-x,m.position.z+56-z)<278
+   for(let m of group.children)m.visible=Math.hypot(m.position.x+56-x,m.position.z+56-z)<(compact?225:278)
   }
  }
 }

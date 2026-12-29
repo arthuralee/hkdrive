@@ -1,3 +1,4 @@
+import {signContext} from './mobile-profile.js'
 import * as T from 'three'
 import {frontage} from './photo-fronts.js'
 import {height} from './elevation.js'
@@ -164,9 +165,7 @@ function towerLobby(world) {
 function fasciaText(world, A, B, base, l, r, y, h, depth, title, subtitle, letters, backing) {
  if(typeof document==='undefined') return
  const canvas=document.createElement('canvas')
- canvas.width=768
- canvas.height=192
- const pen=canvas.getContext('2d')
+ const pen=signContext(canvas,768,192)
  pen.fillStyle=backing
  pen.fillRect(0,0,768,192)
  pen.textAlign='center'

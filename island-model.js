@@ -1,3 +1,4 @@
+import {signContext} from './mobile-profile.js'
 import * as T from 'three'
 import {height} from './elevation.js'
 
@@ -17,9 +18,7 @@ function signTexture(lines, background, ink, arrow) {
   const key = JSON.stringify([lines, background, ink, arrow])
   if (!textures.has(key)) {
     const canvas = document.createElement('canvas')
-    canvas.width = 640
-    canvas.height = 256
-    const ctx = canvas.getContext('2d')
+    const ctx=signContext(canvas,640,256)
     ctx.fillStyle = background
     if (arrow === '↔') {
       ctx.beginPath()

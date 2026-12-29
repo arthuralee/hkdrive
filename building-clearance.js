@@ -4,6 +4,19 @@ import {aberdeenAlignment} from './aberdeen.js'
 import {boreHeight} from './bore.js'
 import {deckJoints,sections,deckSpan} from './deck-joins.js'
 
+const clearancePrism={
+ get planes(){
+  let result=planesFor.get(this)
+  if(result)return result
+  const {dx,dz,lo,hi,sideA,sideB,slope,base,roof}=this
+  result=[[dx,0,dz,lo],[-dx,0,-dz,hi],[-dz,0,dx,sideA],[dz,0,-dx,sideB],
+          [-slope*dx,1,-slope*dz,base],[slope*dx,-1,slope*dz,roof]]
+  if(planesFor.size>=1024)planesFor.delete(planesFor.keys().next().value)
+  planesFor.set(this,result)
+  return result
+ }
+}
+const planesFor=new Map()
 export function buildingClearance(roads,net){
  const grid=new Map(),portals=[],joints=deckJoints(net)
  function cells(l,r,b,t,visit){
@@ -14,9 +27,10 @@ export function buildingClearance(roads,net){
   const a=x+dx*start,b=x+dx*(len+end),c=z+dz*start,d=z+dz*(len+end)
   const X=Math.abs(dz)*w,Z=Math.abs(dx)*w
   const s=x*dx+z*dz,u=z*dx-x*dz,h=y-slope*s
-  const box={l:Math.min(a,b)-X,r:Math.max(a,b)+X,b:Math.min(c,d)-Z,t:Math.max(c,d)+Z,
-   planes:[[dx,0,dz,-s-start],[-dx,0,-dz,s+len+end],[-dz,0,dx,w-u],[dz,0,-dx,w+u],
-    [-slope*dx,1,-slope*dz,1.2-h],[slope*dx,-1,slope*dz,h+top]],portal}
+  // Keep bounds hot, and expand the six exact planes only for nearby
+  // building footprints. Far tunnels should not allocate arrays per face.
+  const box={__proto__:clearancePrism,l:Math.min(a,b)-X,r:Math.max(a,b)+X,b:Math.min(c,d)-Z,t:Math.max(c,d)+Z,
+   dx,dz,lo:-s-start,hi:s+len+end,sideA:w-u,sideB:w+u,slope,base:1.2-h,roof:h+top,portal}
   if(portal)portals.push({...portal,box})
   cells(box.l,box.r,box.b,box.t,k=>{
    if(!grid.has(k))grid.set(k,[])

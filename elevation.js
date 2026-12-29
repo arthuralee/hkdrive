@@ -15,7 +15,7 @@ export function setRegionalTerrain(samples){
  if(samples.length!==regionalSize&&samples.length!==regionalSize+width*rows){
   throw new Error('Invalid regional elevation grid')
  }
- regionalGrid=fair(samples.subarray(0,regionalSize),regionalWidth,2)
+ regionalGrid=samples.subarray(0,regionalSize)
  coreDelta=samples.length>regionalSize?samples.subarray(regionalSize):null
  updateCore()
  terrainVersion++
@@ -28,21 +28,8 @@ export function setTerrain(samples){
  updateCore()
 }
 
-// Regularise measured grade breaks before tessellation. Keep the grid
-// and its triangle split common to terrain, asphalt, pavement and tyres.
-// A planar grade remains unchanged. Limit deviations at walls and cuts.
-function fair(samples,stride,limit){
- const out=new Float32Array(samples)
- for(let i=stride+1;i<samples.length-stride-1;i++){
-  const x=i%stride
-  if(!x||x===stride-1)continue
-  const d=(samples[i-1]+samples[i+1]+samples[i-stride]+samples[i+stride]-4*samples[i])*.135
-  out[i]+=Math.min(limit,Math.max(-limit,d))
- }
- return out
-}
 function updateCore(){
- regionalCore=grid?fair(coreDelta?grid.map((height,index)=>height+coreDelta[index]):grid,width,3.5):null
+ regionalCore=grid&&coreDelta?grid.map((height,index)=>height+coreDelta[index]):grid
 }
 
 function preserveJunctions(samples){
@@ -55,20 +42,35 @@ function preserveJunctions(samples){
   samples[i]=Math.round(samples[i]+(75-samples[i])*taper*along*along*(3-2*along))
  }
 }
-function interpolate(u,v,samples,stride,lastRow){
+// Apply the same limited smoothing as the old Float32 grids when a height
+// is sampled. Keep the surveyed Int16 grids in memory and preserve the
+// Float32 rounding used by the render and contact surfaces.
+function fair(samples,i,x,z,stride,lastRow,limit){
+ const value=Math.fround(samples[i])
+ if(x<=0||x>=stride-1||z<=0||z>=lastRow)return value
+ const d=(samples[i-1]+samples[i+1]+samples[i-stride]+samples[i+stride]-4*samples[i])*.135
+ return Math.fround(value+Math.min(limit,Math.max(-limit,d)))
+}
+function interpolate(u,v,samples,stride,lastRow,limit){
  const i=Math.min(Math.floor(u),stride-2),j=Math.min(Math.floor(v),lastRow-1)
- const k=j*stride+i,tx=u-i,tz=v-j,a=samples[k],d=samples[k+stride+1]
- if(tx>=tz){const b=samples[k+1];return (a+(b-a)*tx+(d-b)*tz)}
- const c=samples[k+stride];return (a+(c-a)*tz+(d-c)*tx)
+ const k=j*stride+i,tx=u-i,tz=v-j
+ const a=fair(samples,k,i,j,stride,lastRow,limit)
+ const d=fair(samples,k+stride+1,i+1,j+1,stride,lastRow,limit)
+ if(tx>=tz){
+  const b=fair(samples,k+1,i+1,j,stride,lastRow,limit)
+  return a+(b-a)*tx+(d-b)*tz
+ }
+ const c=fair(samples,k+stride,i,j+1,stride,lastRow,limit)
+ return a+(c-a)*tz+(d-c)*tx
 }
 
 function coreHeight(x,z){
- return interpolate((x-core.minX)*.1,(z-core.minZ)*.1,regionalCore||grid,width,rows-1)*.02
+ return interpolate((x-core.minX)*.1,(z-core.minZ)*.1,regionalCore,width,rows-1,3.5)*.02
 }
 
 function regionalHeight(x,z){
  const {minX,minZ,step}=regionalTerrainBounds
- return interpolate((x-minX)/step,(z-minZ)/step,regionalGrid,regionalWidth,regionalRows-1)*.04
+ return interpolate((x-minX)/step,(z-minZ)/step,regionalGrid,regionalWidth,regionalRows-1,2)*.04
 }
 
 function clamp(value,min,max){return Math.max(min,Math.min(value,max))}

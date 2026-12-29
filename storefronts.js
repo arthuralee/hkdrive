@@ -1,3 +1,4 @@
+import {compact} from './mobile-profile.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
 
@@ -201,8 +202,8 @@ export function retailPlanner(roads, signals, records) {
 const CH_COLS = 18, CH_ROWS = 120, CELL_W = 160, CELL_H = 32;
 export function makeRetailArtwork() {
   const canvas = document.createElement('canvas');
-  const small = globalThis.matchMedia?.('(pointer: coarse)').matches;
-  const cw = small ? 128 : CELL_W, ch = small ? 24 : CELL_H;
+  const small = compact;
+  const cw = small ? 96 : CELL_W, ch = small ? 20 : CELL_H;
   canvas.width = CH_COLS * cw;
   canvas.height = CH_ROWS * ch;
   const c = canvas.getContext('2d');

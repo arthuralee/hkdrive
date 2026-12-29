@@ -49,6 +49,10 @@ globalThis.batch={
    const width=reference?Math.round(800*Math.min(1,reference.width/reference.height)):880
    const height=reference?Math.round(800*Math.min(1,reference.height/reference.width)):504
    const view=reference?cameraFor(reference,stop.profile):{heading:row.heading,pitch:row.pitch,elevation:3.4,fov:59,time:'day'}
+   if(batch.survey){
+    batch.survey.update(pose.x,pose.z)
+    await batch.survey.settled()
+   }
    take(stop,view,{width,height})
    const info=batch.stats()
    const rec={id:row.id,x:pose.x,z:pose.z,way:pose.e.r.id,road:pose.e.r.en,...info}
@@ -73,7 +77,7 @@ globalThis.batch={
 registerHooks({load(url,context,next){
  if(url.endsWith('/main.js')){
   const loaded=next(url,context)
-  return {...loaded,source:String(loaded.source).replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
+  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
  }
  const mock=url.endsWith('/road-review.js')?'export const startReview=()=>globalThis.batch':
  url.endsWith('/ui.js')?'export const $=id=>document.getElementById(id),soundIcon=()=>{},tell=()=>{},createUI=()=>({showPhoto(){},update(){}})':

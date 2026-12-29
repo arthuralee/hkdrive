@@ -1,3 +1,4 @@
+import {signContext} from './mobile-profile.js'
 import {fixture,bindObject} from './breakaway.js'
 import * as T from 'three'
 import {height} from './elevation.js'
@@ -19,9 +20,7 @@ function part(group, material, geometry, dimensions, position, solid = false) {
 
 function boardMaterial(profile, background, type) {
   const canvas = document.createElement('canvas')
-  canvas.width = 768
-  canvas.height = 256
-  const ctx = canvas.getContext('2d')
+  const ctx=signContext(canvas,768,256)
   ctx.fillStyle = background
   ctx.fillRect(0, 0, 768, 256)
   ctx.strokeStyle = '#faf8ed'

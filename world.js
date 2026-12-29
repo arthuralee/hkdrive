@@ -1,3 +1,5 @@
+import {pilotSunOffset} from './pilot-lighting.js'
+import {compact} from './mobile-profile.js'
 import {regionalBridges} from './regional-bridges.js'
 import {rampOpenings} from './ramp-openings.js'
 import {roadSurface} from './road-surface.js'
@@ -53,9 +55,10 @@ export function environment(scene,world,data,pilotLighting){
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`}))
+ pilotLighting?.decorateSky(sky.material)
  sky.renderOrder=900;scene.add(sky)
  const sun=new T.DirectionalLight(0xffead0,2.48);sun.castShadow=true
- sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.mapSize.setScalar(compact?768:1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.045;sun.shadow.radius=2
  const hemi=new T.HemisphereLight(0xf1f6ff,0xc8c1bc,2.08)
  const lamps=Array.from({length:4},()=>new T.PointLight(0xffb760,0,29,1.65))
@@ -74,7 +77,7 @@ export function environment(scene,world,data,pilotLighting){
   scene.environmentIntensity=night?.20:dusk?.72:rain?.83:1.12
   scene.fog.color.setHex(night?0x212d45:rain?0x8b9baa:dusk?0xdeb29d:0xbfccda)
   scene.fog.density=rain?.00086:.000415
-  pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)
+  const daylight=pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)??0
   for(const [i,l] of lamps.entries()){
    l.intensity=night?32:0
    if(night){
@@ -85,9 +88,10 @@ export function environment(scene,world,data,pilotLighting){
   updateHorizon(camera.position.x,camera.position.z)
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
-  if((anchor.x-x)**2+(anchor.z-z)**2>144||anchor.dusk!==dusk){
+  if((anchor.x-x)**2+(anchor.z-z)**2>144||anchor.dusk!==dusk||Math.abs((anchor.daylight??0)-daylight)>.04){
+   anchor.daylight=daylight
    anchor.dusk=dusk
-   anchor.set(x,height(x,z),z);sun.position.set(x+(dusk?-142:72),anchor.y+(dusk?53:161),z+54);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
+   anchor.set(x,height(x,z),z);sun.position.set(dusk?-142:72,dusk?53:161,54).lerp(pilotSunOffset,daylight).add(anchor);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
   }
  }
 }
@@ -137,6 +141,7 @@ export function surface(scene,data,net,pilotLighting){
  const globalFootways=net?null:footwayIndex(data),edgeMaterial=footwayMaterial()
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
+ const visible=compact?435:535,retain=compact?565:850
  function build(chunk){
   const [x,z]=chunk,g=new T.Group
   const roads=net?[...new Set(net.around(x+100,z+100,4).map(e=>e.r))]:data.roads
@@ -186,7 +191,7 @@ export function surface(scene,data,net,pilotLighting){
    let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.receiveShadow=true;g.add(mesh)
   }
   footway.addTo(g)
-  scene.add(g);built.set(chunk,g);return g
+  scene.add(g);return g
  }
  const queue=[]
  function update(x,z,budget=Infinity){
@@ -196,25 +201,31 @@ export function surface(scene,data,net,pilotLighting){
    for(let i=Math.floor(x/200)-3;i<=Math.floor(x/200)+3;i++){
     for(let j=Math.floor(z/200)-3;j<=Math.floor(z/200)+3;j++){
      const d=Math.max(Math.abs(i*200+100-x),Math.abs(j*200+100-z))
-     if(d>=535)continue
-     const chunk=data.regionalChunk?.(i*200,j*200)||base.get(i+j*1000)
-     if(chunk&&!built.has(chunk))queue.push({chunk,d})
+     const key=i+j*1000
+     if(d<visible&&!built.has(key))queue.push({key,x:i*200,z:j*200,d})
     }
    }
-   for(const [chunk,g] of built){
-    const d=Math.max(Math.abs(chunk[0]+100-x),Math.abs(chunk[1]+100-z))
-    g.visible=d<535
-    if(d>850){
+   for(const [key,tile] of built){
+    const {x:tileX,z:tileZ,group:g}=tile
+    const d=Math.max(Math.abs(tileX+100-x),Math.abs(tileZ+100-z))
+    g.visible=d<visible
+    if(d>retain){
      scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
      g.userData.portalMaterials?.forEach(m=>m.dispose())
      g.userData.roadLayout?.layout.dispose()
      g.userData.roadLayout?.asphalt.dispose()
-     built.delete(chunk)
+     built.delete(key)
     }
    }
    queue.sort((a,b)=>a.d-b.d)
   }
-  while(queue.length && (budget-->0||queue[0].d<300))build(queue.shift().chunk)
+  while(queue.length && (budget>0||queue[0].d<300)){
+   const {key,x,z}=queue.shift()
+   const chunk=data.regionalChunk?.(x,z)||base.get(key)
+   if(!chunk)continue
+   built.set(key,{x,z,group:build(chunk)})
+   budget--
+  }
  }
  return update
 }

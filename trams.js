@@ -1,3 +1,4 @@
+import {signContext} from './mobile-profile.js'
 import {fixture,bindRange,bindObject} from './breakaway.js'
 import {height as terrain} from './elevation.js'
 import {drapeTriangles,drapeLines} from './drape.js'
@@ -293,9 +294,7 @@ function ribbon(positions, colors, edge, n1, n2, offset, width, height, hex) {
 function signTexture(draw, width, height) {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  draw(canvas.getContext('2d'), width, height)
+  draw(signContext(canvas,width,height), width, height)
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4

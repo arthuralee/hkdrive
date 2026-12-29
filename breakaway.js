@@ -20,6 +20,15 @@ export function bindObject(mesh,item){
  item.parts.push({mesh,whole:true})
  if(item.broken)mesh.visible=false
 }
+export function unbindRanges(mesh){
+ for(const part of mesh.userData.fragile??[]){
+  const {item}=part
+  const i=item.parts.indexOf(part)
+  if(i!==-1)item.parts.splice(i,1)
+  if(!item.parts.length)falling.delete(item)
+ }
+ delete mesh.userData.fragile
+}
 function hide({mesh,first,last,whole}){
  if(whole)mesh.visible=false
  else if(mesh.isInstancedMesh){
@@ -63,7 +72,7 @@ export function stepDebris(dt){
  for(const o of falling){
   o.elapsed+=dt
   if(o.elapsed>9){
-   for(const part of o.parts)hide(part)
+   for(const part of o.parts){hide(part);delete part.base}
    falling.delete(o);continue
   }
   if(o.settled)continue
@@ -90,6 +99,9 @@ export function stepDebris(dt){
     pos.needsUpdate=true
    }
   }
-  o.settled=t>1.85
+  if(t>1.85){
+   o.settled=true
+   for(const part of o.parts){delete part.base;delete part.inv;delete part.space}
+  }
  }
 }

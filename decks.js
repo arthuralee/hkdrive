@@ -14,6 +14,7 @@ import {boreHeight} from './bore.js'
 import {edgeMarking, laneBoundaries, markedIntervals, pairedOffsets} from './road-markings.js'
 import {roadSurface,wornPaint,bridgeConcrete} from './road-surface.js'
 import {laneStyleCode} from './road-layout.js'
+import {compact} from './mobile-profile.js'
 
 // Match the two triangles of the rendered wearing surface, including mitres
 // and flares. A centreline projection gives the wrong station at a mitre.
@@ -495,6 +496,7 @@ export function carriageways(world,data,net,audit){
 
 export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=null,geometryAudit=null){
  const size=regional?regionalTileSize:140,active=new Map(),tiles=new Map(),coverage=new Map()
+ const loadDistance=compact?380:520,retainDistance=compact?475:700
  const key=(x,z)=>x+','+z
  const cell=p=>Math.floor(p/size)
  for(const road of data.roads){
@@ -533,14 +535,14 @@ export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=
   if(Math.hypot(x-lastX,z-lastZ)>=40){
    lastX=x;lastZ=z
    const nearby=new Map(),retained=new Set()
-   for(let i=cell(x-700);i<=cell(x+700);i++)
-    for(let j=cell(z-700);j<=cell(z+700);j++){
+   for(let i=cell(x-retainDistance);i<=cell(x+retainDistance);i++)
+    for(let j=cell(z-retainDistance);j<=cell(z+retainDistance);j++){
      const owners=coverage.get(key(i,j))
      if(!owners)continue
      const distance=Math.hypot(Math.max(i*size-x,0,x-(i+1)*size),Math.max(j*size-z,0,z-(j+1)*size))
      for(const owner of owners){
-      if(distance<700)retained.add(owner)
-      if(distance<520&&!active.has(owner)&&distance<(nearby.get(owner)??Infinity))nearby.set(owner,distance)
+      if(distance<retainDistance)retained.add(owner)
+      if(distance<loadDistance&&!active.has(owner)&&distance<(nearby.get(owner)??Infinity))nearby.set(owner,distance)
      }
     }
    for(const [owner,meshes] of active)if(!retained.has(owner))remove(owner,meshes)
