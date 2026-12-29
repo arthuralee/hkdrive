@@ -1072,6 +1072,7 @@ export function unpackRetail(data) {
 export function buildCity(scene, buildings, roads = [], options = {}) {
   const artwork = makeRetailArtwork();
   const material = cityMaterial(artwork);
+  options.pilotLighting?.decorateCity(material);
   const findRoad = roadIndex(roads);
   const retail = options.retail ?? planCityRetail(buildings, roads, options.signals, options.records || [], findRoad);
   for (const edges of retail.edges.values()) {

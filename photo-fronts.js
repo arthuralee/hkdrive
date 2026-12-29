@@ -288,8 +288,8 @@ function bank(world){
  }
 }
 
-export function photoFronts(world){
+export function photoFronts(world,surveyMK=false){
  eastPoint(world)
  central(world,false);central(world,true)
- newTown(world);bank(world)
+ if(!surveyMK){newTown(world);bank(world)}
 }

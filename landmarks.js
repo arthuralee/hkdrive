@@ -584,11 +584,12 @@ function nathanPodium(scene){
  m.finish()
 }
 
-export function landmarks(scene, data) {
-  photoFronts(scene);
+export function landmarks(scene, data, installed) {
+  const surveyMK = installed?.has('mong-kok');
+  photoFronts(scene,surveyMK);
   lanKwaiFong(scene);
   soho(scene);
-  nathanPodium(scene);
+  if(!installed?.has('top'))nathanPodium(scene);
   const omit = new Set();
   buildTower(scene,data,icc,buildICC)
   harbourSights(scene,data,omit,makeModel)
@@ -636,7 +637,7 @@ export function landmarks(scene, data) {
     near(-47, -1067, building => building.h === 13),
     near(-52, -1092, building => building.h === 13),
   ].filter(Boolean);
-  if (argyleSouth && argylePodiums.length) {
+  if (!surveyMK && argyleSouth && argylePodiums.length) {
     argyle(scene, argyleSouth, argyleNorth, argylePodiums);
     for (const building of [argyleSouth, argyleNorth, ...argylePodiums].filter(Boolean)) omit.add(building);
   }

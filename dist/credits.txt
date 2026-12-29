@@ -508,3 +508,10 @@ Ngong Ping Road · Tombus20032000 · CC BY-SA 4.0 https://creativecommons.org/li
 https://commons.wikimedia.org/wiki/File:Ngong_Ping_Road_2025.jpg
 
 Surface Light Rail alignments © OpenStreetMap contributors, ODbL 1.0 · light-rail-lines.js
+
+Street pilot (selected buildings and traffic markings, adapted for simulation)
+3D Visualisation Map (Individualised Models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. Selected geometry transformed to local coordinates and textures resized.
+https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models
+https://portal.csdi.gov.hk/csdi-webpage/doc/TNC
+Traffic Aids Drawings © Transport Department, Government of the Hong Kong Special Administrative Region. Selected road markings adapted and clipped to game surfaces.
+https://data.gov.hk/en-data/dataset/hk-td-tis_16-traffic-aids-drawings-v2

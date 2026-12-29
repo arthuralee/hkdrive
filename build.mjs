@@ -125,3 +125,39 @@ const contacts=rows.map(({way,name,vehicle,kind,lane,n,at,other})=>({way,name,ve
 const report={contacts,clearance:readAudit('clearance').rows,before:summary(oldScan),after:summary(scan),rail,grade,views,probe:{ways,poses,unsupported}}
 fs.writeFileSync('dist/flyover-audit.html',fs.readFileSync('flyover-audit.html','utf8')
  .replace('/*DATA*/{}',()=>JSON.stringify(report).replaceAll('<','\\u003c')))
+
+// Render comparisons are captured separately with capture/pilot.mjs.
+const readPilot=file=>JSON.parse(fs.readFileSync(file,'utf8'))
+const pilotViews=readPilot('pilot-views.json')
+const pilot={views:pilotViews,count:0,size:0,photos:readPilot('dist/road-photos/index.json').filter(p=>pilotViews.some(v=>v.id===p.id))}
+for(const stage of ['before','survey','after']){
+ const stats=pilot[stage]=readPilot('pilot-views/'+stage+'/stats.json')
+ for(const [i,view] of pilotViews.entries()){
+  const current=stats[i],base=pilot.before[i]
+  if(current?.id!==view.id||current.x!==base.x||current.z!==base.z||current.way!==base.way)
+   throw Error('Pilot camera mismatch '+stage+' '+view.id)
+  fs.accessSync('pilot-views/'+stage+'/'+view.id+'.webp')
+ }
+}
+for(const [key,row] of Object.entries(readPilot('pilot-data/selection.json'))){
+ const bytes=fs.readFileSync('pilot-data/'+key+'.bin')
+ const raw=zlib.gunzipSync(bytes)
+ const parts=JSON.parse(raw.subarray(4,4+raw.readUInt32LE()))
+ for(const id of row.models)if(!parts.some(p=>p.model===id))throw Error('Missing model '+id)
+ if(row.optional)continue
+ pilot.size+=bytes.length
+ pilot.count+=row.models.length
+}
+pilot.size=(pilot.size/1e6).toFixed(2)
+fs.cpSync('pilot-data','dist/pilot-data',{recursive:true})
+fs.cpSync('pilot-views','dist/pilot-views',{recursive:true})
+fs.writeFileSync('dist/pilot.html',fs.readFileSync('pilot.html','utf8')
+ .replace('/*DATA*/{}',()=>JSON.stringify(pilot).replaceAll('<','\\u003c')))
+fs.appendFileSync('dist/credits.txt',`
+Street pilot (selected buildings and traffic markings, adapted for simulation)
+3D Visualisation Map (Individualised Models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. Selected geometry transformed to local coordinates and textures resized.
+https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models
+https://portal.csdi.gov.hk/csdi-webpage/doc/TNC
+Traffic Aids Drawings © Transport Department, Government of the Hong Kong Special Administrative Region. Selected road markings adapted and clipped to game surfaces.
+https://data.gov.hk/en-data/dataset/hk-td-tis_16-traffic-aids-drawings-v2
+`)

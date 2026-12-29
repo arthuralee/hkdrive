@@ -1,0 +1,16 @@
+[
+ {"name":"Chater Road","district":"Central","id":32},
+ {"name":"Queensway","district":"Admiralty","id":29},
+ {"name":"Nathan Road","district":"Mong Kok","id":1},
+ {"name":"Pedder Street","district":"Central","id":101,"x":-1253,"z":3100,"heading":116,"pitch":11},
+ {"name":"Chater House","district":"Central","id":102,"x":-1152,"z":3115,"heading":292,"pitch":16},
+ {"name":"Queensway westbound","district":"Admiralty","id":103,"x":-455,"z":3514,"heading":279,"pitch":8},
+ {"name":"Queensway eastbound","district":"Admiralty","id":104,"x":-722,"z":3488,"heading":98,"pitch":9},
+ {"name":"Nathan Road northbound","district":"Mong Kok","id":105,"x":-76,"z":-1015,"heading":350,"pitch":8},
+ {"name":"Mong Kok Road facing south","district":"Mong Kok","id":106,"x":-83,"z":-1200,"heading":168,"pitch":10},
+ {"name":"Portland Street facing east","district":"Mong Kok","id":107,"x":-152,"z":-1121,"heading":93,"pitch":6},
+ {"name":"Argyle Street","district":"Mong Kok","id":4},
+ {"name":"Chater Road junction","district":"Central","id":108,"x":-986,"z":3167,"heading":109,"pitch":-12},
+ {"name":"Queensway junction","district":"Admiralty","id":109,"x":-715,"z":3431,"heading":305,"pitch":-12},
+ {"name":"Hong Lok Street at Argyle Street","district":"Mong Kok","id":110,"x":-163,"z":-1011,"heading":99,"pitch":-12}
+]

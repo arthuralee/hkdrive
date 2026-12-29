@@ -20,7 +20,7 @@ function paint(w,h,fn){
  fn(c.getContext('2d'),w,h)
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
 }
-export function environment(scene,world,data){
+export function environment(scene,world,data,pilotLighting){
  const env=paint(1024,512,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5997c7');g.addColorStop(.44,'#fcf9f4');g.addColorStop(.52,'#aaa69b');g.addColorStop(1,'#48454a');c.fillStyle=g;c.fillRect(0,0,w,h)
   for(let x=0;x<w;){
@@ -74,6 +74,7 @@ export function environment(scene,world,data){
   scene.environmentIntensity=night?.20:dusk?.72:rain?.83:1.12
   scene.fog.color.setHex(night?0x212d45:rain?0x8b9baa:dusk?0xdeb29d:0xbfccda)
   scene.fog.density=rain?.00086:.000415
+  pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)
   for(const [i,l] of lamps.entries()){
    l.intensity=night?32:0
    if(night){
@@ -125,7 +126,7 @@ function portalOpenings(materials,portals){
  })
 }
 
-export function surface(scene,data,net){
+export function surface(scene,data,net,pilotLighting){
  const mats=[null,sidewalkTexture(),grassTexture()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
  roadSurface(mats[0])
  const globalLayout=net?null:roadLayout(data.roads)
@@ -147,6 +148,7 @@ export function surface(scene,data,net){
   const asphalt=layout?mats[0].clone():mats[0]
   if(layout)roadSurface(asphalt,{layout,x,z})
   const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
+  if(pilotLighting)for(const material of materials)pilotLighting.decorateGround(material)
   const footway=footwayTile(footways,x,z,openings,materials[3])
   for(const poly of s)for(const [i,ring] of poly.entries())footway.ring(ring,i>0)
   if(layout)g.userData.roadLayout={layout,asphalt}

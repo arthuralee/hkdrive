@@ -1,3 +1,6 @@
+import {pilotModels} from './pilot-models.js'
+import {createPilotLighting} from './pilot-lighting.js'
+import {trafficPilot} from './traffic-pilot.js'
 import {ruralDetails,prepareRuralBuildings} from './visual-rural.js'
 import {westDetails} from './visual-west.js'
 import {kowloonDetails} from './visual-kowloon.js'
@@ -181,15 +184,21 @@ async function main(){
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data,net)
  await step('Mapping Hong Kong…')
- const omitted=landmarks(world,core)
- const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))}),ground=surface(world,data,net),green=foliage(world,data.canopy)
+ const fullSurvey=query.get('pilot')==='survey'
+ const pilot=fullSurvey||query.get('pilot')==='1'
+ const surveyModels=pilot?await pilotModels(world,core.buildings,fullSurvey):null
+ const omitted=landmarks(world,core,surveyModels?.installed)
+ if(pilot)for(const b of surveyModels.replaced)omitted.add(b)
+ const pilotLighting=pilot?createPilotLighting(data.buildings):null
+ const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
+ if(pilot)trafficPilot(world,data,net,!fullSurvey)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
  streets(spawn.x,spawn.z,0)
  await step('Laying tramlines…')
  const detailedRoads=roadside(world,core,stops)
- const viaducts=streetDetails(world,core,stops,net,true)
+ const viaducts=streetDetails(world,core,stops,net,true,surveyModels?.installed)
  const regionalSpans=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
  const streetscapes=[kowloonDetails,ruralDetails,westDetails].map(create=>create(world,net,data))
  viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z);canopy(spawn.x,spawn.z);lrt(spawn.x,spawn.z)
@@ -197,7 +206,7 @@ async function main(){
  const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,retail,clearance:buildingClearance(data.roads,net)})
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,retail,pilotLighting,clearance:buildingClearance(data.roads,net)})
  const models=new Map()
  function getModel(spec){
   if(!models.has(spec))models.set(spec,makePlayerVehicle(spec.id))

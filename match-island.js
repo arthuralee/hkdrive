@@ -264,7 +264,7 @@ function johnston(m) {
   }
 }
 
-function queensway(m) {
+function queensway(m,installed) {
   bridge(m,[-24,36.8],[33,42.2],8.18,4.45,'open')
   for(let j=0;j<14;j++) {
     const x=-24+j*4.05,d=37+j*.365
@@ -272,6 +272,7 @@ function queensway(m) {
     m.beam([x,10.55,d-2.1],[x+3.93,8.77,d-1.74],.13,.13,0xe1ded0)
   }
   for(const [x,d] of [[5.69,13],[5.01,26],[4.43,38],[4.8,50],[6.15,62]]) m.railing(x,d,d+11,0x9a8471)
+  if(installed?.has('united'))return
   m.sign(29.72,9.8,27.9,8.4,1.68,['統一中心','UNITED CENTRE'],'#23343f','#e0e3d7',-Math.PI/2)
   for(let j=0;j<12;j++) {
     const d=23+j*3.3,x=-24.3-j*.07
@@ -312,8 +313,9 @@ function queensEast(m) {
   }
 }
 
-function chater(m) {
+function chater(m,installed) {
   bridge(m,[-13.6,52.55],[10.5,55.22],7.45,4.16,'glass')
+  if(installed?.has('central'))return
   for(let j=0;j<9;j++) {
     const z=20+j*3.74, y=m.ground(-11.1,z)
     m.pane(-11.16,y+2.35,z,.13,4.24,3.58,0x526974)
@@ -334,14 +336,14 @@ const designs = new Map([
   [29,queensway],[30,queensCentral],[31,queensEast],[32,chater],
 ])
 
-export function matchIsland(world, data, stops, net) {
+export function matchIsland(world, data, stops, net, installed) {
   const scenes = []
   for (const stop of stops) {
     const design = designs.get(stop.profile.index+1)
     if (!design) continue
     const anchor = design === connaughtCentral ? {...stop,x:-1208.83,z:2983.87} : stop
     const model = new IslandModel(world, anchor)
-    design(model)
+    design(model,installed)
     scenes.push({stop, group:model.finish()})
   }
   return (x,z) => {
