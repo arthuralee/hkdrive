@@ -1,4 +1,5 @@
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
+import {surveyStream} from './survey-stream.js'
 import {pilotModels} from './pilot-models.js'
 import {createPilotLighting} from './pilot-lighting.js'
 import {trafficPilot} from './traffic-pilot.js'
@@ -212,13 +213,16 @@ async function main(){
  const tunnel=crossing(scene,data,net)
  await step('Mapping Hong Kong…')
  const fullSurvey=query.get('pilot')==='survey'
- const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')&&!query.has('review')))
+ const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')&&(!query.has('review')||roadMode)))
+ const lite=mobile&&!safe&&!query.has('pilot')&&(!query.has('review')||roadMode)
+ const detailed=pilot||lite
  const scenery=$('scenery')
- scenery.textContent=safe?'Reduced graphics · restart':pilot?'Street detail · on':'Street detail · off'
+ scenery.textContent=safe?'Reduced graphics · restart':pilot?'Street detail · high':lite?'Street detail · compact':'Street detail · off'
  scenery.onclick=()=>{
   const url=new URL(location.href)
   url.searchParams.delete('safe')
-  url.searchParams.set('pilot',safe?'0':pilot?'0':'1')
+  if(mobile&&!safe&&!detailed)url.searchParams.delete('pilot')
+  else url.searchParams.set('pilot',safe?'0':pilot?'0':'1')
   // Resume on the same road when reloading the render profile.
   if(near){
    for(const key of ['start','sight','road','street','journey','regional-journey','region-road','view','drive','flyover','garage','photos','tunnels'])url.searchParams.delete(key)
@@ -233,10 +237,11 @@ async function main(){
   for(const b of surveyModels.replaced)omitted.add(b)
   surveyModels.update(spawn.x,spawn.z)
  }
- const pilotLighting=pilot?createPilotLighting(data.buildings):null
+ const pilotLighting=detailed?createPilotLighting(data.buildings):null
  const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
- if(pilot)trafficPilot(world,data,net,!fullSurvey)
+ const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
+ paint?.(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data)
  streets(spawn.x,spawn.z,0)
@@ -250,7 +255,13 @@ async function main(){
  const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,pilotLighting,clearance:buildingClearance(data.roads,net)})
+ const clearance=buildingClearance(data.roads,net)
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,pilotLighting,clearance,survey:pilot})
+ const streamed=pilot&&!fullSurvey?surveyStream({world,city,net,clearance,buildings:data.buildings,compact:mobile,
+  live:!query.has('review')&&query.get('stream')!=='0',
+  changed(){renderer.shadowMap.needsUpdate=true;refreshContact=true}
+ }):null
+ streamed?.update(spawn.x,spawn.z)
  const models=new Map()
  function getModel(spec){
   if(!models.has(spec))models.set(spec,makePlayerVehicle(spec.id))
@@ -340,7 +351,7 @@ async function main(){
   if(scenic)rain(!!scenic.rain)
   photoPitch=(n.profile?.pitch||2)*Math.PI/180
   refreshContact=true;photoAngle=n.profile?wrap((n.profile.viewHeading??n.profile.heading)*Math.PI/180-p.ang):null
-  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);renderer.shadowMap.needsUpdate=true
+  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);paint?.(p.x,p.z,2);streamed?.update(p.x,p.z);renderer.shadowMap.needsUpdate=true
   ui?.showPhoto(n)
   ui?.update(n,0)
  }
@@ -490,6 +501,7 @@ async function main(){
   }
   surveyModels?.update(p.x,p.z)
   walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
+  paint?.(p.x,p.z);streamed?.update(p.x,p.z)
   if(!scenic||!query.has('review')){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
@@ -563,6 +575,7 @@ async function main(){
   if(roadMode){
    // Use the same active world and renderer as driving. Complete streamed
    // tiles first so the result is independent of scroll speed and order.
+   await paint?.settled().catch(()=>{})
    return (await gallery).connect(cameraStops,(stop,view,size)=>{
     const pos=net.pose(stop.e,stop.t,net.lane(stop.e,Math.floor((stop.e.r.lanes-1)/2),stop.t))
     const [x,y,z]=surveyEye(stop,pos,view,height,floorFor(stop.e))
@@ -570,6 +583,7 @@ async function main(){
     view.eye=[x,y,z]
     view.aim=[x+15*Math.sin(angle),y+15*Math.tan(view.pitch*Math.PI/180),z-15*Math.cos(angle)]
     city.update(pos.x,pos.z,Infinity)
+    paint?.(pos.x,pos.z,Infinity)
     streets(pos.x,pos.z,0,Infinity)
     return capture({...stop,view},size)
    })

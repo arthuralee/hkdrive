@@ -25,6 +25,7 @@ function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId,
  if(fixed?.broken)return
  let j=0
  for(let i=start;i<n;i+=3){
+  if(ix&&ix.getX(i)===ix.getX(i+1))continue
   a.fromBufferAttribute(pos,ix?ix.getX(i):i).applyMatrix4(transform)
   b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1).applyMatrix4(transform)
   c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2).applyMatrix4(transform)

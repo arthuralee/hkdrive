@@ -6,6 +6,7 @@ import { districtProfileAt, profileFor } from './photo-roads.js';
 import { shopTexture } from "./photo-fronts.js";
 import { localTenant, makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
 import { compact } from './mobile-profile.js';
+import { facadePhotoFor, loadFacadePhotos, photoFacadeFlag, photoFacadeStart } from './facade-photos.js';
 
 const CELL = 256;
 const GUTTER = 5;
@@ -238,14 +239,16 @@ function makeAtlas() {
   return texture;
 }
 
-function cityMaterial(artwork) {
+function cityMaterial(artwork, photoFacades) {
   const material = new THREE.MeshLambertMaterial({map: makeAtlas(), vertexColors: true});
+  const photoReady = photoFacades ? loadFacadePhotos(material.map, GRID) : {value: false};
   const windows = shopTexture('windows');
   const atlasSize = CELL * GRID;
   material.onBeforeCompile = shader => {
     shader.uniforms.night = nightFactor;
     shader.uniforms.windowMap = {value:windows};
     shader.uniforms.retailMap = {value: artwork.texture};
+    shader.uniforms.photoFacadeReady = photoReady;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
       attribute vec4 facadeGlass;
@@ -259,8 +262,12 @@ function cityMaterial(artwork) {
       varying float vTileId;
       varying vec4 vFacadeGlass;
       uniform sampler2D windowMap;
-      uniform sampler2D retailMap;`).replace('#include <map_fragment>', `
-      float cell = floor(vTileId + 0.5);
+      uniform sampler2D retailMap;
+      uniform bool photoFacadeReady;`).replace('#include <map_fragment>', `
+      float tile = floor(vTileId + 0.5);
+      bool photoTile = tile >= ${photoFacadeFlag}.0;
+      bool photo = photoTile && photoFacadeReady;
+      float cell = photoTile ? mod(tile, 32.0) : tile;
       vec2 bay = floor(vMapUv + vec2(0.0001));
       float variation = fract(sin(dot(bay, vec2(36.871, 78.233)) + cell * 13.6) * 43758.5453);
       if (cell >= 1.0 && cell <= 17.0) {
@@ -268,6 +275,7 @@ function cityMaterial(artwork) {
         else if (cell <= 11.0) cell = 10.0 + floor(variation * 2.0);
         else cell = 12.0 + floor((cell - 12.0) / 3.0) * 3.0 + floor(variation * 3.0);
       }
+      if (photo) cell = ${photoFacadeStart}.0 + floor((tile - ${photoFacadeFlag}.0) / 32.0);
       vec2 tileOrigin = vec2(mod(cell, ${GRID}.0), floor(cell / ${GRID}.0)) / ${GRID}.0;
       vec2 localUv = vec2(vMapUv.x, -vMapUv.y);
       vec2 derivativesX = dFdx(localUv);
@@ -332,11 +340,15 @@ function cityMaterial(artwork) {
         } else {
           diffuseColor.rgb *= .43 + brightness * .75;
         }
+      } else if (photo) {
+        // The photograph already carries wall and window colors. Use a small
+        // amount of the assigned district tint to keep adjoining faces coherent.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), .68) * pow(max(facadeSample.rgb,vec3(.0001)), vec3(.82)) * (.94 + variation * .19);
       } else {
         diffuseColor *= facadeSample;
       }
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      if(night>.25&&cell>=1.0&&cell<=17.0&&variation>.61){
+      if(night>.25&&((cell>=1.0&&cell<=17.0)||photo)&&variation>.61){
         vec2 b=fract(localUv);
         vec2 d=abs(b-.5);
         float w=step(d.x,.38)*step(d.y,.35)*step(.05,fract(b.x*3.));
@@ -387,7 +399,7 @@ class Batch {
     if (length < .0001) return;
     const tint = this.channels(color);
     const glazing = glass === undefined ? null : this.channels(glass);
-    const signAspect = tile>=64+retailAtlas.interiors
+    const signAspect = tile>=64+retailAtlas.interiors && tile<photoFacadeFlag
       ? Math.min(255, Math.round(255/16*Math.hypot(abX,abZ)/Math.max(.01,Math.abs(acY)))) : 0;
     const parts=this.boxes && cutFaces(points,this.boxes,uScale,vScale);
     for(const poly of parts ?? [points]){
@@ -971,7 +983,7 @@ function prepareBuilding(building, findRoad) {
     openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
-function drawBuilding(batch, building, details, artwork) {
+function drawBuilding(batch, building, details, artwork, photoFacades) {
   const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
   if (building.headhouse) {
     const top=base+height;
@@ -1027,8 +1039,11 @@ function drawBuilding(batch, building, details, artwork) {
     }
     const upgraded = edge.retail && !foundations;
     const officeFacade = facade.relief === 'glass';
+    const photo = photoFacades && !foundations && facadePhotoFor(edge, height, seed);
     if (!details) {
-      panel(batch, edge, 0, edge.length, base + ground, base + height, 0, height < 3.6 || edge.length < 1.1 ? 26 : tile, wall, columns, floorCount, glazing);
+      const upperTile = photo ? photo.tile : height < 3.6 || edge.length < 1.1 ? 26 : tile;
+      const upperColumns = photo ? Math.max(1, Math.round(edge.length / photo.width)) : columns;
+      panel(batch, edge, 0, edge.length, base + ground, base + height, 0, upperTile, wall, upperColumns, floorCount, glazing);
       const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
       panel(batch, edge, 0, edge.length, base + .01, base + ground, upgraded ? -.62 : 0, wallTile, wall, columns, 1, glazing);
       if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, upgraded ? -.62 : 0, 26, wall, columns, 1);
@@ -1045,7 +1060,7 @@ function drawBuilding(batch, building, details, artwork) {
     else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details, artwork);
     if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
-      if (height > 8 && area >= 35) {
+      if (!photo && height > 8 && area >= 35) {
         relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));
       }
       if (profile) frontageDetails(batch, edge, base, base + height, ground, random);
@@ -1096,7 +1111,7 @@ export function unpackRetail(data) {
 
 export function buildCity(scene, buildings, roads = [], options = {}) {
   const artwork = makeRetailArtwork();
-  const material = cityMaterial(artwork);
+  const material = cityMaterial(artwork, Boolean(options.pilotLighting));
   options.pilotLighting?.decorateCity(material);
   const findRoad = roadIndex(roads,options.net);
   const retail = options.retail ?? planCityRetail(buildings, roads, options.signals, options.records || [], findRoad);
@@ -1118,23 +1133,65 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     if(!tiles.has(key))tiles.set(key,{x:x*size,z:z*size,blocks:[]});
     tiles.get(key).blocks.push(b);
   }
+  // Store only index spans for resident tiles. Replacing a façade hides its
+  // render and contact triangles together, without rebuilding a city block.
+  const hidden=new Set(), addresses=new WeakMap();
+  function mask(mesh,b,off){
+    const span=mesh?.userData.spans?.get(b)
+    if(!span||Boolean(span.copy)===off)return
+    const ix=mesh.geometry.index,{start,end}=span
+    if(off){
+      span.copy=ix.array.slice(start,end)
+      ix.array.fill(ix.array[start],start,end)
+    }else{
+      ix.array.set(span.copy,start)
+      span.copy=null
+    }
+    ix.needsUpdate=true
+  }
+  group.replaceBuilding=(b,off)=>{
+    const tile=active.get(addresses.get(b))
+    if(off&&!tile?.base?.userData.spans?.has(b))return false
+    if(off)hidden.add(b);else hidden.delete(b)
+    mask(tile?.base,b,off);mask(tile?.detail,b,off)
+    return true
+  }
+  group.nearbyBuildings=(x,z,r)=>{
+    const result=[]
+    for(let i=Math.floor((x-r)/size);i<=Math.floor((x+r)/size);i++)
+      for(let j=Math.floor((z-r)/size);j<=Math.floor((z+r)/size);j++){
+        const t=tiles.get(i+j*1000)
+        if(t)result.push(...t.blocks)
+      }
+    return result
+  }
   let lx=1e8,lz=1e8,queue=[];
   // Prepare distant tiles incrementally. Keep geometry private until a
   // complete mesh can be attached and a collision refresh can see it.
   function* prepareTile({t,key}, detail) {
-    const batch=new Batch(t.x,t.z);
+    const batch=new Batch(t.x,t.z),spans=options.survey?new Map():null;
     let count=0;
     for(const b of t.blocks) {
       const block=prepareBuilding(b,findRoad);
       if(!block) continue;
       retail.edges.get(b)?.forEach(([i,bays])=>{block.edges[i].retail=bays});
       batch.boxes=options.clearance?.near(block.points);
-      drawBuilding(batch,block,detail,artwork);
+      const start=batch.indices.length
+      drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting));
+      if(spans&&batch.indices.length>start&&!block.headhouse&&!block.openBelow&&
+         !block.edges.some(e=>e.photographed)){
+        addresses.set(b,key)
+        spans.set(b,{start,end:batch.indices.length})
+      }
       if(++count%3===0) yield;
     }
     const record=active.get(key)||{x:t.x,z:t.z};
     if(batch.tiles.length){
       const mesh=batch.mesh(material);
+      if(spans){
+        mesh.userData.spans=spans
+        for(const b of hidden)mask(mesh,b,true)
+      }
       group.add(mesh);
       record[detail?'detail':'base']=mesh;
     }

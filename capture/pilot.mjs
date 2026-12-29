@@ -4,7 +4,9 @@ import {registerHooks} from 'node:module'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
 import {surface} from './mesa.mjs'
-const views=JSON.parse(readFileSync('pilot-views.json'))
+import {regionalPhotos} from '../regional-photos.js'
+const wide=process.env.CITY==='1'
+const views=wide?JSON.parse(readFileSync('city-views.json')):JSON.parse(readFileSync('pilot-views.json'))
 const pass=process.argv[2]
 if(!['before','after','survey'].includes(pass))throw Error('Specify before, survey or after')
 import {cameraFor} from '../road-review.js?camera'
@@ -32,14 +34,15 @@ const document={
 process.chdir('dist')
 Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
- location:{search:'?review=roads'+({before:'',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
+ location:{search:'?review=roads'+({before:'&pilot=0',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
  fetch:async url=>new Response(readFileSync(url))})
-const folder='../pilot-views/'+pass
+const folder=(wide?'../city-views/':'../pilot-views/')+pass
 mkdirSync(folder,{recursive:true})
 globalThis.batch={
  current:()=>31,failed(){process.exitCode=1},
  async connect(stops,take){
   const rows=JSON.parse(readFileSync('road-photos/index.json'))
+  if(wide)rows.push(...regionalPhotos)
   const stats=[]
   for(const [i,row] of views.entries()){
    if(process.argv.length>3&&!process.argv.slice(3).includes(String(row.id)))continue
@@ -52,6 +55,11 @@ globalThis.batch={
    if(batch.survey){
     batch.survey.update(pose.x,pose.z)
     await batch.survey.settled()
+   }
+   if(batch.stream){
+    batch.city.update(pose.x,pose.z,Infinity)
+    await batch.stream.settled(pose.x,pose.z)
+    console.log('Local survey models',batch.stream.stats)
    }
    take(stop,view,{width,height})
    const info=batch.stats()
@@ -77,7 +85,7 @@ globalThis.batch={
 registerHooks({load(url,context,next){
  if(url.endsWith('/main.js')){
   const loaded=next(url,context)
-  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
+  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const streamed=','const streamed=globalThis.batch.stream=').replace('const city=buildCity','const city=globalThis.batch.city=buildCity').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
  }
  const mock=url.endsWith('/road-review.js')?'export const startReview=()=>globalThis.batch':
  url.endsWith('/ui.js')?'export const $=id=>document.getElementById(id),soundIcon=()=>{},tell=()=>{},createUI=()=>({showPhoto(){},update(){}})':

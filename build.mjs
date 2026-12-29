@@ -150,15 +150,34 @@ for(const [key,row] of Object.entries(readPilot('pilot-data/selection.json'))){
  pilot.count+=row.models.length
 }
 pilot.size=(pilot.size/1e6).toFixed(2)
+fs.copyFileSync('traffic-paint.bin','dist/traffic-paint.bin')
+await build({entryPoints:['survey-worker.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/survey-worker.js'})
 fs.cpSync('pilot-data','dist/pilot-data',{recursive:true})
 fs.cpSync('pilot-views','dist/pilot-views',{recursive:true})
 fs.writeFileSync('dist/pilot.html',fs.readFileSync('pilot.html','utf8')
  .replace('/*DATA*/{}',()=>JSON.stringify(pilot).replaceAll('<','\\u003c')))
 fs.appendFileSync('dist/credits.txt',`
-Street pilot (selected buildings and traffic markings, adapted for simulation)
+Hong Kong streets (textured buildings and traffic markings, adapted for simulation)
 3D Visualisation Map (Individualised Models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. Selected geometry transformed to local coordinates and textures resized.
 https://data.gov.hk/en-data/dataset/hk-landsd-openmap-3d-visualisation-map-individualised-models
 https://portal.csdi.gov.hk/csdi-webpage/doc/TNC
 Traffic Aids Drawings © Transport Department, Government of the Hong Kong Special Administrative Region. Selected road markings adapted and clipped to game surfaces.
 https://data.gov.hk/en-data/dataset/hk-td-tis_16-traffic-aids-drawings-v2
 `)
+
+fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/facade-credits.txt','utf8'))
+
+const baseViews=readPilot('city-views/before/stats.json')
+const currentViews=readPilot('city-views/after/stats.json')
+const legacyPhotos=readPilot('dist/road-photos/index.json')
+const comparisons=readPilot('city-views.json').map(({id,district},i)=>{
+ const a=baseViews[i],b=currentViews[i]
+ if(a.id!==id||b.id!==id||a.x!==b.x||a.z!==b.z||a.way!==b.way)throw Error('City camera mismatch '+id)
+ for(const stage of ['before','after'])fs.accessSync('city-views/'+stage+'/'+id+'.webp')
+ const p=id<=83?legacyPhotos[id-1]:regionalPhotos[id-84]
+ const image=id<=83?'road-photos/'+id+'.webp':p.image
+ fs.accessSync('dist/'+image)
+ return {id,district,image,road:b.road,start:[b.way,b.x,b.z].join(','),credit:p.credit||p.creator,source:p.source||p.sourceUrl,licenses:p.licenses||[{name:p.license,url:p.licenseUrl}]}
+})
+fs.cpSync('city-views','dist/city-views',{recursive:true})
+fs.writeFileSync('dist/city.html',fs.readFileSync('city.html','utf8').replace('/*ROWS*/[]',()=>JSON.stringify(comparisons).replaceAll('<','\\u003c')))

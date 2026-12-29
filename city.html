@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hong Kong Drive · Street comparisons</title>
+<style>
+*{box-sizing:border-box}body{background:#10151b;color:#f4f5f6;font:16px/1.45 system-ui,sans-serif;max-width:1760px;margin:auto;padding:32px clamp(16px,4vw,60px) 80px}header,article{border-bottom:1px solid #394048}header{padding-bottom:1rem}h1{font-size:clamp(30px,4vw,48px);line-height:1.08;letter-spacing:-.048em;margin:.6em 0 .35em}h2{margin:0;font-size:clamp(20px,2vw,28px);letter-spacing:-.03em}a{color:inherit;text-underline-offset:4px}p{color:#bac4cd;max-width:72ch;margin:.6em 0}.gold,small,strong{color:#ffd257}small{font-size:.9rem;font-weight:650}nav,.line,.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}nav{color:#e6e9ec}.controls{position:sticky;top:0;background:#10151bf5;padding:15px 0;z-index:1}select,button,.drive{background:#1e2832;color:white;border:1px solid #3a4755;padding:9px 14px;font:inherit;border-radius:9px;max-width:100%;cursor:pointer}.drive{text-decoration:none;font-weight:600}a:hover,button:hover{color:#ffda72}button[aria-pressed=true]{background:#ffd25c;border-color:#ffd25c;color:#171c23}article{padding:24px 0 30px;scroll-margin-top:70px}.images{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure{margin:12px 0 4px}figcaption{font-weight:600;padding:5px 0;color:#d4dce4}img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:#070a0e;border-radius:6px}footer{font-size:.89rem;color:#adb6c1;margin-top:8px}.toggle{display:none}
+@media(max-width:820px){body{padding-top:18px}.images{display:block}figure{display:none}figure.chosen{display:block}img{max-height:60vh;aspect-ratio:auto;min-height:150px}.toggle{display:flex;gap:6px;width:100%}select{width:100%}.toggle button{flex:1;font-size:.94rem;padding:8px}.controls{gap:6px;padding:10px 0}article{scroll-margin-top:110px}.line{flex-wrap:nowrap}.drive{padding:8px 11px}nav{font-size:14px}}
+</style>
+<header>
+<nav><a href="./">Hong Kong Drive</a><a href="pilot.html">Original pilot</a></nav>
+<h1>Hong Kong at street level</h1>
+<p>Compare 16 streets across Hong Kong Island, Kowloon, the New Territories and Lantau. Both game views use the same camera. Open an image for a closer look.</p>
+<p>These captures show the buildings packaged with the game. Desktop driving can load additional survey models nearby. Photo angles and dates vary.</p>
+</header>
+<div class="controls"><select aria-label="Jump to street"><option value="">Jump to a street</option></select><div class="toggle"><button>Photo</button><button>Detail off</button><button aria-pressed="true">Detail on</button></div></div>
+<main></main>
+<script>
+const rows=/*ROWS*/[]
+const main=document.querySelector('main'),select=document.querySelector('select')
+for(const r of rows){
+ const card=document.createElement('article')
+ card.id='street-'+r.id
+ select.add(new Option(r.district+' · '+r.road,card.id))
+ card.innerHTML=`<div class="line"><div><small>${r.district}</small><h2>${r.road}</h2></div><a class="drive" href="./?pilot=1&underpass=${r.start}">Drive</a></div>
+ <div class="images">${[r.image,'city-views/before/'+r.id+'.webp','city-views/after/'+r.id+'.webp'].map((url,i)=>{
+ const label=['Street photo','Street detail off','Street detail on'][i]
+ return `<figure class="${i===2?'chosen':''}"><figcaption class="${i===2?'gold':''}">${label}</figcaption><a target="_blank" rel="noopener" href="${url}"><img loading="lazy" src="${url}" alt="${r.road} · ${label}"></a></figure>`
+ }).join('')}</div>
+ <footer>Photo by <a href="${r.source}">${r.credit}</a> · ${r.licenses.map(l=>`<a href="${l.url}">${l.name}</a>`).join(' · ')}</footer>`
+ main.append(card)
+}
+select.onchange=()=>{if(select.value)document.getElementById(select.value).scrollIntoView()}
+const buttons=document.querySelectorAll('.toggle button')
+buttons.forEach((button,i)=>button.onclick=()=>{
+ const current=[...main.children].find(card=>card.getBoundingClientRect().bottom>125)
+ const y=current?.getBoundingClientRect().top
+ buttons.forEach(b=>b.setAttribute('aria-pressed',String(b===button)))
+ document.querySelectorAll('figure').forEach((f,j)=>f.classList.toggle('chosen',j%3===i))
+ if(current)window.scrollBy(0,current.getBoundingClientRect().top-y)
+})
+</script>
+</html>

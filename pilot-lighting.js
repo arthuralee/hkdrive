@@ -1,30 +1,33 @@
 import * as T from 'three'
+import {compact} from './mobile-profile.js'
 import {facadeReflectionShader} from './survey-material.js'
 
 // The greater distance keeps the tops of tall buildings behind the light's
 // near plane. Its direction puts sunlit and shaded faces across the street.
 export const pilotSunOffset = new T.Vector3(156, 233, 117)
 
-// Central and Admiralty share an atlas section. Mong Kok has its own.
-const studyAreas = [
-  {west: -2200, east: 120, south: 2450, north: 3700},
-  {west: -800, east: 500, south: -1550, north: -360},
-]
-
-const metresPerPixel = 1.5
-const padding = 16
-
-function makeOcclusionAtlas(buildings) {
-  let height = 0
-  const regions = studyAreas.map(area => {
-    const width = Math.ceil((area.east - area.west + 2 * padding) / metresPerPixel)
-    const rows = Math.ceil((area.north - area.south + 2 * padding) / metresPerPixel)
-    const region = {...area, x: area.west - padding, z: area.south - padding, width, rows, row: height}
-    height += rows
-    return region
-  })
-  const width = Math.max(...regions.map(region => region.width))
-  const pixels = new Uint8Array(width * height)
+// Keep a rolling 4 x 4 atlas. Moving one cell replaces only its outer
+// row/column. Texture wrapping maintains linear filtering across cell seams.
+export function makeOcclusionAtlas(buildings) {
+  const metresPerPixel = compact ? 2.25 : 1.5
+  const tile = compact ? 96 : 160
+  const size = metresPerPixel * tile
+  const width = tile * 4
+  const pixels = new Uint8Array(width * width)
+  const cells = new Map(), key = (x,z) => x+z*1000
+  for (const b of buildings) {
+    if (b.p.length<3 || b.h<2) continue
+    let l=Infinity,r=-Infinity,t=Infinity,u=-Infinity
+    for (const [x,z] of b.p) {
+      l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);u=Math.max(u,z)
+    }
+    for (let x=Math.floor((l-16)/size);x<=Math.floor((r+16)/size);x++)
+      for (let z=Math.floor((t-16)/size);z<=Math.floor((u+16)/size);z++) {
+        const k=key(x,z)
+        if (!cells.has(k)) cells.set(k,[])
+        cells.get(k).push(b)
+      }
+  }
 
   function stampEdge(region, a, b, spread, strength) {
     const dx = b[0] - a[0], dz = b[1] - a[1]
@@ -48,42 +51,41 @@ function makeOcclusionAtlas(buildings) {
         const core = Math.max(0, 1 - distance / 2.8)
         const falloff = 1 - distance / spread
         const value = Math.round(strength * (.51 * core + .49 * falloff * falloff))
-        const index = offset + col
+        const index = offset + region.col + col
         pixels[index] = Math.max(pixels[index], value)
       }
     }
   }
 
-  for (const {p, h} of buildings) {
-    const first = p?.[0]
-    if (!first || p.length < 3 || h < 2) continue
-    // Keep buildings along the atlas boundaries even if their first vertex lies just outside them.
-    const region = regions.find(({west, east, south, north}) =>
-      first[0] > west - 220 && first[0] < east + 220 &&
-      first[1] > south - 220 && first[1] < north + 220)
-    if (!region) continue
-    const buildingHeight = h || 12
-    const spread = T.MathUtils.clamp(4.6 + buildingHeight * .048, 4.9, 15)
-    const strength = T.MathUtils.clamp(152 + buildingHeight * 1.6, 158, 255)
-    for (let i = 0; i < p.length; i++) stampEdge(region, p[i], p[(i + 1) % p.length], spread, strength)
-  }
-
-  const texture = new T.DataTexture(pixels, width, height, T.RedFormat)
+  const texture = new T.DataTexture(pixels, width, width, T.RedFormat)
+  texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.minFilter = texture.magFilter = T.LinearFilter
-  texture.needsUpdate = true
-
-  const literal = value => value.toFixed(3)
-  const sampling = regions.map(region => `
-    if (xz.x >= ${literal(region.west - 8)} && xz.x <= ${literal(region.east + 8)} &&
-        xz.y >= ${literal(region.south - 8)} && xz.y <= ${literal(region.north + 8)}) {
-      vec2 uv = (xz - vec2(${literal(region.x)}, ${literal(region.z)})) / ${literal(metresPerPixel)};
-      uv.y += ${literal(region.row)};
-      vec2 edge = min(xz - vec2(${literal(region.west - 8)}, ${literal(region.south - 8)}),
-        vec2(${literal(region.east + 8)}, ${literal(region.north + 8)}) - xz);
-      return texture2D(pilotOcclusionMap, uv / vec2(${literal(width)}, ${literal(height)})).r *
-        smoothstep(0.0, 14.0, min(edge.x, edge.y));
-    }`).join('\n')
-  return {texture, sampling}
+  const center={value:new T.Vector2()}
+  const slots=new Map()
+  let last
+  function update(x,z) {
+    const a=Math.round(x/size),b=Math.round(z/size)
+    if (key(a,b)===last) return
+    last=key(a,b)
+    center.value.set(a*size,b*size)
+    for(let i=a-2;i<a+2;i++)for(let j=b-2;j<b+2;j++){
+      const col=(i&3)*tile,row=(j&3)*tile,index=row*width+col
+      if(slots.get(index)===key(i,j))continue
+      slots.set(index,key(i,j))
+      for(let k=0;k<tile;k++)pixels.fill(0,index+k*width,index+k*width+tile)
+      const region={width:tile,rows:tile,x:i*size,z:j*size,col,row}
+      for(const {p,h} of cells.get(key(i,j))||[]){
+        const spread=T.MathUtils.clamp(4.6+(h||12)*.048,4.9,15)
+        const strength=T.MathUtils.clamp(152+(h||12)*1.6,158,255)
+        for(let k=0;k<p.length;k++)stampEdge(region,p[k],p[(k+1)%p.length],spread,strength)
+      }
+    }
+    texture.needsUpdate=true
+  }
+  const sampling=`vec2 d=abs(xz-shadowCenter);
+    float strength=1.-smoothstep(${(size*1.42).toFixed(2)},${(size*2-2).toFixed(2)},max(d.x,d.y));
+    return strength*texture2D(pilotOcclusionMap,xz/${(size*4).toFixed(1)}).r;`
+  return {texture,center,update,sampling}
 }
 
 function decorate(material, key, modify) {
@@ -97,7 +99,7 @@ function decorate(material, key, modify) {
 }
 
 export function createPilotLighting(buildings) {
-  const {texture, sampling} = makeOcclusionAtlas(buildings)
+  const {texture, center, update, sampling} = makeOcclusionAtlas(buildings)
   const daylight = {value: 0}
   const facadeEnvironment = {value: null}
   const groundMaterials = new WeakSet()
@@ -117,6 +119,7 @@ export function createPilotLighting(buildings) {
     decorate(material, '|pilot-occlusion', shader => {
       // Portal materials invoke their source material's shader hook.
       if (shader.uniforms.pilotOcclusionMap) return
+      shader.uniforms.shadowCenter = center
       shader.uniforms.pilotOcclusionMap = {value: texture}
       shader.uniforms.pilotDaylight = daylight
       const varying = 'varying vec2 vPilotGroundXZ;\n'
@@ -126,10 +129,11 @@ export function createPilotLighting(buildings) {
       `)
       shader.fragmentShader = varying + `
         uniform sampler2D pilotOcclusionMap;
+        uniform vec2 shadowCenter;
         uniform float pilotDaylight;
         float pilotGroundOcclusion(vec2 xz) {
           ${sampling}
-          return 0.0;
+
         }
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
         if (pilotDaylight > 0.0) {
@@ -151,7 +155,7 @@ export function createPilotLighting(buildings) {
         .replace('#include <common>', `#include <common>\n${facadeReflectionShader}`)
         .replace('.34*reflection', '.34*reflection*(1.0-pilotDaylight)')
         .replace('#include <opaque_fragment>', `
-          if (pilotDaylight > 0.0 && cell >= 12.0 && cell <= 14.0) {
+          if (pilotDaylight > 0.0 && ((cell >= 12.0 && cell <= 14.0) || (cell >= 43.0 && cell <= 45.0))) {
             vec2 pane = fract(localUv + vec2(0.0, .00001)) * 256.0;
             float halfBay = mod(pane.x - 8.0, 120.0);
             float border = min(min(halfBay - 3.0, 117.0 - halfBay), min(pane.y - 11.0, 218.0 - pane.y));
@@ -194,14 +198,8 @@ export function createPilotLighting(buildings) {
   }
 
   function updateEnvironment(scene, sun, hemi, renderer, player, night) {
-    let blend = 0
-    if (!night && !player.rain && !player.sunset) {
-      for (const {west, east, south, north} of studyAreas) {
-        const dx = Math.max(west - player.x, player.x - east, 0)
-        const dz = Math.max(south - player.z, player.z - north, 0)
-        blend = Math.max(blend, 1 - T.MathUtils.smoothstep(Math.hypot(dx, dz), 0, 140))
-      }
-    }
+    const blend = night || player.rain || player.sunset ? 0 : 1
+    if (blend) update(player.x,player.z)
     daylight.value = blend
     facadeEnvironment.value = scene.environment
     hemi.color.copy(skyFill).lerp(pilotSky, blend)
