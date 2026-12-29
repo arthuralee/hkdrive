@@ -139,6 +139,24 @@ export function sections(r,net,joints){
   const j=q.side>0?0:1
   flare[i][j]=Math.max(flare[i][j],base+widening(r,lengths[i],-q.side)-widths[i])
  }
+ // Allow the rear corner of a bus to clear the last Waterloo bend.
+ if(r.separated&&(r.id===66348978||r.id===1593247573))for(let i=0;i<=last;i++){
+  const d=r.id===66348978?lengths[last]-lengths[i]:lengths[i]
+  flare[i][1]+=.38*Math.max(0,1-d/9)
+ }
+ // Widen the mouths at Sham Mong Road for turning bus overhangs.
+ if(net.regionalFit&&[104292066,446822817,786489064,151705892,494454992,446822811,103533614].includes(r.id)){
+  for(let i=0;i<=last;i++){
+   const [x,z]=pts[i]
+   const d=Math.min(Math.hypot(x+2180.74,z+2395.14),Math.hypot(x+2185.27,z+2383.82))
+   widths[i]+=.85*Math.max(0,Math.min(1,(13-d)/6))
+  }
+ }
+ // Keep the bus lane axis fixed while flaring only the two shoulders.
+ if(net.regionalFit&&r.id===494454992)for(let i=0;i<=last;i++){
+  const d=lengths[last]-lengths[i],extra=.5*Math.max(0,1-Math.abs(d-9)/8)
+  flare[i][0]+=extra;flare[i][1]+=extra
+ }
  cottonSections(r,pts,normals,widths,flare,lengths,joints.legs,node)
  return {normals,widths,flare,lengths,start,end,nodes:pts.map((_,i)=>node(i))}
 }

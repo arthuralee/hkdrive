@@ -171,3 +171,15 @@ Run `npm run build` and `npm run test:structures` from the project root. The sui
 - The support sweep carries road selection across every lane of each mapped way. It uses the taxi and double-decker and isolates road support from scenery. It flags differences above 18 cm and a seated chassis more than 40 cm below the lane.
 - The building test checks a clearance envelope for all portals. The Cheung Tsing regression additionally loads the local buildings, approach decks and tunnel meshes, then checks every vehicle against the collision engine at 50 cm intervals near each mouth.
 - Run `node barrier-check.mjs`, `node wall-slide-check.mjs` and `node contact-check.mjs` for hard impacts, reversing after crumpling or repair, late-loading barriers, grazing contacts and curb traversal.
+
+### Flyover regression checks
+
+The complete command is `npm run test:flyover-audit`. It also reruns the 444-road clearance sweep, checks for new upper and lower road pairs and verifies the built comparison page and its game links.
+
+Run `npm run test:flyovers` on the packed map after road or renderer changes. It samples both sides of each deck at intervals up to one metre. It checks for rails on open edges, rails within 1.14 m of another lane at similar height, sharp slope changes and short elevated links that lose two or more through lanes and immediately widen again. Results are written to `../flyover-current.json`. Each rail finding is compared by road, barrier, lane and side. Moving an obstruction to another road still fails the check.
+
+Run `npm run test:flyover-contacts` for the slower taxi and double-decker mesh pass. It uses a fixed set of previous problem locations from `flyover-cases.json` and nine additional ground roads. It samples lanes at intervals up to 0.5 m and checks the pavement at each deck position. The comparison groups static contacts by road, obstacle, vehicle, type and lane. The counts are sensitive to changes in segment length and tessellation. These checks complement `npm run test:cotton`, `node lane-check.mjs` and the separate headroom audit.
+
+To investigate new flags, run `node flyover-probe.mjs ../flyover-current.json ../new-contacts.json --lower`. Use `node fork-plan.mjs ../flyover-current.json` to propose shared grades in `../candidate-forks.js`. Inspect the branch directions, grade profiles and clearance below before adopting a control. For changes to the Argyle service roads, regenerate the surface tiles with `node lane-surfaces.mjs` before building. The optional `--argyle` mode only adds pavement to the existing core pack.
+
+For visual review use `FLYOVERS=flyover-views.json node capture/cotton.mjs flyover-views/after` with the same Mesa setup as Cotton Tree. Review the captured images, then run `node build.mjs` to update `/flyover-audit.html`. The queue links open the game up to 24 m before each position. The checked-in baseline and contacts files record remaining findings. Update them from the reviewed scan and vehicle replay only after inspecting individual changes. The tests never overwrite them.

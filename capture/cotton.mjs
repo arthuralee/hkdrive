@@ -3,6 +3,7 @@
 // DRIVE=1 node capture/cotton.mjs follows the first 1.45 km with the
 // player taxi. DRIVE=full continues to The Peak. No NPC traffic in drives.
 import {cottonRoute,cottonViews} from '../cotton-route.mjs'
+import {camera} from './flyovers.mjs'
 import {registerHooks} from 'node:module'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
@@ -16,6 +17,7 @@ const document={
  querySelectorAll:()=>[],createElement:k=>k==='canvas'?createCanvas(1,1):Object.create(el),
  addEventListener(){},createElementNS:(_,k)=>document.createElement(k)
 }
+const review=process.env.FLYOVERS&&JSON.parse(readFileSync(process.env.FLYOVERS))
 process.chdir('dist')
 Object.assign(globalThis,{document,Image,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
@@ -33,14 +35,14 @@ globalThis.batch={
    return climb(batch.world,false,trip)
   }
   const {sample}=trip
-  const targets=process.argv.length>3?process.argv.slice(3).map(Number):
+  const targets=review?review.map(r=>r.way):process.argv.length>3?process.argv.slice(3).map(Number):
     cottonViews
   for(const [i,id] of targets.entries()){
-   const d=Math.abs(id),high=id<0,p=sample(d),aim=sample(d+18)
-   const heading=Math.atan2(aim.x-p.x,p.z-aim.z)*180/Math.PI
+   const d=Math.abs(id),high=!review&&id<0,view=review&&camera(batch.net,review[i]),p=view?.p??sample(d),aim=view?null:sample(d+18)
+   const heading=view?.heading??Math.atan2(aim.x-p.x,p.z-aim.z)*180/Math.PI
    const stop={...p,profile:{id:'cotton-'+id,heading}}
    const width=880,height=504
-   const pitch=high?-37:Math.atan2(aim.y-p.y,18)*180/Math.PI-9
+   const pitch=view?.pitch??(high?-37:Math.atan2(aim.y-p.y,18)*180/Math.PI-9)
    take(stop,{heading,pitch,elevation:high?22:3.7,fov:60},{width,height})
    const ab=Buffer.alloc(width*height*4)
    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,ab)

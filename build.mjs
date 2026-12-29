@@ -99,3 +99,29 @@ for(const id of cottonViews)for(const version of ['before','after'])
  fs.accessSync('cotton-views/'+version+'/'+id+'.webp')
 fs.cpSync('cotton-views','dist/cotton',{recursive:true})
 fs.writeFileSync('dist/cotton-audit.html',fs.readFileSync('cotton-audit.html','utf8').replace('/*STATIONS*/[]',JSON.stringify(cottonViews)))
+
+const readAudit=name=>JSON.parse(fs.readFileSync('flyover-'+name+'.json','utf8'))
+const summary=scan=>({...scan.counts,samples:scan.hits.reduce((n,h)=>n+h.n,0)})
+const oldScan=readAudit('cases'),scan=readAudit('baseline'),views=readAudit('views')
+const {rows,ways,poses,unsupported}=readAudit('contacts')
+for(const q of views)for(const version of ['before','after'])
+ fs.accessSync('flyover-views/'+version+'/'+q.way+'.webp')
+fs.cpSync('flyover-views','dist/flyover-views',{recursive:true})
+const sites=new Map()
+for(const h of scan.hits){
+ if(!sites.has(h.way))sites.set(h.way,{way:h.way,name:h.name,n:0,at:h.at,vehicles:new Set()})
+ const site=sites.get(h.way)
+ site.n+=h.n
+ for(const row of rows){
+  if(row.way!==h.way||row.other!==h.rail||row.kind!=='rail'||row.lane!==h.lane)continue
+  if(Math.hypot(row.at[0]-h.at[0],row.at[1]-h.at[1])>16)continue
+  if(!site.vehicles.size)site.at=h.at
+  site.vehicles.add(row.vehicle)
+ }
+}
+const rail=[...sites.values()].map(({vehicles,...q})=>({...q,contact:[...vehicles].sort().join(' + ')})).sort((a,b)=>b.n-a.n)
+const grade=scan.spikes.map(({ids,name,at,jump})=>({way:ids[0],name,at,jump}))
+const contacts=rows.map(({way,name,vehicle,kind,lane,n,at,other})=>({way,name,vehicle,kind,lane,n,at,other}))
+const report={contacts,clearance:readAudit('clearance').rows,before:summary(oldScan),after:summary(scan),rail,grade,views,probe:{ways,poses,unsupported}}
+fs.writeFileSync('dist/flyover-audit.html',fs.readFileSync('flyover-audit.html','utf8')
+ .replace('/*DATA*/{}',()=>JSON.stringify(report).replaceAll('<','\\u003c')))

@@ -5,13 +5,14 @@ import {auditNetwork} from './audit-network.mjs'
 import {widening} from './lane-transitions.js'
 
 const {data}=auditNetwork()
+const serviceOnly=process.argv.includes('--argyle')
 const additions=new Map()
 const key=(x,z)=>Math.floor(x/200)+1000*Math.floor(z/200)
 const norm=([x,z],[X,Z])=>{const d=Math.hypot(X-x,Z-z);return [(z-Z)/d,(X-x)/d]}
 const round=x=>Math.round(x*1000)/1000
 for(const r of data.roads){
- if(!r.transition||r.deck||r.tunnel)continue
- const {start,end,length}=r.transition
+ if((serviceOnly?!r.divided:!r.transition&&!r.divided)||r.deck||r.tunnel)continue
+ const {start,end,length}=r.transition||{}
  const pts=r.p,dist=[0]
  const normals=pts.map((p,i)=>{
   if(i)dist.push(dist[i-1]+Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]))
@@ -23,9 +24,11 @@ for(const r of data.roads){
   const k=Math.max(1.28,1+a*c+b*d)
   return [(a+c)/k,(b+d)/k]
  })
- for(const q of [start,end]){
-  if(!q?.narrow)continue
-  const lo=q===start?0:length-q.run,hi=q===start?q.run:length
+ // The two ground carriageways beside the Argyle ramps moved outward.
+ // Recut the paved edge for their full length, including constant widths.
+ const intervals=r.divided?[[0,dist.at(-1)]]:[start,end].filter(q=>q?.narrow)
+  .map(q=>q===start?[0,q.run]:[length-q.run,length])
+ for(const [lo,hi] of intervals){
   const edges=[[],[]]
   for(let i=1;i<pts.length;i++){
    const l=Math.max(lo,dist[i-1]),h=Math.min(hi,dist[i])
@@ -52,4 +55,4 @@ for(const r of data.roads){
  }
 }
 console.log('Lane transitions',data.laneStats)
-execFileSync('python3',['-P','lane-surfaces.py'],{input:JSON.stringify(Object.fromEntries(additions)),stdio:['pipe','inherit','inherit']})
+execFileSync('python3',['-P','lane-surfaces.py',...(serviceOnly?['--argyle']:[])],{input:JSON.stringify(Object.fromEntries(additions)),stdio:['pipe','inherit','inherit']})

@@ -1,3 +1,4 @@
+import {fitForks} from './flyover-fit.js'
 import {fitCottonGrades} from './cotton-fit.js'
 import offsets from './overlap-levels.js'
 import {fitLandings} from './landing-fit.js'
@@ -169,7 +170,7 @@ export function fitRamps(net) {
   }
   return best
  }
- if(net.regionalFit)for(const n of legs.keys())n.fitted+=offsets[n.x+","+n.z]||0
+ if(net.regionalFit)for(const n of legs.keys())n.fitted+=offsets[net.original?.get(n.x+","+n.z)??n.x+","+n.z]||0
  // At Boundary Street the two surface lanes converge on the landing
  // from both sides. End the descent before they reach the parapets.
  // Spread the drop back toward the last overhead crossing.
@@ -239,10 +240,11 @@ export function fitRamps(net) {
   }
  }
  if(net.regionalFit){
+  fitForks(net,legs,edges)
   fitCottonGrades(net,edges)
   // The Garden Road slip ends inside the full width of the main
   // carriageway. Drape the whole shared apron over the same terrain.
-  for(const e of edges)if(e.r.id===42255308||e.r.id===284648294){
+  for(const e of edges)if(e.r.id===1593247573||e.r.id===42255308||e.r.id===284648294){
    for(const n of [e.a,e.b]){n.apron=0;n.seam=0;n.fitted=n.base}
   }
  }

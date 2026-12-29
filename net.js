@@ -1,3 +1,4 @@
+import {divideDecks} from './flyover-fit.js'
 import {planTransitions,taperSections,laneAxis,transitionAt} from './lane-transitions.js'
 import {roundRoads} from './road-curves.js'
 import {fitCrossings,prepareCrossings} from './crossing-fit.js'
@@ -32,8 +33,15 @@ export function network(data,raw=false,lanes=true){
   // traffic and rails instead of scaling only its rendered end.
   if(!raw&&r.id===249578516&&r.deck){r.lanes=3;r.w=10.34}
  }
+ const combined=!raw&&data.roads.some(r=>r.regional)
+ if(combined)for(const r of data.roads){
+  // Carry the three continuing lanes across the pair of intersections.
+  if(r.id===446822809&&r.deck){r.lanes=3;r.w=9.92}
+ }
+ let original
  if(!raw){
   roundRoads(data)
+  if(combined)original=divideDecks(data)
   if(lanes)planTransitions(data)
   if(lanes)for(const r of data.roads)taperSections(r)
  }
@@ -200,7 +208,7 @@ export function network(data,raw=false,lanes=true){
  function pose(e,t,off=lane(e,0,t)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- const net={regionalFit:!raw&&data.roads.some(r=>r.regional),nodes,links,around,driveable,nearest,options,route,pose,lane}
+ const net={regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,pose,lane}
  fitRamps(net)
  registerNetwork(data,net)
  return net

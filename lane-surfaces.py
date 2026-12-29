@@ -40,9 +40,11 @@ def patch(tile):
         new=g.union(cut) if i==3 else g.difference(cut)
         tile[i]=[[ring(p.exterior)]+[ring(h) for h in p.interiors] for p in polys(new)]
     return True
-core=json.load(open('data.json'))['chunks']
+service_only='--argyle' in sys.argv
+core=read(out/'chunks.bin') if service_only else json.load(open('data.json'))['chunks']
 n=sum(map(patch,core))
 (out/'chunks.bin').write_bytes(pack(core))
+if service_only: sys.exit(0)
 base=Path('regional')
 index=read(base/'regional-tiles.bin')
 print('Paved core tiles',n,flush=True)
