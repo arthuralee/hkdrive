@@ -1,47 +1,13 @@
 import * as T from 'three'
 import {height} from './elevation.js'
+import {leafClusters} from './trees.js'
 
 const turn = Math.PI * 2
 const up = new T.Vector3(0, 1, 0)
 const boxGeometry = new T.BoxGeometry(1, 1, 1)
 const cylinderGeometry = new T.CylinderGeometry(.36, .5, 1, 7)
-const crownGeometry = new T.IcosahedronGeometry(1, 1)
-const crownPositions = crownGeometry.attributes.position
-const crownColors = []
-for (let i = 0; i < crownPositions.count; i++) {
-  const x = crownPositions.getX(i), y = crownPositions.getY(i), z = crownPositions.getZ(i)
-  const edge = 1 + .12 * Math.sin(9 * x + 4 * y) * Math.cos(8 * z - 2 * x)
-  crownPositions.setXYZ(i, x * edge, y * edge, z * edge)
-  const shade = .76 + .19 * y + .11 * Math.sin(27 * x + 16 * z + 8 * y)
-  crownColors.push(shade, shade, shade * .97)
-}
-crownGeometry.setAttribute('color', new T.Float32BufferAttribute(crownColors, 3))
+const [crownGeometry, leafMaterial] = leafClusters()
 const solidMaterial = new T.MeshLambertMaterial()
-const texels = new Uint8Array(96 * 96 * 4)
-const leaves = randomFor(96831)
-for (let i = 0; i < texels.length; i += 4) {
-  const shade = 188 + leaves() * 46
-  texels.set([shade, shade, shade, 255], i)
-}
-for (let i = 0; i < 1490; i++) {
-  const x = Math.floor(leaves() * 96), y = Math.floor(leaves() * 96)
-  const angle = leaves() * turn, s = Math.sin(angle), c = Math.cos(angle)
-  const length = 1.2 + leaves() * 1.9, width = .9 + leaves() * .8, shade = 190 + leaves() * 64
-  for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) {
-    const along = (u * c + v * s) / length, across = (v * c - u * s) / width
-    if (along * along + across * across >= 1) continue
-    const index = (((y + v + 96) % 96) * 96 + (x + u + 96) % 96) * 4
-    texels.set([shade, shade, shade * .98, 255], index)
-  }
-}
-const leafTexture = new T.DataTexture(texels, 96, 96)
-leafTexture.colorSpace = T.SRGBColorSpace
-leafTexture.magFilter = T.LinearFilter
-leafTexture.minFilter = T.LinearMipmapLinearFilter
-leafTexture.wrapS = leafTexture.wrapT = T.RepeatWrapping
-leafTexture.generateMipmaps = true
-leafTexture.needsUpdate = true
-const leafMaterial = new T.MeshLambertMaterial({vertexColors: true, map: leafTexture})
 
 export function randomFor(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296)

@@ -111,7 +111,8 @@ function paintFacade(context, number, random) {
   const balcony = number >= 7 && number <= 9;
   const masonry = number >= 15;
   const broad = number >= 10;
-  rect(context, office ? '#829aa3' : '#e8e3d8', 0, 0, CELL, CELL);
+  const walls = ['#e9e4d6', '#dfded0', '#e1e3d9', '#e5dbca', '#e7e3dc', '#daddd6'];
+  rect(context, office ? ['#829aa3', '#829b9a', '#8f9ca5'][number - 12] : walls[(number - 1) % walls.length], 0, 0, CELL, CELL);
   if (!office) {
     const wash = context.createLinearGradient(0, 0, 70, 255);
     wash.addColorStop(0, '#605d531e');
@@ -119,13 +120,18 @@ function paintFacade(context, number, random) {
     wash.addColorStop(1, '#87817329');
     rect(context, wash, 0, 0, CELL, CELL);
     if (tile || masonry) {
-      const step = masonry ? 42 : 14;
+      const step = masonry ? (number === 16 ? 32 : 43) : [12, 17, 22][number - 4];
       for (let y = 0; y < CELL; y += step) {
         rect(context, '#665f543d', 0, y, CELL, 1.1);
         for (let x = (masonry && Math.round(y / step) % 2 ? step : 0); x < CELL; x += masonry ? step * 2 : step) {
           rect(context, '#6f675836', x, y, 1.1, step);
         }
       }
+    }
+    if (number === 2 || number === 6 || number === 16) {
+      rect(context, '#9f9b8840', 0, 38, 27, CELL - 38);
+      rect(context, '#f2eee583', 27, 38, 3, CELL - 38);
+      rect(context, '#5a554437', 30, 38, 3, CELL - 38);
     }
     for (let i = 0; i < 22; i++) {
       rect(context, i % 3 === 0 ? '#594f432c' : '#594f4315', random() * 252, random() * 65, 0.8 + random() * 4, 18 + random() * 143);
@@ -144,6 +150,15 @@ function paintFacade(context, number, random) {
     const paneWidth = w / panes;
     const start = x + pane * paneWidth + 3;
     glass(context, random, start, y + 4, paneWidth - 6, h - 8, random() < (number % 3 === 1 ? .19 : .07), office);
+    if (number === 13) {
+      const blind = y + h * (pane === 0 ? .57 : .31);
+      rect(context, '#9aada8a3', start, y + 4, paneWidth - 6, blind - y);
+      for (let line = y + 7; line < blind; line += 4) rect(context, '#475a5e50', start, line, paneWidth - 6, 1);
+    }
+    if ((number === 6 || number === 17) && pane === 0) {
+      rect(context, '#868b7ee0', start, y + h * .68, paneWidth - 6, h * .32 - 4);
+      rect(context, '#bec0abd5', start, y + h * .68, paneWidth - 6, 3);
+    }
     if (!office && !balcony) {
       rect(context, '#a4a69e', start, y + h * .34, paneWidth - 6, 3);
       rect(context, '#444c4a', start + paneWidth * .68, y + h * .58, 2, 7);
@@ -162,7 +177,11 @@ function paintFacade(context, number, random) {
     for (let xx = 18; xx <= 243; xx += 13) rect(context, '#484f4a', xx, 166, 2.5, 60);
     rect(context, '#363d3a', 16, 159, 226, 5);
     rect(context, '#e1ddd2', 15, 224, 229, 9);
-    if (number === 8) rect(context, '#a3ac9eb3', 132, 173, 49, 49);
+    if (number === 8) rect(context, '#a3ac9eb3', 132, 163, 90, 59);
+    if (number === 9) {
+      rect(context, '#748581ba', 23, 166, 206, 54);
+      rect(context, '#acb5aeb0', 24, 169, 205, 2);
+    }
   } else if (!broad || number === 17) {
     if (number % 3 !== 1) acArtwork(context, 140, 190, 72, 44);
     rect(context, '#5f605970', number % 2 ? 19 : 230, 0, 3, CELL);
@@ -588,7 +607,7 @@ function lightbox(batch,edge,u,y,margin,art,tenant,scale) {
   panel(batch,side,reach-.025,.185,y+.025,y+size-.025,-.059,tile);
 }
 
-function shops(batch, edge, ground, random, commercial, details, art) {
+function shops(batch, edge, ground, random, commercial, details, art, base, wall) {
   const {road,profile}=edge;
   const luxury=profile?.style==='luxury';
   const quiet=profile?.style==='office' || profile?.style==='residential';
@@ -601,31 +620,71 @@ function shops(batch, edge, ground, random, commercial, details, art) {
     const u0=i*width,u1=u0+width;
     const [x,,z]=edge.point((u0+u1)*.5,0);
     const grade=terrainHeight(x,z);
-    const gap=Math.min(.30,width*.05);
-    const lobby=(token%100)<(quiet?61:market?9:luxury?24:20);
-    const closed=!lobby&&!luxury && ((token>>>8)%100 < (profile?.has('shutters')?39:5));
+    const fascia=Math.min(base,grade)+ground;
+    const gap=Math.min(.42,width*(.045+.012*((token>>>3)%4)));
+    const lobby=(token%100)<(quiet?61:market?13:luxury?34:27);
+    const closed=!lobby&&!luxury && ((token>>>8)%100 < (profile?.has('shutters')?39:8));
+    const signed=!lobby&&!closed && ((token>>>22)%100 < (market?81:quiet?39:luxury?66:62));
     const kind=lobby?5:kinds[(token>>>16)%kinds.length];
-    const tenant=localTenant(kind,token>>>5);
-    const header=grade+ground-Math.min(ground*.24,lobby?.23:.49+.11*((token>>>14)%5));
-    const frame=[0x353737,0x777d80,0xd5d2c7,0x242729][(token>>>4)%4];
+    const header=fascia-Math.min(ground*.24,lobby?.24:.38+.10*((token>>>14)%5));
+    const bottom=grade+.08;
+    if(header-bottom<1.85) {
+      if(!details)panel(batch,edge,u0,u1,edge.minGrade-.4,base+ground,0,26,wall);
+      continue;
+    }
+    const frame=[0x383c3b,0x737777,0xa5a096,0x2e3336][(token>>>4)%4];
     const left=u0+gap,right=u1-gap;
-    if(!details) {
-      const tile=closed?23:64+kind+6*((token>>>10)%3);
-      panel(batch,edge,left,right,grade+.08,header,.022,tile);
-      panel(batch,edge,left,right,header,grade+ground-.02,.05,closed||lobby?0:art.sign(tenant),closed||lobby?frame:0xffffff);
+    const depth=closed?-.12:lobby?-.37:[-.18,-.27,-.34][(token>>>10)%3];
+    // Reuse the existing near-detail batch for the jambs, soffit and sill.
+    // At distance the recessed backing wall closes the entire ground floor.
+    if(details) {
+      for(const [a,b] of [[u0,left],[right,u1]]) {
+        panel(batch,edge,a,b,edge.minGrade-.4,base+ground,0,26,wall);
+      }
+      panel(batch,edge,left,right,header,base+ground,0,26,wall);
+      panel(batch,edge,left,right,edge.minGrade-.4,bottom,0,26,wall);
+      batch.face([edge.point(left,bottom,0),edge.point(left,bottom,depth),edge.point(left,header,depth),
+        edge.point(left,header,0)],26,wall,1,1);
+      batch.face([edge.point(right,bottom,depth),edge.point(right,bottom,0),edge.point(right,header,0),
+        edge.point(right,header,depth)],26,wall,1,1);
+      batch.face([edge.point(left,header,depth),edge.point(right,header,depth),edge.point(right,header,0),
+        edge.point(left,header,0)],0,frame,1,1);
+      batch.face([edge.point(left,bottom,0),edge.point(right,bottom,0),edge.point(right,bottom,depth),
+        edge.point(left,bottom,depth)],26,wall,1,1);
+    } else {
+      const tile=closed?23:lobby?87:64+kind+6*((token>>>10)%3);
+      panel(batch,edge,left,right,bottom,header,depth,tile,closed?0xb8b9ae:0xffffff);
+      if(signed) {
+        const span=right-left, size=[.58,.74,.90][(token>>>12)%3];
+        const start=left+span*(1-size)*((token&4)?.22:.5);
+        panel(batch,edge,start,start+span*size,header+.07,fascia-.06,.025,art.sign(localTenant(kind,token>>>5)));
+      }
       continue;
     }
     if(closed) continue;
-    const door=left+(right-left)*((token&2)?.68:.32);
-    for(const u of [left,door,right]) panel(batch,edge,u-.026,u+.026,grade+.08,header,.061,0,frame);
-    if(lobby||quiet||luxury||!profile||profile.has('arcade')||profile.has('canopy')) continue;
+    const open=market&&!lobby&&(kind===0||kind===4)&&(token>>>19)%4===0;
+    const doorWidth=Math.min(lobby?1.65:1.1,(right-left)*.4);
+    const door=left+(right-left)*(lobby?.5:(token&2)?.70:.30);
+    if(open) {
+      const end=left+(right-left)*.48;
+      beam(batch,edge,left+.04,end,bottom,bottom+.64,depth+.014,-.06,26,frame);
+    } else {
+      for(const u of [door-doorWidth*.5,door+doorWidth*.5])
+        panel(batch,edge,u-.023,u+.023,bottom,header,depth+.03,0,frame);
+      panel(batch,edge,left,right,header-.19,header-.14,depth+.026,0,frame);
+      if(!lobby&&kind!==3) {
+        panel(batch,edge,left,door-doorWidth*.5,bottom,bottom+.26,depth+.028,26,frame);
+        panel(batch,edge,door+doorWidth*.5,right,bottom,bottom+.26,depth+.028,26,frame);
+      }
+    }
+    if(!signed||quiet||luxury||!profile||profile.has('arcade')||profile.has('canopy')) continue;
     const margin=Math.min(road.curbMargin(x,z),road.deckMargin(x,z)-width*.5);
-    if(profile.has('awnings') && market && margin>1 && token%11===0) {
+    if(profile.has('awnings') && market && margin>1 && token%11===0 && header-grade>2.88) {
       const color=[0x3c5446,0x645e54,0x384654][kind%3];
       batch.face([edge.point(left,header,.05),edge.point(left,header-.19,.96),edge.point(right,header-.19,.96),edge.point(right,header,.05)],0,color,1,1);
       panel(batch,edge,left,right,header-.29,header-.19,.96,0,color);
-    } else if(profile.has('blades') && (token>>>20)%(profile.district?21:market?7:12)===0) {
-      lightbox(batch,edge,right-.18,Math.max(grade+2.56,header-.22),margin,art,tenant,.53+kind*.043);
+    } else if(profile.has('blades') && (token>>>20)%(profile.district?27:market?13:17)===0) {
+      lightbox(batch,edge,right-.18,Math.max(grade+2.56,header-.22),margin,art,localTenant(kind,token>>>5),.53+kind*.043);
     }
   }
 }
@@ -721,21 +780,31 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
     const split = left + (right - left) * ((token & 1) ? .27 : .72);
     const doorWidth = Math.min(1.12, (right - left) * .28);
     const doorA = split - doorWidth / 2, doorB = split + doorWidth / 2;
-    const depth = -.38;
+    const openMarket = market && !luxe && !shop.lobby && (kind === 0 || kind === 4) && (token >>> 20) % 4 === 0;
+    const depth = shop.lobby ? -.48 : luxe ? -.37 : -.18 - .065 * ((token >>> 6) % 4);
     if (!details) {
       beam(batch, edge, u0, left, grade - .34, fascia, -.62, .026, 26, wall, 26);
       beam(batch, edge, right, u1, grade - .34, fascia, -.62, .026, 26, wall, 26);
       beam(batch, edge, left, right, header, fascia, -.62, .042, 0, frame);
-      const gap = shop.wrap ? .015 : .086;
-      if (!shop.lobby) panel(batch, edge, left + gap, right - gap, header + .07, fascia - .055, .05, art.sign(shop));
+      const gap = shop.wrap ? .015 : Math.min(.8, width * (luxe ? .15 : .025 + .031 * ((token >>> 11) % 4)));
+      const shutter = !shop.lobby && !luxe && !shop.wrap && !shop.blade && shop.mapped === false && token % 19 === 0;
+      const signed = !shop.lobby && (shop.mapped !== false || shop.wrap || shop.blade ||
+        (!shutter && (token >>> 23) % 100 < (market ? 90 : luxe ? 85 : 78)));
+      if (signed) panel(batch, edge, left + gap, right - gap, header + .07, fascia - .055, .05, art.sign(shop));
       if (fascia < base + ground - .02) panel(batch, edge, u0, u1, fascia, base + ground, 0, 26, wall);
       beam(batch, edge, left, right, grade - .35, bottom, -.59, .028, 26, wall);
-      const artwork = 64 + ((token >>> 10) % 3) * 6 + (shop.lobby ? 5 : kind);
-      if (!shop.lobby && !luxe && token % 31 === 0 && !shop.wrap) {
+      const artwork = shop.lobby ? 87 : 64 + ((token >>> 10) % 4) * 6 + kind;
+      if (shutter) {
         panel(batch, edge, left, right, bottom, header, -.32, 23, 0xcac9bd);
         continue;
       }
       panel(batch, edge, left, right, bottom, header, -.56, artwork);
+      if (openMarket) {
+        const [start, end] = token & 1 ? [doorB, right - .06] : [left + .06, doorA];
+        beam(batch, edge, start, end, bottom, bottom + .73, -.52, -.115, 26, frame);
+        panel(batch, edge, start, end, bottom + .69, bottom + .73, -.108, 0, 0xa39d87);
+        continue;
+      }
       panel(batch, edge, left, doorA, bottom, low, depth, 26, frame);
       panel(batch, edge, doorB, right, bottom, low, depth, 26, frame);
       panel(batch, edge, doorA, doorB, bottom, bottom+.035, depth, 0, frame);
@@ -747,7 +816,7 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
       beam(batch, edge, doorB, right, low, low + .055, depth - .03, depth + .085, 0, frame);
       if (doorA - left > 1.65) panel(batch, edge, (left + doorA) / 2, (left + doorA) / 2 + .034, low, header, depth, 0, frame);
       if (right - doorB > 1.65) panel(batch, edge, (right + doorB) / 2, (right + doorB) / 2 + .034, low, header, depth, 0, frame);
-      panel(batch, edge, doorB - .17, doorB - .135, bottom + .86, bottom + 1.14, -.43, 0, 0xbbb0a0);
+      panel(batch, edge, doorB - .17, doorB - .135, bottom + .86, bottom + 1.14, depth + .055, 0, 0xbbb0a0);
       continue;
     }
     if(shop.lobby || profile?.has("canopy") || profile?.has("arcade")) continue;
@@ -1028,6 +1097,7 @@ function prepareBuilding(building, findRoad) {
   const tint = style.tones[Math.floor(random() * style.tones.length)];
   const ground = Math.min(height * .71, height < 8 ? 3.3 : office || commercial ? 5.3 : 4.0);
   let base = -Infinity;
+  const styleMix = (Math.imul(seed ^ (seed >>> 16), 2246822519) >>> 16) % 5;
   const edges = points.map((point, i) => {
     const edge = edgeFrame(point, points[(i + 1) % points.length]);
     let minGrade = Infinity;
@@ -1042,7 +1112,7 @@ function prepareBuilding(building, findRoad) {
     const profile = road?.profile;
     const streetscape = profile && FRONTAGE_STYLES[profile.style];
     let facade = style;
-    if (streetscape) {
+    if (streetscape && (!profile.district || (!monumental && styleMix >= 2))) {
       if (profile.has('balconies') && !office) facade = BUILDING_STYLES[2];
       else if (profile.has('stone')) facade = BUILDING_STYLES[5];
       else if (!office || streetscape.facade === 4) facade = BUILDING_STYLES[streetscape.facade];
@@ -1123,7 +1193,7 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
     if (edge.length < .09) continue;
     const {road, columns, tile, storefront, profile, facade, floorCount, floorHeight} = edge;
     const wall = profile?.district
-      ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .64).getHex()
+      ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .34 + .1 * ((seed >>> 13) % 4)).getHex()
       : profile?.wallColor ?? tint;
     const glazing = profile?.glassColor;
     if(edge.photographed){
@@ -1134,6 +1204,8 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
       continue;
     }
     const upgraded = edge.retail && !foundations;
+    const ordinaryShops = storefront && !upgraded && !foundations && !openBelow;
+    const groundDepth = upgraded ? -.62 : ordinaryShops ? -.43 : 0;
     const officeFacade = facade.relief === 'glass';
     const photo = photoFacades && !foundations && facadePhotoFor(edge, height, seed);
     if (!details) {
@@ -1141,8 +1213,8 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
       const upperColumns = photo ? Math.max(1, Math.round(edge.length / photo.width)) : columns;
       panel(batch, edge, 0, edge.length, base + ground, base + height, 0, upperTile, wall, upperColumns, floorCount, glazing);
       const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
-      panel(batch, edge, 0, edge.length, base + .01, base + ground, upgraded ? -.62 : 0, wallTile, wall, columns, 1, glazing);
-      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, upgraded ? -.62 : 0, 26, wall, columns, 1);
+      panel(batch, edge, 0, edge.length, base + .01, base + ground, groundDepth, wallTile, wall, columns, 1, glazing);
+      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, groundDepth, 26, wall, columns, 1);
       if (height >= 6 && edge.length > 2.2 && !officeFacade) {
         panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
       }
@@ -1155,7 +1227,7 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
     if(upgraded && edge.retail[0].street){
       if(!details) shopRow(batch,edge,base,ground,wall,artwork);
     } else if (upgraded) retailFronts(batch, edge, base, ground, wall, artwork, details);
-    else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details, artwork);
+    else if (ordinaryShops) shops(batch, edge, ground, randomSource(edge.seed), commercial, details, artwork, base, wall);
     if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (!photo && height > 8 && area >= 35) {

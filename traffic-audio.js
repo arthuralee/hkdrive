@@ -90,7 +90,7 @@ export function trafficAudio(ctx, output, noise) {
     const nearby = [];
     for (const item of sources) {
       const bus = item.kind === 'bus';
-      if (!isTram && (!item.model?.visible || !!item.e?.r.tunnel !== under)) continue;
+      if (!isTram && (item.parked || !item.model?.visible || !!item.e?.r.tunnel !== under)) continue;
       const range = isTram || bus ? 75 : 62;
       const dx = item.x - listener.x;
       const dz = item.z - listener.z;

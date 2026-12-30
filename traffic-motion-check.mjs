@@ -70,7 +70,7 @@ for(const [x,z] of [[-382,3532],[1397,3304],[-82,-1010],[-700,4920]]){
   sim.update(1/30,j/30,n.e)
   if(j%15!==0)continue
   for(const q of sim.cars){
-   if(q.kill)continue
+   if(q.kill||q.parked)continue
    const dist=net.nearest(q.x,q.z,null,null,[q.e]).d-q.e.r.w/2
    total++
    if(dist>.25){
@@ -85,3 +85,27 @@ for(const [x,z] of [[-382,3532],[1397,3304],[-82,-1010],[-700,4920]]){
  console.log(n.e.r.en,{off,total,worst})
  assert(worst<1&&off/total<.005,'Cars overshot a junction on '+n.e.r.en)
 }
+
+// Chatham Court's mapped curb bays stream in outside the travel lanes.
+const court=net.nearest(576,896,null,e=>e.r.en==='Chatham Court')
+const parkedScene=new Scene()
+const driver={...net.pose(court.e,court.t),e:court.e,len:4.77,width:1.76,
+ mass:1520,v:0,side:0,slip:0,spin:0}
+const parkedSim=traffic(parkedScene,net,driver,{heightAt:()=>.135})
+parkedSim.init(court)
+const parked=parkedSim.cars.filter(q=>q.parked)
+assert(parked.length>1&&parked.length<=5)
+const bay=parked[0]
+const {x:bayX,z:bayZ}=bay
+for(let i=0;i<120;i++)parkedSim.update(1/30,i/30,court.e)
+assert.equal(bay.x,bayX)
+assert.equal(bay.z,bayZ)
+assert.equal(bay.v,0)
+assert.equal(bay.lift,.135)
+
+Object.assign(driver,{x:bayX-4.65*Math.sin(bay.ang),z:bayZ+4.65*Math.cos(bay.ang),ang:bay.ang,v:8})
+assert(parkedSim.collide(court.e)>0)
+assert(bay.free>0&&bay.v>0)
+parkedSim.setDensity(0)
+assert.equal(parkedSim.cars.length,0)
+assert.equal(parkedScene.children.length,0)

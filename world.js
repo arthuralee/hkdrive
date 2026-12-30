@@ -1,3 +1,4 @@
+import {streetLighting} from './street-lighting.js'
 import {pilotSunOffset,placeSun} from './pilot-lighting.js'
 import {compact} from './mobile-profile.js'
 import {regionalBridges} from './regional-bridges.js'
@@ -7,7 +8,7 @@ import {roadLayout} from './road-layout.js'
 import {sunset,wetness} from './weather.js'
 export const nightFactor={value:0},skylineMap={value:null}
 import {bridge} from './bridge.js'
-import {hills} from './hills.js'
+import {hills,terrainGrass} from './hills.js'
 import {height} from './elevation.js'
 import {footwayIndex,footwayMaterial,footwayTile,roundedFootwayCorners,sidewalkTexture} from './footways.js'
 import {aberdeenAlignment} from './aberdeen.js'
@@ -63,30 +64,24 @@ export function environment(scene,world,data,pilotLighting){
  sun.shadow.mapSize.setScalar(compact?768:1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.045;sun.shadow.radius=2
  const hemi=new T.HemisphereLight(0xf1f6ff,0xc8c1bc,2.08)
- const lamps=Array.from({length:4},()=>new T.PointLight(0xffb760,0,29,1.65))
- scene.add(sun,sun.target,hemi,...lamps)
+ scene.add(sun,sun.target,hemi)
+ const updateLamps=streetLighting(world,scene)
  const updateHorizon=horizon(world,data)
  bridge(world,data.roads)
  regionalBridges(world,data.roads)
  const sea=new T.Mesh(new T.PlaneGeometry(90000,90000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
  sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
  let anchor=new T.Vector3(9999,9999,9999)
- return (camera,player,renderer,night=false)=>{
+ return (camera,player,renderer,night=false,under=false)=>{
   const dusk=!!player.sunset,rain=!!player.rain
   nightFactor.value=night?1:dusk?.46:0
-  hemi.intensity=night?.36:dusk?1.17:rain?1.66:2.08
+  hemi.intensity=night?.46:dusk?1.17:rain?1.66:2.08
   sun.color.setHex(night?0x6a94c8:dusk?0xffad6a:0xfff5e8);sun.intensity=night?.16:rain?.49:dusk?1.79:2.62
   scene.environmentIntensity=night?.20:dusk?.72:rain?.83:1.12
-  scene.fog.color.setHex(night?0x212d45:rain?0xa0b3c4:dusk?0xffc296:0xbfccda)
-  scene.fog.density=rain?.00185:night?.00091:dusk?.00132:.00110
+  scene.fog.color.setHex(night?0x27374f:rain?0xa0b3c4:dusk?0xffc296:0xbfccda)
+  scene.fog.density=rain?.00185:night?.00122:dusk?.00132:.00110
   const daylight=pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)??0
-  for(const [i,l] of lamps.entries()){
-   l.intensity=night?32:0
-   if(night){
-    const a=player.ang,dist=i*19+5,side=i%2?4:-4
-    l.position.set(player.x+Math.sin(a)*dist+Math.cos(a)*side,player.altitude+5,player.z-Math.cos(a)*dist+Math.sin(a)*side)
-   }
-  }
+  updateLamps(player,night,dusk,under)
   updateHorizon(camera.position.x,camera.position.z)
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
@@ -100,14 +95,7 @@ export function environment(scene,world,data,pilotLighting){
   }
  }
 }
-function grassTexture(){
- return paint(512,512,(c,w,h)=>{
-  c.fillStyle='#6b8c51';c.fillRect(0,0,w,h)
-  const im=c.getImageData(0,0,w,h)
-  for(let i=0;i<im.data.length;i+=4){const n=(rand()+rand()-1)*34;for(let j=0;j<3;j++)im.data[i+j]+=n}
-  c.putImageData(im,0,0)
- })
-}
+function grassTexture(){return terrainGrass()}
 // Remove the DTM only where it would cross the opening or the inside of the portal.
 function portalOpenings(materials,portals){
  if(!portals.length)return materials

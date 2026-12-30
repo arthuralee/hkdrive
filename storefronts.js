@@ -204,7 +204,7 @@ export function retailPlanner(roads, signals, records, corridors=false) {
         const blade = !lobby && !luxe && profile?.has('blades') && !profile.has('arcade') &&
           (token >>> 12) % (profile.district ? 18 : market ? 6 : 10) === 0;
         const street = zone?.zone;
-        return {street, mapped:zone?!!nearest:undefined, u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, lobby, blade, record: nearest};
+        return {street, mapped:!!nearest, u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, lobby, blade, record: nearest};
       });
     }
     for (let i = 0; i < edges.length; i++) {
@@ -215,7 +215,7 @@ export function retailPlanner(roads, signals, records, corridors=false) {
       if (last.wrap || first.wrap || last.record && first.record || (!last.record && !first.record && last.token % 4)) continue;
       const source = first.record ? first : last;
       const target = source === first ? last : first;
-      Object.assign(target, {mapped:target.street?false:undefined, zh: source.zh, en: source.en, kind: source.kind, luxe: source.luxe, lobby: source.lobby, token: source.token, blade: false, wrap: true, return: true});
+      Object.assign(target, {mapped:false, zh: source.zh, en: source.en, kind: source.kind, luxe: source.luxe, lobby: source.lobby, token: source.token, blade: false, wrap: true, return: true});
       source.wrap = true;
     }
   }
@@ -259,7 +259,7 @@ export function makeRetailArtwork() {
     rect(shade, 0, 0, 256, 64);
     rect(floor, 0, 51, 256, 13);
     for (let y = 53; y <= 63; y += 4) rect('#b5ad9538', 0, y, 256, 1);
-    for (let x = 14 + variant * 13; x < 236; x += 50) {
+    for (let x = 14 + variant * 13; x < 236; x += variant === 3 ? 73 : 50) {
       rect('#eee0ae58', x - 7, 5, 44, 4);
       rect(kind === 2 ? '#eff6e1' : '#ffeec7', x, 6, 28, 1.7);
     }
@@ -274,6 +274,17 @@ export function makeRetailArtwork() {
       }
       rect('#e4cf9a', 79, 13, 92, 10);
       for (let i = 0; i < 8; i++) rect(i % 2 ? '#9c552d' : '#756b4d', 82 + i * 11, 15, 8, 6);
+    } else if (kind === 5 && variant === 3) {
+      rect('#545752', 20, 12, 216, 41);
+      rect('#39484d', 90, 14, 79, 38);
+      rect('#77827f', 95, 15, 69, 34);
+      rect('#4d6264', 100, 18, 59, 33);
+      rect('#263c42', 102, 21, 55, 30);
+      rect('#a09a83', 99, 15, 61, 3);
+      for (const x of [35, 188]) {
+        rect('#353d3c', x, 31, 25, 18);
+        rect('#858278', x, 29, 25, 2);
+      }
     } else if (kind === 3 || kind === 5) {
       for (let x = 19; x < 236; x += 42) {
         rect('#433831', x, 17, 24, 32);

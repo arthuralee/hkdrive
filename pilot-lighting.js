@@ -47,8 +47,22 @@ export function makeOcclusionAtlas(buildings, shops=[], roads=[]) {
       }
   }
 
-  for (const b of buildings) if(b.p.length>=3 && !(b.h<2)) index(b,16)
+  for (const b of buildings) if(b.p.length>=3 && !(b.h<2)) index(b,21)
   for (const r of roads) if(r.deck && !r.tunnel && r.y && r.w>0) index(r,r.w/2+6)
+
+  // Bin the existing retail frontages once. Keep work per tile proportional
+  // to nearby lights, regardless of how many other districts are loaded.
+  const shopCells=new Map()
+  for(const shop of shops){
+    const {sx,sz}=shop
+    if(!Number.isFinite(sx+sz))continue
+    for(let i=Math.floor((sx-7)/size);i<=Math.floor((sx+7)/size);i++)
+      for(let j=Math.floor((sz-7)/size);j<=Math.floor((sz+7)/size);j++){
+        const id=key(i,j)
+        if(!shopCells.has(id))shopCells.set(id,[])
+        shopCells.get(id).push(shop)
+      }
+  }
 
   // Registered once at scene construction, after bridge visibility checks.
   function addFootbridge(p,w,clearance){
@@ -79,7 +93,7 @@ export function makeOcclusionAtlas(buildings, shops=[], roads=[]) {
         const falloff = 1 - distance / spread
         const value = Math.round(strength * (halfWidth
           ? T.MathUtils.smoothstep(spread-distance,0,spread-halfWidth*.55)
-          : .51 * core + .49 * falloff * falloff))
+          : .38 * core + .62 * falloff * falloff))
         const index = offset + region.col + col
         pixels[index] = Math.max(pixels[index], value)
       }
@@ -107,9 +121,10 @@ export function makeOcclusionAtlas(buildings, shops=[], roads=[]) {
       for(let k=0;k<tile;k++)pixels.fill(0,index+k*width,index+k*width+tile)
       const region={width:tile,rows:tile,x:i*size,z:j*size,col,row}
       if(night){
-        for(const {sx,sz,u0,u1,lobby,token} of shops){
-          if(sx<region.x-5||sz<region.z-5||sx>region.x+size+5||sz>region.z+size+5)continue
-          stampEdge(region,[sx-.12,sz],[sx+.12,sz],Math.min(4.8,2+(u1-u0)*.4),lobby?92:175+token%81)
+        for(const {sx,sz,u0,u1,lobby,token,street} of shopCells.get(key(i,j))||[]){
+          const spread=Math.min(6.5,3+(u1-u0)*.42)
+          const brightness=lobby?68:(street?143:94)+token%67
+          stampEdge(region,[sx-.12,sz],[sx+.12,sz],spread,brightness,1)
         }
         continue
       }
@@ -125,7 +140,7 @@ export function makeOcclusionAtlas(buildings, shops=[], roads=[]) {
           }
           continue
         }
-        const spread=T.MathUtils.clamp(4.6+(h||12)*.048,4.9,15)
+        const spread=T.MathUtils.clamp(6+(h||12)*.16,6,20)
         const strength=T.MathUtils.clamp(152+(h||12)*1.6,158,255)
         for(let k=0;k<p.length;k++)stampEdge(region,p[k],p[(k+1)%p.length],spread,strength)
       }
@@ -149,7 +164,8 @@ function decorate(material, key, modify) {
 }
 
 export function createPilotLighting(buildings,retail,roads) {
-  const shops=retail?[...retail.edges.values()].flatMap(faces=>faces.flatMap(([,bays])=>bays[0]?.street?bays:[])):[]
+  const shops=[]
+  if(retail)for(const faces of retail.edges.values())for(const [,bays] of faces)shops.push(...bays)
   const shopLights={value:0}
   const {texture, center, update, sampling, addFootbridge} = makeOcclusionAtlas(buildings,shops,roads)
   const groundShade = {value: 0}
@@ -159,8 +175,8 @@ export function createPilotLighting(buildings,retail,roads) {
   const cityMaterials = new WeakSet()
   const skyFill = new T.Color(0xf1f6ff)
   const groundFill = new T.Color(0xc8c1bc)
-  const pilotSky = new T.Color(0xc8e3ff)
-  const pilotGround = new T.Color(0x9e9fa8)
+  const pilotSky = new T.Color(0xc0ddff)
+  const pilotGround = new T.Color(0xa7a5a2)
   const sunlight = new T.Color(0xffecd2)
   const haze = new T.Color(0xc1d8e9)
   const sunDirection = pilotSunOffset.clone().normalize()
@@ -205,6 +221,14 @@ export function createPilotLighting(buildings,retail,roads) {
           diffuseColor.rgb *= mix(vec3(1.),paving*(1.+weight*(.23*(grit-.5)-.31*joint)),mask);
         }
       `)
+      // Trace a reflected shop-height ray into the same night light field.
+      // Roughness perturbs the hit instead of mirroring every shop exactly.
+      const wetShop=shader.uniforms.roadSkyline?`
+        if(roadWetness>.001){
+          vec2 reach=-eye.xz*min(38.,(2.65+1.35*(grain.r-.5))/max(abs(eye.y),.045));
+          float hit=pilotGroundOcclusion(vPilotGroundXZ+reach+.48*(grain.gr-.5));
+          outgoingLight+=vec3(.65,.51,.36)*hit*grazing*(.16+1.3*weathering)*roadWetness;
+        }`:''
       shader.fragmentShader = varying + `
         uniform sampler2D pilotOcclusionMap;
         uniform float shopLights;
@@ -217,9 +241,12 @@ export function createPilotLighting(buildings,retail,roads) {
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
         if (pilotDaylight > 0.0) {
           float contact = pilotGroundOcclusion(vPilotGroundXZ) * pilotDaylight;
-          outgoingLight *= 1.0 - contact * vec3(.72, .67, .58);
+          // Contact is strongest in shade. Leave sunlit kerbs readable.
+          outgoingLight -= contact * (vec3(.83,.76,.65)*reflectedLight.indirectDiffuse
+                                  + vec3(.45,.43,.40)*reflectedLight.directDiffuse);
         } else if(shopLights>0.) {
-          outgoingLight += vec3(.33,.19,.085)*pilotGroundOcclusion(vPilotGroundXZ)*shopLights;
+          ${wetShop}
+          outgoingLight += vec3(.29,.17,.082)*pilotGroundOcclusion(vPilotGroundXZ)*shopLights;
         }
         #include <opaque_fragment>
       `)

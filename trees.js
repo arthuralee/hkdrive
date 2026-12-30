@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {height} from './elevation.js'
+import {mottling} from './terrain-color.js'
 
 const TAU=Math.PI*2
 const UP=new T.Vector3(0,1,0)
@@ -40,18 +41,23 @@ function texture(width,depth,shade){
 
 function foliageMap(){
  const n=128,random=randomSource(5048)
- const values=new Uint8Array(n*n)
- for(let i=0;i<values.length;i++)values[i]=124+random()*37
+ const values=new Uint8Array(n*n),clusters=new Float32Array(n*n)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const i=y*n+x
+  clusters[i]=.58*mottling(x/32,y/32,72,4)+.42*mottling(x*11/n,y*11/n,65,11)
+  values[i]=91+clusters[i]*106+random()*24
+ }
  // Individual overlapping leaves and veins survive the nearest viewing distances.
  for(let i=0;i<1100;i++){
   const x=Math.floor(random()*n),y=Math.floor(random()*n)
   const angle=random()*TAU,s=Math.sin(angle),c=Math.cos(angle)
-  const length=1.5+random()*3.8,width=1+random()*1.6,shade=161+random()*72
+  const length=1.4+random()*3.8,width=.8+random()*1.65
+  const shade=91+clusters[y*n+x]*143+random()*48
   for(let v=-6;v<=6;v++)for(let u=-6;u<=6;u++){
    const along=(u*c+v*s)/length,across=(v*c-u*s)/width
    if(along*along+across*across>.94)continue
    const p=((y+v+n)%n)*n+(x+u+n)%n
-   values[p]=shade+6*(1-Math.abs(across))+(Math.abs(across)<.19?9:0)
+   values[p]=Math.min(248,shade+17*along+9*(1-Math.abs(across))+(Math.abs(across)<.19?9:0))
   }
  }
  return texture(n,n,(x,y)=>values[y*n+x])
@@ -74,21 +80,23 @@ function boleGeometry(){
  return new T.LatheGeometry(points,7)
 }
 
-function crownGeometry(detail){
+function crownGeometry(detail,fringe=false){
  const geometry=new T.IcosahedronGeometry(1,detail)
  const positions=geometry.attributes.position,normals=geometry.attributes.normal
  const colors=[],p=new T.Vector3(),normal=new T.Vector3()
  for(let i=0;i<positions.count;i++){
   p.fromBufferAttribute(positions,i)
-  const bumps=.92+.085*Math.sin(5*p.x+2*p.y)*Math.cos(5*p.z-p.x)+.05*Math.sin(7*p.y+2*p.z)
+  const lobes=Math.sin(6*p.x+2*p.y)*Math.cos(5*p.z-p.x)
+  const folds=Math.sin(8*p.y+3*p.z+2*p.x)
+  const bumps=.87+.114*lobes+.061*folds
   positions.setXYZ(i,p.x*bumps,p.y*bumps,p.z*bumps)
   normal.fromBufferAttribute(normals,i).lerp(p,.75).normalize()
   normals.setXYZ(i,normal.x,normal.y,normal.z)
-  const light=.62+.32*(p.y*.5+.5)+.09*Math.sin(6*p.x-4*p.z)*Math.sin(5*p.y+3*p.z)
-  colors.push(light,light,light*.98)
+  const light=.69+.34*p.y+.14*lobes+.07*folds
+  colors.push(light*(.98+.04*p.y),light,light*(.97-.07*p.y))
  }
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- if(!detail)return geometry
+ if(!fringe)return geometry
  const positionList=Array.from(positions.array),normalList=Array.from(normals.array)
  const uvList=Array.from(geometry.attributes.uv.array)
  const random=randomSource(4911),tangent=p.clone(),bitangent=p.clone(),center=p.clone()
@@ -105,13 +113,13 @@ function crownGeometry(detail){
   b.copy(center).addScaledVector(bitangent,wide)
   c.copy(center).addScaledVector(tangent,length).addScaledVector(normal,.10)
   d.copy(center).addScaledVector(bitangent,-wide*.78)
-  const light=.69+.22*(y*.5+.5)+random()*.1
+  const light=.72+.25*y+random()*.17
   const u=random(),v=random()
   for(const [point,x,z] of [[a,0,.05],[d,.04,0],[c,.11,.05],[c,.11,.05],[b,.04,.1],[a,0,.05]]){
    positionList.push(point.x,point.y,point.z)
    normalList.push(normal.x,normal.y,normal.z)
    uvList.push(u+x,v+z)
-   colors.push(light,light,light*.98)
+   colors.push(light*(.98+.04*y),light,light*(.97-.07*y))
   }
  }
  geometry.setAttribute('position',new T.Float32BufferAttribute(positionList,3))
@@ -119,6 +127,17 @@ function crownGeometry(detail){
  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvList,2))
  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  return geometry
+}
+
+let clusterMaterial,clusterGeometry
+function leafMaterial(){
+ return clusterMaterial??=new T.MeshLambertMaterial({map:foliageMap(),vertexColors:true})
+}
+
+// Roadside detail batches use the same opaque canopy and texture as the
+// streamed tree inventory while keeping their original 80 triangles per lobe.
+export function leafClusters(){
+ return [clusterGeometry??=crownGeometry(1),leafMaterial()]
 }
 
 function palmGeometry(){
@@ -182,7 +201,7 @@ function meshes(points,assets,near,originX,originZ){
   const random=randomSource(Math.imul(Math.round(worldX*100),521287)^Math.imul(Math.round(worldZ*100),918197))
   const h=size||6.4+random()*5.5,y=height(worldX,worldZ)
   const yaw=random()*TAU,width=spread?Math.min(h*.73,spread*.45):h*profile.width*(.84+random()*.28)
-  const leaf=color.setHex(profile.palette[Math.floor(random()*profile.palette.length)]).multiplyScalar(1.42)
+  const leaf=color.setHex(profile.palette[Math.floor(random()*profile.palette.length)]).multiplyScalar(1.69)
   const bark=new T.Color().setHSL(.075+random()*.055,.10+random()*.14,(style==='palm'?.32:.23)+random()*.12)
   const fork=h*profile.fork,radius=dbh?Math.max(.055,Math.min(.59,dbh/1900)):Math.max(.055,h*profile.radius*(.83+random()*.27))
   add('trunks',x,y+fork*.50-.08,z,radius,fork+.12,radius,yaw,bark)
@@ -196,16 +215,21 @@ function meshes(points,assets,near,originX,originZ){
   const wide=style==='banyan',crownHeight=1-profile.base
   const limbs=profile.limbs+(form()<.4?-1:0)
   const bias=(form()-.5)*.38,twist=(form()-.5)*.48
+  const habit=.5+.5*Math.sin(yaw*2+width*.61)
+  if(habit>.72)leaf.multiplyScalar(1.16)
   const offsetX=(random()-.5)*.34*width,offsetZ=(random()-.5)*.34*width
-  add('crowns',x+offsetX,y+h*(1-.28*crownHeight),z+offsetZ,width*.53,h*crownHeight*.30,width*.47,yaw,leaf)
+  add('crowns',x+offsetX,y+h*(1-.28*crownHeight),z+offsetZ,width*(.40+.13*habit),h*crownHeight*(.22+.08*habit),width*(.38+.09*habit),yaw,leaf)
   for(let j=0;j<limbs;j++){
    const a=yaw+j*TAU/limbs+(random()-.5)*.63
    const reach=width*(.36+random()*.42)*(1+bias*Math.sin(a))
    const dx=Math.cos(a)*reach,dz=Math.sin(a)*reach
    const clumpWidth=width*(.33+random()*.13)
-   const vertical=h*crownHeight*(.22+random()*.15)
+   const vertical=h*crownHeight*(.16+random()*.15+.06*habit)
    const cy=y+h*(profile.base+.35*crownHeight)+random()*h*crownHeight*.26
-   const tone=leaf.clone().multiplyScalar(.74+random()*.34)
+   const tint=random()
+   const tone=leaf.clone().multiplyScalar(.68+tint*.48)
+   tone.r*=.88+tint*.24
+   tone.b*=1.12-tint*.23
    if(near){
     const base=y+fork*(.76+.22*form())
     const lift=.28+.39*form(),turn=twist+(form()-.5)*.5
@@ -272,7 +296,7 @@ export function foliage(scene,trees){
  const assets={
   trunks:[boleGeometry(),bark],
   branches:[new T.CylinderGeometry(.36,1,1,6,1,true),bark],
-  crowns:[[crownGeometry(0),crownGeometry(1)],new T.MeshLambertMaterial({map:foliageMap(),vertexColors:true})],
+  crowns:[[crownGeometry(0),crownGeometry(1,true)],leafMaterial()],
   palms:[palmGeometry(),new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})]
  }
  const grid=new Map(),loaded=new Map()

@@ -40,3 +40,40 @@ for(const [r,expected] of [[span,true],[{...span,y:[0,0]},false],[{...span,tunne
  assert(data.every(p=>!p))
 }
 console.log('Shadow alignment, deck shade, atlas seams and day/night reset passed')
+
+import {streetLighting} from './street-lighting.js'
+import {streetTiles} from './streets.js'
+const world=new T.Group(),scene=new T.Scene()
+const update=streetLighting(world,scene)
+const road={en:'Demo Road',p:[[-150,0],[150,0]],kind:'primary',lanes:2,w:8,id:17}
+const streets=streetTiles(world,{roads:[road],signals:[],paint:[],busStops:[]})
+const driver={x:0,z:0,altitude:0,ang:0}
+streets(0,0,0,Infinity)
+update(driver,true,false,false)
+const lit=()=>scene.children.filter(l=>l.intensity>0)
+const positions=()=>lit().map(l=>l.position.toArray())
+assert.equal(scene.children.length,4)
+assert(lit().length>0)
+const start=positions()
+driver.ang=2.5
+update(driver,true,false,false)
+assert.deepEqual(positions(),start)
+const pole=[...world.userData.lampTiles.values()].flat().find(p=>p.x===start[0][0])
+assert(pole)
+pole.item.broken=true
+update(driver,true,false,false)
+assert(!lit().some(l=>l.position.x===pole.x))
+for(const [night,under] of [[true,true],[false,false]]){
+ update(driver,night,false,under)
+ assert.equal(lit().length,0)
+}
+streets(1400,0,0,Infinity)
+update(driver,true,false,false)
+assert.equal(lit().length,0)
+const spill=makeOcclusionAtlas([], [{sx:240,sz:0,u0:0,u1:5,token:135}])
+spill.update(240,0,true)
+const {width,data}=spill.texture.image
+assert(data[159] && data[160] && data[width*(width-1)+160])
+spill.update(240,0,false)
+assert(!data.some(Boolean))
+console.log('Stationary lamps, breakage, tunnel suppression, eviction and shop spill passed')

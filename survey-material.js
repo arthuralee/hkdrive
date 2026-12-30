@@ -50,6 +50,14 @@ export function surveyMaterial(map) {
       `)
       .replace('#include <opaque_fragment>', `
         outgoingLight = mix(outgoingLight, diffuseColor.rgb, surveyDay * .24);
+        // Recover bright print on the textured survey façades at night.
+        // Low-chroma masonry and deep window recesses stay in shade.
+        if (surveyDay < .3) {
+          float peak = max(surveyColor.r, max(surveyColor.g, surveyColor.b));
+          float chroma = peak - min(surveyColor.r, min(surveyColor.g, surveyColor.b));
+          float sign = smoothstep(.14,.48,chroma) * smoothstep(.22,.70,peak);
+          outgoingLight += surveyColor * (.075 + .64*sign) * (1. - surveyDay/.3);
+        }
         float reflectionDay = 0.0;
         #if NUM_DIR_LIGHTS > 0
           reflectionDay = surveyDay * smoothstep(1.15, 2.10, directionalLights[0].color.g);

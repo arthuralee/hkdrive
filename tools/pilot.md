@@ -18,3 +18,18 @@ Open /city.html for fixed-camera comparisons and /pilot.html for the archived ex
 - Recreate the shared photo panels with `node tools/make-facade-atlas.mjs`. Per-photo credit and adaptation details are included in the build. These are representative finishes, not exact tenant or building assignments.
 - Desktop fetches one building at a time via public byte ranges from download.map.gov.hk. Additional directories use the Lands Department HP1C grid. Use ?stream=0 to keep the local packs and skip remote sheets. Range fetches require HTTP 206, an exact length and a matching model ID. Unsupported ZIPs and missing textures keep the original geometry. The nearest 13 eligible replacements can remain active. Compact phones get the lighting, façade and paint layers by default. High detail on phones adds the original survey and up to three additional local buildings. It never requests external sheets.
 - `node survey-check.mjs` verifies local packs, map projection, clearance rejection, atlas wrapping and model eviction. `node traffic-paint-check.mjs` checks road paint coverage and terrain alignment. The route suites exercise travel geometry separately. Live network assets are excluded from deterministic captures.
+
+## Streetscape comparisons
+
+Use the same gallery capture code on both source revisions. Build the matching game data before capturing each revision. From the repo root, run the commands below with `stage=before` for the baseline and `stage=after` for the candidate. The original baseline for streets.html is 7354c20. It requires the newer capture/pilot.mjs and street-views.json for this suite.
+
+```sh
+STREET=1 BENCH=1 node capture/pilot.mjs "$stage"
+STREET=1 MOBILE=1 BENCH=1 node capture/pilot.mjs "$stage" mongkok rain-night green wing yuenlong
+```
+
+Keep the camera sequence fixed because traffic generation is seeded and tile residency depends on previous views. Rebuild with both sets of captures to validate the camera pairs and generate streets.html. The timing samples are repeated, fenced Mesa draws for two cameras. They exclude simulation, streaming and shadow refreshes. Workload counts include traffic and can vary with vehicle type. Use the Photo + game option to check the eight views tied to the existing street photo archive.
+
+Street lighting shares four point lights across active lamp heads. New lamp styles should register their emitter on the same breakaway fixture as the post. Run `node lighting-check.mjs` for orientation, unloading, breakage and tunnel checks. The ground atlas uses the same channel for ambient shade by day and shop spill by night.
+
+Parking poses in parking-bays.js are derived from OSM parking polygons, not surveyed stall centres. To review a source way use the ID in the first column. Coordinates use the main map projection with origin 114.17 E, 22.31 N, east-positive x and south-positive z. Poses were sampled every 0.5 metres inside street-side and selected surface parking polygons with a 4.9 by 2.02 metre clearance rectangle. The simulation rechecks adjacent travel lanes, occupancy and elevation on spawn. Only bays with consistent surface height across their footprint get painted corners. Use `node traffic-motion-check.mjs` to test stationary parking, impact response and the traffic slider.

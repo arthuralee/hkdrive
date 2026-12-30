@@ -1,5 +1,6 @@
 import {nextLane} from './lane-transitions.js'
-import {trafficPlan} from './traffic-density.js'
+import {trafficKind,trafficPlan} from './traffic-density.js'
+import {parkingBays} from './parking-bays.js'
 import {roadY,atLevel} from './decks.js'
 import {resolveImpact} from './impacts.js'
 import {phase} from './signals.js'
@@ -73,13 +74,55 @@ function curbStops(net, markers) {
 }
 
 export function traffic(scene,net,player,median,contactWorld,busStops=[]){
- const cars=[],colors=[0xe4e2de,0x183040,0x444446,0x93a1ac,0xeee9e1]
+ const cars=[],pool=new Map(),colors=[0xe4e2de,0x183040,0x444446,0x93a1ac,0xeee9e1]
  const stops=curbStops(net,busStops)
  const pickups=pickupStops(net)
  const serviceRoads=new Set([...stops.keys()].map(edge=>edge.r))
  let seed=729,time=0,lastDt=0,density=1
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
- function spawn(e,t,kind,lane){
+ function add(body,color){
+  const key=color??body.kind
+  const model=pool.get(key)?.pop()||makeVehicle(body.kind,color)
+  model.position.set(body.x,.015,body.z)
+  model.rotation.set(0,-body.ang,0)
+  scene.add(model)
+  cars.push({...body,model,key,spin:0,free:0,stuck:0})
+ }
+ function parkedTraffic(target,resize){
+  const count=Math.min(Math.round(density*5),target)
+  const nearby=parkingBays.flatMap(bay=>{
+   const [,x,z]=bay,d=Math.hypot(x-player.x,z-player.z)
+   return d<190?[{bay,d}]:[]
+  }).sort((a,b)=>a.d-b.d)
+  let parked=cars.filter(q=>q.parked).length
+  if(resize)for(let i=cars.length-1;i>=0&&parked>count;i--){
+   if(cars[i].parked){remove(i);parked--}
+  }
+  for(const {bay,d} of nearby){
+   if(parked>=count||cars.length>=target)break
+   if(d<(resize||time<.1?17:65)||cars.some(q=>q.parked===bay))continue
+   const [id,x,z,ang]=bay
+   if(cars.some(q=>Math.hypot(q.x-x,q.z-z)<(q.len+4.7)*.5+.5))continue
+   const near=net.nearest(x,z,null,e=>!e.r.tunnel&&!e.r.deck&&!e.r.bore)
+   if(!near||near.d>22)continue
+   // Regional fits can change the runtime lane geometry from the source map.
+   const dx=Math.sin(ang),dz=-Math.cos(ang)
+   if(net.around(x,z).some(e=>{
+    if(e.r.tunnel||e.r.bore||e.r.deck&&Math.abs(roadY(e,x,z)-roadY(near.e,x,z))>3.4)return false
+    const t=(x-e.a.x)*e.dx+(z-e.a.z)*e.dz
+    if(t<-5||t>e.len+5)return false
+    const side=(x-e.a.x)*e.dz-(z-e.a.z)*e.dx
+    const span=2.38*Math.abs(dx*e.dz-dz*e.dx)+.98*Math.abs(dx*e.dx+dz*e.dz)
+    for(let i=0;i<(e.r.one?e.r.lanes:1);i++)
+     if(Math.abs(side-net.lane(e,i,t))<span+1.6)return true
+    return e.rev&&Math.abs(side+net.lane(e.rev,0,e.len-t))<span+1.6
+   }))continue
+   add({x,z,ang,e:near.e,t:near.t,kind:'car',lane:0,v:0,vx:0,vz:0,cruise:0,
+    len:4.7,width:1.88,mass:1410,lift:median?.heightAt(x,z)||0,parked:bay},colors[Math.abs(id+Math.round(x))%colors.length])
+   parked++
+  }
+ }
+ function spawn(e,t,kind,lane,sample){
   if(kind==='bus'&&stops.size||kind==='taxi'&&pickups.has(e))lane=0
   lane=Math.min(lane,e.r.lanes-1)
   const p=net.pose(e,t,net.lane(e,lane,t))
@@ -92,15 +135,22 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    if(Math.abs(Math.cos(q.ang-p.ang))<.94)return Math.hypot(x,z)<(q.len+len)/2+2
    return Math.abs(x*e.dz-z*e.dx)<2.7&&Math.abs(x*e.dx+z*e.dz)<(q.len+len)/2+4
   }))return
-  const model=makeVehicle(kind,kind==='car'?colors[Math.floor(rand()*colors.length)]:undefined)
-  scene.add(model);model.position.set(p.x,.015,p.z);model.rotation.y=-p.ang
+  // Keep paint variation from perturbing the traffic/route random stream
+  // when a road-specific mix swaps a taxi for a sedan.
+  const paintSample=(sample===undefined&&kind==='car')||sample>=.42?rand():sample
+  const color=kind==='car'?colors[Math.floor(paintSample*colors.length)]:undefined
   let v=kind==='bus'?8:7.5+rand()*5.2
   if(e.r.tunnel||/^(trunk|motorway)$/.test(e.r.kind))v+=5.5
-  cars.push({...p,e,t,kind,lane,model,v,vx:v*e.dx,vz:v*e.dz,cruise:v,len:kind==='bus'?10.8:4.7,width:kind==='bus'?2.5:1.88,
-   mass:kind==='bus'?12900:kind==='taxi'?1540:1410,spin:0,free:0,stuck:0})
+  add({...p,e,t,kind,lane,v,vx:v*e.dx,vz:v*e.dz,cruise:v,len,width:kind==='bus'?2.5:1.88,
+   mass:kind==='bus'?12900:kind==='taxi'?1540:1410},color)
  }
  function remove(i){
-  scene.remove(cars[i].model)
+  const {key,model}=cars[i]
+  scene.remove(model)
+  if(key!==undefined){
+   const available=pool.get(key)||[]
+   if(available.length<3){available.push(model);pool.set(key,available)}
+  }
   cars.splice(i,1)
  }
  function recycle(resize=false){
@@ -115,6 +165,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    // Keep the same sample as the slider falls and thin it evenly.
    for(let i=cars.length-1;i>=0&&cars.length>target;i--)if(rand()<(cars.length-target)/(i+1))remove(i)
   }
+  parkedTraffic(target,resize)
   const budget=time===0||resize?target:Math.min(target,cars.length+12)
   for(let i=0;total&&i<budget*7&&cars.length<budget;i++){
    const sample=rand()*total
@@ -129,8 +180,8 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    if(e.rev&&rand()<.5){e=e.rev;t=e.len-t}
    const p=net.pose(e,t),dist=Math.hypot(p.x-player.x,p.z-player.z)
    if(dist<(resize||time<.1?24:92))continue
-   const k=rand(),busChance=serviceRoads.has(e.r)?.18:e.r.w>7&&e.r.kind==='primary'?.1:0
-   spawn(e,t,k<busChance?'bus':k<.42?'taxi':'car',Math.floor(rand()*e.r.lanes))
+   const mix=rand()
+   spawn(e,t,trafficKind(e.r,pickups.has(e),serviceRoads.has(e.r),mix),Math.floor(rand()*e.r.lanes),mix)
   }
  }
  function setDensity(value){
@@ -139,7 +190,8 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   if(player.e||cars.length)recycle(true)
  }
  function init(nearest){
-  for(let q of cars)scene.remove(q.model);cars.length=0;time=0
+  for(let i=cars.length-1;i>=0;i--)remove(i)
+  time=0
   if(!density)return
   let e=nearest.e
   const idx=nearest.profile?.index
@@ -272,6 +324,7 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   for(let q of cars){
    q.previous={x:q.x,z:q.z,ang:q.ang}
    if(q.free>0){slide(q,dt);continue}
+   if(q.parked)continue
    pass(q,trafficBodies,playerEdge)
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
    for(let o of trafficBodies){
@@ -436,7 +489,11 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   const drag=Math.max(0,1-dt*(.36+2.25/Math.max(.01,speed)))
   q.vx*=drag;q.vz*=drag;q.v=speed*drag
   q.free=Math.max(.001,q.free-dt)
-  if(q.free<=.001&&q.v<2.5){
+  if(q.parked&&q.v<.08){
+   q.v=q.vx=q.vz=q.spin=q.free=0
+   return
+  }
+  if(!q.parked&&q.free<=.001&&q.v<2.5){
    const lane=atLevel(net,q,q.e,edges)
    if(!lane)return
    q.e=lane.e;q.t=lane.t;q.stuck=0;q.free=0;q.spin=0;q.rejoin=true;q.shift=null;q.plan=null
@@ -485,7 +542,11 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   for(const q of cars){
    if((q.free||q.rejoin)&&contactWorld&&q.previous){
     contactWorld.move(q,q.previous,q.e.r.tunnel,lastDt)
-   }else{q.lift=(q.free||q.rejoin)?median.heightAt(q.x,q.z)||0:0;q.pitch=q.roll=0}
+   }else{
+    if(q.free||q.rejoin||q.parked&&q.previous&&(q.previous.x!==q.x||q.previous.z!==q.z))q.lift=median?.heightAt(q.x,q.z)||0
+    else if(!q.parked)q.lift=0
+    q.pitch=q.roll=0
+   }
    q.model.position.set(q.x,.015+q.lift,q.z);q.model.rotation.y=-q.ang
   }
   return hit

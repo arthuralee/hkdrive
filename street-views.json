@@ -1,0 +1,114 @@
+[
+ {
+  "id": "mongkok",
+  "district": "Mong Kok",
+  "x": -76,
+  "z": -1015,
+  "heading": 350,
+  "pitch": 4
+ },
+ {
+  "id": "rain-night",
+  "district": "Sham Shui Po in rain",
+  "x": -637,
+  "z": -2080,
+  "heading": 112,
+  "way": 103239109,
+  "time": "night",
+  "rain": true
+ },
+ {
+  "id": "admiralty",
+  "district": "Admiralty",
+  "x": -722,
+  "z": 3488,
+  "heading": 98,
+  "pitch": 5
+ },
+ {
+  "id": "yau",
+  "district": "Yau Ma Tei",
+  "ref": 2
+ },
+ {
+  "id": "wan",
+  "district": "Wan Chai",
+  "ref": 21
+ },
+ {
+  "id": "tong",
+  "district": "Kwun Tong",
+  "ref": 86
+ },
+ {
+  "id": "wing",
+  "district": "Sheung Wan",
+  "ref": 67
+ },
+ {
+  "id": "green",
+  "district": "Sha Tin",
+  "ref": 102
+ },
+ {
+  "id": "rural",
+  "district": "Lantau",
+  "ref": 113
+ },
+ {
+  "id": "yuenlong",
+  "district": "Yuen Long",
+  "ref": 91
+ },
+ {
+  "id": "dusk",
+  "district": "Admiralty at sunset",
+  "x": -455,
+  "z": 3514,
+  "heading": 279,
+  "pitch": 4,
+  "time": "sunset"
+ },
+ {
+  "id": "night",
+  "district": "Sham Shui Po at night",
+  "x": -637,
+  "z": -2080,
+  "heading": 112,
+  "way": 103239109,
+  "time": "night"
+ },
+ {
+  "id": "rain-mk",
+  "district": "Mong Kok in rain",
+  "x": -76,
+  "z": -1015,
+  "heading": 350,
+  "pitch": 4,
+  "time": "night",
+  "rain": true
+ },
+ {
+  "id": "peak",
+  "district": "Mid-Levels",
+  "ref": 46
+ },
+ {
+  "id": "parking",
+  "district": "Tsim Sha Tsui",
+  "x": 573,
+  "z": 896,
+  "way": 152073817,
+  "heading": 113,
+  "pitch": -2
+ },
+ {
+  "id": "tung",
+  "district": "Causeway Bay",
+  "x": 2280,
+  "z": 3250,
+  "way": 555982544,
+  "heading": 166,
+  "pitch": -4
+ }
+]

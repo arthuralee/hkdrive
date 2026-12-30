@@ -5,10 +5,12 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
 import {surface} from './mesa.mjs'
 import {regionalPhotos} from '../regional-photos.js'
-const lighting=process.env.LIGHT==='1'
+const street=process.env.STREET==='1'
+const lighting=street||process.env.LIGHT==='1'
+const suite=street?'street-views':'light-views'
 const retail=process.env.SHOPS==='1', mobile=(lighting||retail)&&process.env.MOBILE==='1'
 const wide=process.env.CITY==='1'
-const views=lighting?JSON.parse(readFileSync('light-views.json')):retail?JSON.parse(readFileSync('shop-views.json')):wide?JSON.parse(readFileSync('city-views.json')):JSON.parse(readFileSync('pilot-views.json'))
+const views=lighting?JSON.parse(readFileSync(suite+'.json')):retail?JSON.parse(readFileSync('shop-views.json')):wide?JSON.parse(readFileSync('city-views.json')):JSON.parse(readFileSync('pilot-views.json'))
 const pass=process.argv[2]
 if(!['before','after','survey'].includes(pass))throw Error('Specify before, survey or after')
 import {cameraFor} from '../road-review.js?camera'
@@ -38,7 +40,7 @@ Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
  location:{search:lighting?'?review=roads'+(mobile?'&mobile=1':''):retail?'?review=roads&shops='+(pass==='before'?0:1)+(mobile?'&mobile=1':''):'?review=roads'+({before:'&pilot=0',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
  fetch:async url=>new Response(readFileSync(url))})
-const folder=lighting?'../light-views/'+(mobile?'mobile-':'')+pass:retail?'../shop-views/'+(mobile?'mobile-':'')+pass:(wide?'../city-views/':'../pilot-views/')+pass
+const folder=lighting?'../'+suite+'/'+(mobile?'mobile-':'')+pass:retail?'../shop-views/'+(mobile?'mobile-':'')+pass:(wide?'../city-views/':'../pilot-views/')+pass
 mkdirSync(folder,{recursive:true})
 globalThis.batch={
  current:()=>31,failed(){process.exitCode=1},
@@ -67,6 +69,10 @@ globalThis.batch={
    take(stop,view,{width,height})
    const info=batch.stats()
    const rec={id:row.id,x:pose.x,z:pose.z,way:pose.e.r.id,road:pose.e.r.en,...info}
+   if(street){
+    rec.parked=batch.traffic.cars.filter(c=>c.parked).length
+    rec.moving=batch.traffic.cars.length-rec.parked
+   }
    if(lighting && process.env.BENCH && i<2){
     // Warm driver caches, then fence each draw. This measures the repeat
     // frame (no shadow refresh) on software GLES, not interactive phone FPS.
@@ -99,7 +105,7 @@ globalThis.batch={
 registerHooks({load(url,context,next){
  if(url.endsWith('/main.js')){
   const loaded=next(url,context)
-  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const streamed=','const streamed=globalThis.batch.stream=').replace('const city=buildCity','const city=globalThis.batch.city=buildCity').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.redraw=()=>renderCrossing(renderer,scene,camera,world);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
+  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const streamed=','const streamed=globalThis.batch.stream=').replace('const trafficSim=traffic(','const trafficSim=globalThis.batch.traffic=traffic(').replace('const city=buildCity','const city=globalThis.batch.city=buildCity').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.redraw=()=>renderCrossing(renderer,scene,camera,world);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
  }
  const mock=url.endsWith('/road-review.js')?'export const startReview=()=>globalThis.batch':
  url.endsWith('/ui.js')?'export const $=id=>document.getElementById(id),soundIcon=()=>{},tell=()=>{},createUI=()=>({showPhoto(){},update(){}})':

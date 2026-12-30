@@ -245,7 +245,7 @@ async function main(){
  const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
  paint?.(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
- const streets=streetTiles(world,data)
+ const streets=streetTiles(world,data,median)
  streets(spawn.x,spawn.z,0)
  await step('Laying tramlines…')
  const detailedRoads=roadside(world,core,stops)
@@ -502,7 +502,7 @@ async function main(){
    jolt*=Math.exp(-dt*10)
   }
   surveyModels?.update(p.x,p.z)
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);sky(camera,p,renderer,p.night);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
+  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);sky(camera,p,renderer,p.night,under);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
   paint?.(p.x,p.z);streamed?.update(p.x,p.z)
   if(!scenic||!query.has('review')){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false

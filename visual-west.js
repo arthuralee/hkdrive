@@ -2,9 +2,12 @@ import * as T from 'three'
 import {height} from './elevation.js'
 import {roadY} from './decks.js'
 import {aberdeenAlignment} from './aberdeen.js'
+import {leafClusters} from './trees.js'
+import {forestColor} from './terrain-color.js'
 
 const box=new T.BoxGeometry()
-const crown=new T.IcosahedronGeometry(1,1)
+const roundedDetail=new T.IcosahedronGeometry(1,1)
+const [crown,crownMaterial]=leafClusters()
 const up=new T.Vector3(0,1,0)
 const layer=new Map()
 const radians=Math.PI/180
@@ -25,13 +28,17 @@ function detail(name){
  const group=new T.Group(),parts=new Map()
  group.name=name
  function add(geometry,color,position,scale,rotation=0,options={}){
-  const mat=material(color,options),key=geometry.id+':'+mat.id
-  if(!parts.has(key))parts.set(key,{geometry,mat,matrices:[]})
+  const plant=geometry===crown
+  const mat=plant?crownMaterial:material(color,options),key=geometry.id+':'+mat.id
+  if(!parts.has(key))parts.set(key,{geometry,mat,matrices:[],colors:plant?[]:null})
+  const batch=parts.get(key)
   const q=typeof rotation==='number'?new T.Quaternion().setFromAxisAngle(up,rotation):rotation
-  parts.get(key).matrices.push(new T.Matrix4().compose(new T.Vector3(...position),q,new T.Vector3(...scale)))
+  batch.matrices.push(new T.Matrix4().compose(new T.Vector3(...position),q,new T.Vector3(...scale)))
+  batch.colors?.push(new T.Color(color).multiplyScalar(2.35))
  }
  const block=(color,p,s,r,opts)=>add(box,color,p,s,r,opts)
  const leaf=(color,p,s,r)=>add(crown,color,p,s,r)
+ const rounded=(color,p,s,r)=>add(roundedDetail,color,p,s,r)
  function beam(color,a,b,width,depth=width){
   const A=new T.Vector3(...a),B=new T.Vector3(...b),dir=B.clone().sub(A)
   if(dir.lengthSq()<.0001)return
@@ -39,15 +46,18 @@ function detail(name){
   block(color,A.lerp(B,.5).toArray(),[width,length,depth],rotation)
  }
  function finish(){
-  for(const {geometry,mat,matrices} of parts.values()){
+  for(const {geometry,mat,matrices,colors} of parts.values()){
    const mesh=new T.InstancedMesh(geometry,mat,matrices.length)
-   matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
+   matrices.forEach((matrix,i)=>{
+    mesh.setMatrixAt(i,matrix)
+    if(colors)mesh.setColorAt(i,colors[i])
+   })
    mesh.computeBoundingSphere()
    group.add(mesh)
   }
   return group
  }
- return {group,block,leaf,beam,finish}
+ return {group,block,leaf,rounded,beam,finish}
 }
 
 function frame(x,z,heading,y=height(x,z)){
@@ -233,7 +243,7 @@ function portal(net){
   if(!free(net,x,z,.18,y,.03))continue
   const c=frame(x,z,149.5,y)
   template(d,c)(0,0,.045,.35,.09,.35,0x4b4640)
-  d.leaf(orange,[x,y+.33,z],[.15,.32,.15],0)
+  d.rounded(orange,[x,y+.33,z],[.15,.32,.15],0)
   d.block(white,[x,y+.35,z],[.19,.073,.19],c.rotation)
  }
  for(let v=12;v<54;v+=9){
@@ -403,11 +413,10 @@ function cheungTsing(net){
 function woodedHeadland(group,f){
  const points=[],colors=[],indices=[],color=new T.Color()
  const first=-570,last=850,step=26,columns=1+Math.floor((last-first)/step)
- const low=new T.Color(0x46614a),high=new T.Color(0x365443)
  for(let v=1290,row=0;v<=2420;v+=step,row++)for(let col=0;col<columns;col++){
   const u=first+step*col,[x,,z]=f.point(u,v),y=height(x,z)
   points.push(x,y+.17,z)
-  color.copy(low).lerp(high,Math.min(1,y/240)).multiplyScalar(.93+.08*Math.sin(x*.024+z*.013))
+  forestColor(color,x,z,y)
   colors.push(color.r,color.g,color.b)
   if(!row||!col)continue
   const d=points.length/3-1,a=d-columns-1,b=a+1,c=d-1
@@ -470,9 +479,9 @@ function hungKiu(net){
    d.block(0x333b37,[x+a,y+.055,z+.038],[.137,.11,.239],f.rotation)
    d.beam(tint,[x+a*2.15,y+h*.74,z],[x+a*2.45,y+h*.48,z+.055],.095)
   }
-  d.leaf(tint,[x,y+h*.66,z],[.227,h*.19,.131],f.rotation)
-  d.leaf(0xad8a72,[x,y+h*.92,z],[.104,h*.083,.101],f.rotation)
-  d.leaf(0x333830,[x,y+h*.958,z-.019],[.108,h*.06,.108],f.rotation)
+  d.rounded(tint,[x,y+h*.66,z],[.227,h*.19,.131],f.rotation)
+  d.rounded(0xad8a72,[x,y+h*.92,z],[.104,h*.083,.101],f.rotation)
+  d.rounded(0x333830,[x,y+h*.958,z-.019],[.108,h*.06,.108],f.rotation)
  }
  for(let v=2;v<103;v+=4.5){
   at(-3.45,v,7.18,8.8,.09,.12,0x657e69)

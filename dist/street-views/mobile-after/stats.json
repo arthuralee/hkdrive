@@ -1,0 +1,91 @@
+[
+ {
+  "id": "mongkok",
+  "x": -67.82492663226385,
+  "z": -1016.4459313439534,
+  "way": 1200878748,
+  "road": "Nathan Road",
+  "frame": 22,
+  "calls": 450,
+  "triangles": 898852,
+  "points": 0,
+  "lines": 0,
+  "textures": 53,
+  "parked": 0,
+  "moving": 105,
+  "renderMs": [
+   118,
+   126,
+   140,
+   156,
+   113
+  ]
+ },
+ {
+  "id": "rain-night",
+  "x": -637.0325220807609,
+  "z": -2079.9605287566833,
+  "way": 103239109,
+  "road": "Apliu Street",
+  "frame": 29,
+  "calls": 447,
+  "triangles": 893254,
+  "points": 0,
+  "lines": 1850,
+  "textures": 59,
+  "parked": 2,
+  "moving": 103,
+  "renderMs": [
+   154,
+   129,
+   154,
+   172,
+   144
+  ]
+ },
+ {
+  "id": "wing",
+  "x": -1825.0071919510035,
+  "z": 2652.9306788448616,
+  "way": 1215805494,
+  "road": "Wing Lok Street",
+  "frame": 36,
+  "calls": 569,
+  "triangles": 975740,
+  "points": 0,
+  "lines": 421,
+  "textures": 78,
+  "parked": 0,
+  "moving": 105
+ },
+ {
+  "id": "green",
+  "x": 2978.697010298035,
+  "z": -8390.73016778615,
+  "way": 524719672,
+  "road": "Tai Chung Kiu Road",
+  "frame": 37,
+  "calls": 469,
+  "triangles": 758816,
+  "points": 0,
+  "lines": 0,
+  "textures": 76,
+  "parked": 0,
+  "moving": 79
+ },
+ {
+  "id": "yuenlong",
+  "x": -14202.2082248474,
+  "z": -14888.043237936165,
+  "way": 135328009,
+  "road": "Castle Peak Road – Yuen Long",
+  "frame": 38,
+  "calls": 364,
+  "triangles": 701004,
+  "points": 0,
+  "lines": 0,
+  "textures": 80,
+  "parked": 0,
+  "moving": 83
+ }
+]

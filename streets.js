@@ -1,3 +1,4 @@
+import {parkingBays} from './parking-bays.js'
 import {rampOpenings} from './ramp-openings.js'
 import {fixture as makeProp,bindRange,unbindRanges} from './breakaway.js'
 import {compact} from './mobile-profile.js'
@@ -217,6 +218,10 @@ function at(road, s, offset = 0) {
 function makeGeometryBatches(group, clip, ownMaterial) {
   const batches = new Map();
   let prop=null;
+  const lamps=group.userData.lamps=[];
+  function lampHead(p,y,major){
+    if(prop&&(!clip||clip(prop.x,prop.z)))lamps.push({x:p.x,z:p.z,y,major,item:prop});
+  }
   const colors = new Map();
   const paint = ownMaterial(new THREE.MeshLambertMaterial({vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2}));
   wornPaint(paint);
@@ -315,7 +320,7 @@ function makeGeometryBatches(group, clip, ownMaterial) {
     }
   }
 
-  return {face, paint, fixture, glows, flush, mark(item){prop=item}};
+  return {face, paint, fixture, glows, flush, lampHead, mark(item){prop=item}};
 }
 
 function makeIllustrator(draw,openings) {
@@ -404,7 +409,7 @@ function makeIllustrator(draw,openings) {
     face(glows, points, color);
   }
 
-  return {flat, stripe, roadStripe, box, rod, lens, mark:draw.mark};
+  return {flat, stripe, roadStripe, box, rod, lens, lampHead:draw.lampHead, mark:draw.mark};
 }
 
 function spansOutside(start, end, blocked) {
@@ -913,7 +918,8 @@ function makeFurniture(net, art) {
     art.rod(point(curve.x, curve.z, h - 0.2), point(q.x, q.z, h), 0.047, 0.038, coat);
     const casePosition = {...q, dx: p.dz * side, dz: -p.dx * side};
     art.box(casePosition, h - 0.08, 0.65, 0.28, 0.13, 0x505852);
-    art.box(casePosition, h - 0.104, 0.49, 0.185, 0.025, 0xd4d2ac);
+    art.box(casePosition, h - 0.104, 0.49, 0.185, 0.025, 0xd4d2ac, null, 4);
+    art.lampHead(q,h-.11,major);
   }
 
   function utility(p) {
@@ -1178,11 +1184,23 @@ function* streetConstruction(...args) {
   }
 }
 
-function* assembleStreetTile(group, ownMaterial, roads, signals, clip, markings, openings, stops=[], controls=[]) {
+function* assembleStreetTile(group, ownMaterial, roads, signals, clip, markings, openings, stops=[], controls=[], parking=[]) {
   const net = yield* buildNetwork(roads,openings);
   const draw = makeGeometryBatches(group, clip, ownMaterial);
   const art = makeIllustrator(draw,openings);
   const furniture = makeFurniture(net, art);
+  // Some mapped lay-bys share the pavement mesh. Distinguish the parking
+  // surface with corner marks in the existing road-paint batch.
+  for(const {x,z,ang,level} of parking){
+    const center={x,z,dx:Math.sin(ang),dz:-Math.cos(ang)};
+    const at=(u,v)=>move(center,u,v);
+    if(level>0)art.flat([at(-2.5,-1.05),at(-2.5,1.05),at(2.5,1.05),at(2.5,-1.05)],0x63666b,level+.008);
+    for(const u of [-1,1])for(const v of [-1,1]){
+      const tip=at(u*2.4,v*.99);
+      art.stripe(tip,at(u*1.95,v*.99),.082,WHITE,level+.018);
+      art.stripe(tip,at(u*2.4,v*.58),.082,WHITE,level+.018);
+    }
+  }
   net.markings=markings;
   for(const [white,pts] of markings){
     yield;
@@ -1257,16 +1275,17 @@ export function buildStreets(scene, roads, signals=[], clip, markings=[]) {
 
 // Partition by the source tile of each primitive. Adjacent ways are included for
 // testing intersection arms and sidewalks even when a road spans two tiles.
-export function streetTiles(scene,data){
+export function streetTiles(scene,data,median){
  const openings=rampOpenings(data)
  const size=TILE*3,cells=new Map(),active=new Map()
+ const lamps=scene.userData.lampTiles
  const loadDistance=compact?190:270,retainDistance=compact?285:400
  function include(p,key,value,pad){
   let l=1e6,r=-1e6,t=1e6,b=-1e6
   for(let [x,z] of p){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)}
   for(let i=Math.floor((l-pad)/size);i<=Math.floor((r+pad)/size);i++)for(let j=Math.floor((t-pad)/size);j<=Math.floor((b+pad)/size);j++){
    const id=i+j*1000
-   if(!cells.has(id))cells.set(id,{x:i*size,z:j*size,roads:[],signals:[],paint:[],stops:[],controls:[]})
+   if(!cells.has(id))cells.set(id,{x:i*size,z:j*size,roads:[],signals:[],paint:[],stops:[],controls:[],parking:[]})
    cells.get(id)[key].push(value)
   }
  }
@@ -1275,6 +1294,13 @@ export function streetTiles(scene,data){
  for(const s of data.busStops || [])include([[s.x,s.z]],'stops',s,40)
  for(const p of priorityNodes)include([p],'controls',p,28)
  for(const p of data.paint)include(p[1],'paint',p,28)
+ if(median)for(const [,x,z,ang] of parkingBays){
+  const level=median.heightAt(x,z)
+  if(level==null||level===.145)continue
+  const c=Math.cos(ang),s=Math.sin(ang)
+  if([-1,1].some(u=>[-1,1].some(v=>median.heightAt(x+2.45*u*s+v*c,z-2.45*u*c+v*s)!==level)))continue
+  include([[x,z]],'parking',{x,z,ang,level},3)
+ }
  let lx=1e6,lz=1e6,queue=[]
  const pending=new Map()
  return (x,z,t,workMs)=>{
@@ -1287,6 +1313,7 @@ export function streetTiles(scene,data){
     if(d>retainDistance&&active.has(id)){
      active.get(id).dispose()
      active.delete(id)
+     if(lamps?.delete(id))lamps.revision++
     }
    }
    queue.sort((a,b)=>a.d-b.d)
@@ -1301,12 +1328,13 @@ export function streetTiles(scene,data){
    const {tile,id,d}=queue[0]
    if(d>=100&&(workMs===undefined?completed:performance.now()>=deadline))break
    const clip=(x,z)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
-   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings,tile.stops,tile.controls)
+   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings,tile.stops,tile.controls,tile.parking)
    // Spawn and warp need collidable fixtures immediately on the current street.
    const group=finishStreetTile(scene,job,d<100?Infinity:deadline)
    if(!group){pending.set(id,job);break}
    pending.delete(id)
    active.set(id,group)
+   if(lamps){lamps.set(id,group.userData.lamps);lamps.revision++}
    queue.shift()
    completed++
   }

@@ -2,6 +2,7 @@ import {towers} from './towers.js'
 import * as T from 'three'
 import {height,regionalTerrainBounds} from './elevation.js'
 import {compact} from './mobile-profile.js'
+import {forestColor} from './terrain-color.js'
 
 // Use world coordinates for the skyline, so towers and ridgelines keep
 // their relative bearings from the harbour, across valleys and on the Peak.
@@ -55,7 +56,7 @@ function shoreline(polygons,x0,z0,step){
 }
 export function horizon(world,data){
  const land=backdropMaterial(compact?285:395),city=backdropMaterial(compact?315:460)
- const green=new T.Color(0x456846),urban=new T.Color(0x93958a),c=new T.Color()
+ const urban=new T.Color(0x93958a),c=new T.Color()
  const step=30,n=30,size=step*n
  const originX=-5800,originZ=-3000,visible=compact?3600:4800,retain=visible+(compact?size/2:size)
  const onLand=shoreline(data.regionalLand,originX,originZ,step)
@@ -74,7 +75,7 @@ export function horizon(world,data){
   for(let v=0;v<=n;v++)for(let u=0;u<=n;u++){
    const x=x0+u*step,z=z0+v*step,h=onLand(i*n+u,j*n+v)?height(x,z):0
    points.push(x,h-2.6,z)
-   c.copy(urban).lerp(green,Math.min(1,h/68)).multiplyScalar(.9+.1*Math.sin(.042*x+.071*z))
+   forestColor(c,x,z,h).lerp(urban,1-T.MathUtils.smoothstep(h,7,74))
    colors.push(c.r,c.g,c.b)
    if(u&&v){
     const d=v*(n+1)+u,a=d-n-2,b=a+1,f=d-1

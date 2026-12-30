@@ -198,16 +198,31 @@ fs.cpSync('shop-views','dist/shop-views',{recursive:true})
 fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/shopfront-credits.txt','utf8'))
 fs.writeFileSync('dist/shops.html',fs.readFileSync('shops.html','utf8').replace('/*SHOPS*/[]',()=>JSON.stringify(shopComparisons).replaceAll('<','\\u003c')))
 
-const lightViews=readPilot('light-views.json')
-const lightComparisons=['','mobile-'].map(prefix=>{
- const [before,after]=['before','after'].map(stage=>readPilot('light-views/'+prefix+stage+'/stats.json'))
- if(before.length!==after.length||(!prefix&&before.length!==lightViews.length))throw Error('Incomplete lighting comparison')
- return before.map((a,i)=>{
-  const b=after[i],view=lightViews.find(v=>v.id===a.id)
-  if(!view||!['id','x','z','way','road'].every(k=>a[k]===b[k]))throw Error('Lighting camera mismatch '+a.id)
-  for(const stage of ['before','after'])fs.accessSync('light-views/'+prefix+stage+'/'+a.id+'.webp')
-  return {view,stats:[a,b]}
+function compareScenes(name,folder,title,update){
+ const views=readPilot(folder+'.json')
+ const rows=['','mobile-'].map(prefix=>{
+  const [before,after]=['before','after'].map(stage=>readPilot(folder+'/'+prefix+stage+'/stats.json'))
+  if(before.length!==after.length||(!prefix&&before.length!==views.length))throw Error('Incomplete comparison '+name)
+  return before.map((a,i)=>{
+   const b=after[i],view=views.find(v=>v.id===a.id)
+   if(!view||!['id','x','z','way','road'].every(k=>a[k]===b[k]))throw Error('Camera mismatch '+a.id)
+   for(const stage of ['before','after'])fs.accessSync(folder+'/'+prefix+stage+'/'+a.id+'.webp')
+   const ref=view.ref
+   let photo
+   if(ref&&folder==='street-views'){
+    const p=ref<=83?legacyPhotos[ref-1]:regionalPhotos[ref-84]
+    const image=ref<=83?'road-photos/'+ref+'.webp':p.image
+    fs.accessSync('dist/'+image)
+    photo={image,source:p.source||p.sourceUrl,credit:p.credit||p.creator,licenses:p.licenses||[{name:p.license,url:p.licenseUrl}]}
+   }
+   return {view,stats:[a,b],photo}
+  })
  })
-})
-fs.cpSync('light-views','dist/light-views',{recursive:true})
-fs.writeFileSync('dist/lighting.html',fs.readFileSync('lighting.html','utf8').replace('/*LIGHT*/[]',()=>JSON.stringify(lightComparisons).replaceAll('<','\\u003c')))
+ fs.cpSync(folder,'dist/'+folder,{recursive:true})
+ const page=fs.readFileSync('lighting.html','utf8').replaceAll('Light across Hong Kong',title)
+   .replaceAll('lighting update',update).replace('light-views/',folder+'/')
+   .replace('/*LIGHT*/[]',()=>JSON.stringify(rows).replaceAll('<','\\u003c'))
+ fs.writeFileSync('dist/'+name+'.html',page)
+}
+compareScenes('lighting','light-views','Light across Hong Kong','lighting update')
+compareScenes('streets','street-views','Hong Kong at street level','streetscape update')

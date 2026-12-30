@@ -1,6 +1,34 @@
 import * as T from 'three'
 import {height} from './elevation.js'
 import {wetness} from './weather.js'
+import {mottling} from './terrain-color.js'
+
+export function terrainGrass(){
+ const size=256,pixels=new Uint8Array(size*size*4)
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const x=i/size,z=j/size
+  const shade=mottling(x*8,z*8,782,8)
+  const clumps=mottling(x*24,z*24,539,24)
+  const grain=mottling(x*128,z*128,222,128)
+  const green=.67*shade+.33*clumps
+  const grit=20*(grain-.5)
+  const litter=T.MathUtils.smoothstep(shade*.62+clumps*.38,.57,.86)
+  const k=(i+j*size)*4
+  pixels[k]=69+47*green+17*litter+grit
+  pixels[k+1]=95+52*green-14*litter+grit
+  pixels[k+2]=53+31*green+5*litter+grit*.8
+  pixels[k+3]=255
+ }
+ const map=new T.DataTexture(pixels,size,size)
+ map.colorSpace=T.SRGBColorSpace
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.magFilter=T.LinearFilter
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true
+ map.anisotropy=4
+ map.needsUpdate=true
+ return map
+}
 
 // The street map labels all land outside roads and parks as pavement.
 // Keep paving around road edges and buildings, then blend into vegetation.
@@ -107,21 +135,25 @@ export function hills(data,material,grass){
      bank=texture2D(banks,shoulder).rg;
      amount=max(amount,smoothstep(.1,.8,bank.r));
    }
-   vec3 turf=texture2D(grass,vMapUv*.77).rgb;
-   float patches=sin(vMapUv.x*.87+sin(vMapUv.y*.83))*sin(vMapUv.y*1.41);
-   vec3 shrubs=turf*(.49+.15*patches);
-   float shade=sin(vMapUv.x*.16+vMapUv.y*.45)*sin(vMapUv.y*.23-vMapUv.x*.16);
-   shrubs*=.95+.18*shade;
-   float exposure=smoothstep(.22,.77,bank.g+patches*.18);
-   if(exposure>.005){
-     vec2 q=vMapUv*vec2(11.,7.);
-     float mottled=texture2D(grass,q*.39).g;
-     float runoff=smoothstep(.54,.88,sin(q.x*.75+q.y*.63+.45*sin(q.y*.21))*.5+.5);
-     vec3 shotcrete=mix(vec3(.16,.162,.135),vec3(.31,.301,.263),.46+.4*patches);
-     shotcrete*=.78+.31*mottled-.14*runoff;
-     shrubs=mix(shrubs,shotcrete,exposure*.91);
+   if(amount>.001){
+     vec2 uv=vMapUv;
+     vec2 terrainUv=mat2(.74,.27,-.27,.74)*uv;
+     vec3 turf=texture2D(grass,terrainUv).rgb;
+     float pockets=sin(dot(uv,vec2(.39,.72))+sin(dot(uv,vec2(.67,-.31))));
+     float ridges=sin(dot(uv,vec2(.13,-.19))+pockets*.56);
+     vec3 shrubs=turf*mix(vec3(.48,.62,.68),vec3(.86,.88,.69),.5+.29*ridges+.21*pockets);
+     float exposure=smoothstep(.20,.74,bank.g+pockets*.11);
+     if(exposure>.005){
+       vec2 q=uv*vec2(11.,7.);
+       float mottled=texture2D(grass,q*.39).g;
+       float runoff=smoothstep(.54,.88,sin(q.x*.75+q.y*.63+.45*sin(q.y*.21))*.5+.5);
+       vec3 shotcrete=mix(vec3(.16,.162,.135),vec3(.31,.301,.263),.46+.31*pockets);
+       shotcrete*=.78+.31*mottled-.14*runoff;
+       shrubs=mix(shrubs,shotcrete,exposure*.91);
+     }
+     diffuseColor.rgb=mix(diffuseColor.rgb,shrubs,amount);
    }
-   diffuseColor.rgb=mix(diffuseColor.rgb,shrubs,amount)*mix(1.,.80,terrainWetness);
+   diffuseColor.rgb*=mix(1.,.80,terrainWetness);
   `)
  }
  material.customProgramCacheKey=()=>'vegetated-terrain-and-cut-slopes'

@@ -37,3 +37,12 @@ export function trafficPlan(net,player){
  }
  return {choices,total,capacity:Math.min(105,Math.round(total))}
 }
+
+// Use curb pickup and bus-stop coverage where available, and taper the
+// urban taxi mix on residential roads and controlled-access corridors.
+export function trafficKind(road,pickup,busService,sample){
+ const bus=busService ? .18:road.w>7&&road.kind==='primary' ? .1:0
+ const taxi=pickup ? .42:road.tunnel||/^(motorway|trunk)/.test(road.kind) ? .19:
+  road.kind==='residential' ? .13:road.kind==='service' ? .08:.27
+ return sample<bus?'bus':sample<bus+taxi?'taxi':'car'
+}

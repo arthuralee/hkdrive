@@ -29,6 +29,13 @@ figcaption{position:absolute;top:10px;left:10px;border-radius:4px;padding:3px 10
 [data-mode=before] .after,[data-mode=after] .before{display:none}
 [data-mode=before] .images,[data-mode=after] .images{grid-template-columns:1fr;max-width:1080px;margin-inline:auto}
 @media(max-width:760px){header{padding:25px 0 4px}.images{grid-template-columns:1fr;gap:6px}button,.drive{padding:8px 9px;font-size:12px}section{padding:18px 0}.stat{font-size:12px}.top>div{flex:1}figcaption{font-size:11px;top:6px;left:6px}}
+[data-mode=photo] .before,[data-mode=photo] section:not(.paired),[data-mode=photo] .stat{display:none}
+.reference,.credit{display:none}
+[data-mode=photo] .reference,[data-mode=photo] .credit{display:block}
+.reference img{object-fit:contain}
+#rows{scroll-margin-top:100px}
+.credit{color:#bdc6cf;margin-top:12px}
+@media(max-width:540px){nav{gap:3px}nav button{font-size:13px;padding:8px}nav .switch{padding:2px}}
 </style>
 <main>
 <header><small>/// &nbsp;Kowloon Drive &nbsp;·&nbsp; 香港</small>
@@ -44,19 +51,23 @@ figcaption{position:absolute;top:10px;left:10px;border-radius:4px;padding:3px 10
 <script>
 const data=/*LIGHT*/[]
 const rows=document.getElementById('rows')
+if(data[0].some(s=>s.photo)){
+ document.getElementById('mode').insertAdjacentHTML('beforeend','<button aria-pressed="false">Photo + game</button>')
+}
 function draw(profile){
  const dir='light-views/'+(profile?'mobile-':'')
- rows.innerHTML=data[profile].map(({view,stats},i)=>{
+ rows.innerHTML=data[profile].map(({view,stats,photo})=>{
   const {id,district,time,rain}=view
   const {road,way,x,z}=stats[0]
   const url='./?underpass='+[way,x,z].join(',')+'&time='+(time||'day')+(rain?'&weather=rain':'')
   const metric=k=>stats.map(s=>s[k].toLocaleString('en')).join(' → ')
-  return `<section id="${id}"><div class="top"><div><small>0${i+1} &nbsp; / &nbsp; ${district}</small><h2>${road}</h2></div><a class="drive" href="${url}">Drive here ↗</a></div>
-  <div class="images">${['Before','After'].map(label=>{
+  return `<section id="${id}" class="${photo?'paired':''}"><div class="top"><div><small>${district}</small><h2>${road}</h2></div><a class="drive" href="${url}">Drive here</a></div>
+  <div class="images">${photo?`<figure class="reference"><a href="${photo.image}"><img loading="lazy" src="${photo.image}" alt="Street photograph of ${road}"></a><figcaption>Reference</figcaption></figure>`:''}${['Before','After'].map(label=>{
     const stage=label.toLowerCase(),src=dir+stage+'/'+id+'.webp'
     return `<figure class="${stage}"><a href="${src}"><img src="${src}" alt="${district}, ${road} ${stage} the lighting update"></a><figcaption>${label}</figcaption></figure>`
   }).join('')}</div>
-  <div class="stat">Draw calls &nbsp;${metric('calls')} &nbsp; · &nbsp; Textures &nbsp;${metric('textures')} &nbsp; · &nbsp; Triangles &nbsp;${metric('triangles')}</div></section>`
+  <div class="stat">Draw calls &nbsp;${metric('calls')} &nbsp; · &nbsp; Textures &nbsp;${metric('textures')} &nbsp; · &nbsp; Triangles &nbsp;${metric('triangles')}</div>
+  ${photo?`<div class="credit">Approximate camera match · <a href="${photo.source}">${photo.credit}</a> · ${photo.licenses.map(l=>`<a href="${l.url}">${l.name}</a>`).join(' · ')}</div>`:''}</section>`
  }).join('')
 }
 function toggle(id,select){
@@ -70,8 +81,9 @@ toggle('profile',draw)
 toggle('mode',i=>{
  const section=[...rows.children].find(s=>s.getBoundingClientRect().bottom>130)
  const y=section?.getBoundingClientRect().top
- rows.dataset.mode=['both','before','after'][i]
- if(section)window.scrollBy(0,section.getBoundingClientRect().top-y)
+ rows.dataset.mode=['both','before','after','photo'][i]
+ if(section&&section.offsetHeight)window.scrollBy(0,section.getBoundingClientRect().top-y)
+ else rows.scrollIntoView({block:'start'})
 })
 draw(0)
 </script>

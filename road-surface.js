@@ -200,6 +200,26 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
    vec3 city=textureLod(roadSkyline,uv,3.7-2.1*puddles).rgb;
    vec3 sky=mix(vec3(.34,.40,.48),city,.76)*mix(vec3(1.),vec3(.14,.19,.27),roadNight);
    float coverage=fresnel*(.09+.64*puddles);
+   // The skyline contribution remains visible beyond the local light pool.
+   totalEmissiveRadiance+=sky*coverage*roadNight*roadWetness*.86;
+   #if NUM_POINT_LIGHTS > 0
+   if(roadNight>.001){
+    // Project each fixture into the film on the road. Micro-roughness
+    // stretches the reflection along the line of sight and breaks it up.
+    vec2 axis=normalize(ray.xz+vec2(1.e-5));
+    for(int i=0;i<NUM_POINT_LIGHTS;i++){
+      vec3 delta=(pointLights[i].position+vViewPosition)*mat3(viewMatrix);
+      float along=dot(delta.xz,axis);
+      float lateral=dot(delta.xz,vec2(-axis.y,axis.x));
+      float slope=delta.y*length(ray.xz)-along*ray.y;
+      float blur=.30+.043*abs(along)+.52*(1.-puddles);
+      vec2 lobe=vec2(lateral+slope*.035,slope*.24)/blur;
+      float sheen=1./(1.+dot(lobe,lobe));
+      totalEmissiveRadiance+=pointLights[i].color*sheen*sheen*step(0.,along)
+           *(.002+.022*puddles)*roadWetness*(.7+.6*grain.g);
+    }
+   }
+   #endif
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.61-.26*waterFilm)+sky*coverage,roadWetness);
   }
  `,options)
@@ -224,13 +244,16 @@ export function roadFurniture(material){
  material.onBeforeCompile=shader=>{
   shader.uniforms.roadGrain={value:roadGrain()}
   shader.uniforms.roadWetness=wetness
+  shader.uniforms.roadNight=nightFactor
   shader.vertexShader=positionDeclaration+'attribute float finish; varying float wallFinish;\n'+
    shader.vertexShader.replace('#include <begin_vertex>',setPosition+'\nwallFinish=finish;')
   shader.fragmentShader=positionDeclaration+
-   'uniform sampler2D roadGrain; uniform float roadWetness; varying float wallFinish;\n'+
+   'uniform sampler2D roadGrain; uniform float roadWetness; uniform float roadNight; varying float wallFinish;\n'+
    shader.fragmentShader.replace('#include <map_fragment>',`
     #include <map_fragment>
-    if(wallFinish>.5){
+    if(wallFinish>3.5){
+      totalEmissiveRadiance+=vec3(1.6,1.22,.76)*roadNight;
+    }else if(wallFinish>.5){
      vec2 pos=roadPosition.xz;
      float along=dot(pos,vec2(.78,.62));
      vec2 face=vec2(along,roadPosition.y);
