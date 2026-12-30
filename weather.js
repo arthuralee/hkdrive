@@ -33,7 +33,7 @@ export function atmosphere(scene){
  }))
  rain.frustumCulled=false
  scene.add(rain)
- const beam=new T.SpotLight(0xfff2d8,0,58,.45,.61,1.62)
+ const beam=new T.SpotLight(0xfff2d8,0,58,.51,.83,1.62)
  scene.add(beam,beam.target)
  // Ease exposure when moving between the open road and the tunnel mouth.
  let exposure=1
@@ -46,7 +46,7 @@ export function atmosphere(scene){
   const nose=p.spec.len*.5+.08
   beam.position.set(p.x+forward*nose,p.altitude+.84,p.z+z*nose)
   beam.target.position.set(p.x+forward*20,p.altitude+.07+20*(p.grade||0),p.z+z*20)
-  beam.intensity=under?170:p.night?260:p.sunset||rainOn?80:0
+  beam.intensity=under?170:p.night?165:p.sunset||rainOn?80:0
   const desired=under?1.28:1
   exposure=dt?exposure+(desired-exposure)*(1-Math.exp(-dt*3.3)):desired
   const filter=exposure<1.005?'':'brightness('+exposure.toFixed(3)+')'

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {height} from './elevation.js'
 import {compact} from './mobile-profile.js'
 import {facadeReflectionShader} from './survey-material.js'
 
@@ -6,30 +7,55 @@ import {facadeReflectionShader} from './survey-material.js'
 // near plane. Its direction puts sunlit and shaded faces across the street.
 export const pilotSunOffset = new T.Vector3(156, 233, 117)
 
+// Round in the light's image plane so a stationary wall still lands on the
+// same shadow texels after a camera move, including on a grade.
+export function placeSun(sun, anchor, offset) {
+  const {camera,mapSize}=sun.shadow
+  const right=new T.Vector3(offset.z,0,-offset.x).normalize()
+  const up=new T.Vector3().crossVectors(offset,right).normalize()
+  const focus=sun.target.position.copy(anchor)
+  function snap(axis,pitch) {
+    const d=anchor.dot(axis)
+    focus.addScaledVector(axis,Math.round(d/pitch)*pitch-d)
+  }
+  snap(right,(camera.right-camera.left)/mapSize.x)
+  snap(up,(camera.top-camera.bottom)/mapSize.y)
+  sun.position.copy(focus).add(offset)
+}
+
 // Keep a rolling 4 x 4 atlas. Moving one cell replaces only its outer
 // row/column. Texture wrapping maintains linear filtering across cell seams.
-export function makeOcclusionAtlas(buildings, shops=[]) {
+export function makeOcclusionAtlas(buildings, shops=[], roads=[]) {
   const metresPerPixel = compact ? 2.25 : 1.5
   const tile = compact ? 96 : 160
   const size = metresPerPixel * tile
   const width = tile * 4
   const pixels = new Uint8Array(width * width)
   const cells = new Map(), key = (x,z) => x+z*1000
-  for (const b of buildings) {
-    if (b.p.length<3 || b.h<2) continue
+  // Ground only. Reuse the atlas under elevated carriageways, independent
+  // of the direct sun shadow. Keep references to the original polylines.
+  function index(b,pad) {
     let l=Infinity,r=-Infinity,t=Infinity,u=-Infinity
     for (const [x,z] of b.p) {
       l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);u=Math.max(u,z)
     }
-    for (let x=Math.floor((l-16)/size);x<=Math.floor((r+16)/size);x++)
-      for (let z=Math.floor((t-16)/size);z<=Math.floor((u+16)/size);z++) {
+    for (let x=Math.floor((l-pad)/size);x<=Math.floor((r+pad)/size);x++)
+      for (let z=Math.floor((t-pad)/size);z<=Math.floor((u+pad)/size);z++) {
         const k=key(x,z)
         if (!cells.has(k)) cells.set(k,[])
         cells.get(k).push(b)
       }
   }
 
-  function stampEdge(region, a, b, spread, strength) {
+  for (const b of buildings) if(b.p.length>=3 && !(b.h<2)) index(b,16)
+  for (const r of roads) if(r.deck && !r.tunnel && r.y && r.w>0) index(r,r.w/2+6)
+
+  // Registered once at scene construction, after bridge visibility checks.
+  function addFootbridge(p,w,clearance){
+    index({p,w,clearance,deck:true},w/2+6)
+  }
+
+  function stampEdge(region, a, b, spread, strength, halfWidth=0) {
     const dx = b[0] - a[0], dz = b[1] - a[1]
     const lengthSquared = dx * dx + dz * dz
     if (lengthSquared < .04) return
@@ -38,6 +64,7 @@ export function makeOcclusionAtlas(buildings, shops=[]) {
     const bottom = Math.max(0, Math.floor((Math.min(a[1], b[1]) - spread - region.z) / metresPerPixel))
     const top = Math.min(region.rows - 1, Math.ceil((Math.max(a[1], b[1]) + spread - region.z) / metresPerPixel))
 
+    if (left>right || bottom>top) return
     for (let row = bottom; row <= top; row++) {
       const z = region.z + (row + .5) * metresPerPixel - a[1]
       const offset = (region.row + row) * width
@@ -50,7 +77,9 @@ export function makeOcclusionAtlas(buildings, shops=[]) {
         // A tight joint shadow sits within a softer falloff across the pavement.
         const core = Math.max(0, 1 - distance / 2.8)
         const falloff = 1 - distance / spread
-        const value = Math.round(strength * (.51 * core + .49 * falloff * falloff))
+        const value = Math.round(strength * (halfWidth
+          ? T.MathUtils.smoothstep(spread-distance,0,spread-halfWidth*.55)
+          : .51 * core + .49 * falloff * falloff))
         const index = offset + region.col + col
         pixels[index] = Math.max(pixels[index], value)
       }
@@ -84,7 +113,18 @@ export function makeOcclusionAtlas(buildings, shops=[]) {
         }
         continue
       }
-      for(const {p,h} of cells.get(key(i,j))||[]){
+      for(const {p,h,deck,w,y,clearance} of cells.get(key(i,j))||[]){
+        if(deck){
+          for(let k=1;k<p.length;k++){
+            const a=p[k-1],b=p[k],pad=w/2+6
+            if(Math.max(a[0],b[0])+pad<region.x||Math.min(a[0],b[0])-pad>region.x+size||
+               Math.max(a[1],b[1])+pad<region.z||Math.min(a[1],b[1])-pad>region.z+size)continue
+            const gap=clearance??((y[k-1]+y[k])/2-height((a[0]+b[0])/2,(a[1]+b[1])/2))
+            const weight=T.MathUtils.smoothstep(gap,1,4)*(1-T.MathUtils.smoothstep(gap,7,26))
+            if(weight>0)stampEdge(region,a,b,pad,(clearance?125:175)*weight,w/2)
+          }
+          continue
+        }
         const spread=T.MathUtils.clamp(4.6+(h||12)*.048,4.9,15)
         const strength=T.MathUtils.clamp(152+(h||12)*1.6,158,255)
         for(let k=0;k<p.length;k++)stampEdge(region,p[k],p[(k+1)%p.length],spread,strength)
@@ -95,7 +135,7 @@ export function makeOcclusionAtlas(buildings, shops=[]) {
   const sampling=`vec2 d=abs(xz-shadowCenter);
     float strength=1.-smoothstep(${(size*1.42).toFixed(2)},${(size*2-2).toFixed(2)},max(d.x,d.y));
     return strength*texture2D(pilotOcclusionMap,xz/${(size*4).toFixed(1)}).r;`
-  return {texture,center,update,sampling}
+  return {texture,center,update,sampling,addFootbridge}
 }
 
 function decorate(material, key, modify) {
@@ -108,20 +148,21 @@ function decorate(material, key, modify) {
   material.customProgramCacheKey = () => cacheKey + key
 }
 
-export function createPilotLighting(buildings,retail) {
+export function createPilotLighting(buildings,retail,roads) {
   const shops=retail?[...retail.edges.values()].flatMap(faces=>faces.flatMap(([,bays])=>bays[0]?.street?bays:[])):[]
   const shopLights={value:0}
-  const {texture, center, update, sampling} = makeOcclusionAtlas(buildings,shops)
+  const {texture, center, update, sampling, addFootbridge} = makeOcclusionAtlas(buildings,shops,roads)
+  const groundShade = {value: 0}
   const daylight = {value: 0}
   const facadeEnvironment = {value: null}
   const groundMaterials = new WeakSet()
   const cityMaterials = new WeakSet()
   const skyFill = new T.Color(0xf1f6ff)
   const groundFill = new T.Color(0xc8c1bc)
-  const pilotSky = new T.Color(0xe3eefb)
-  const pilotGround = new T.Color(0xc1b7ab)
-  const sunlight = new T.Color(0xfff1da)
-  const haze = new T.Color(0xc2d2df)
+  const pilotSky = new T.Color(0xc8e3ff)
+  const pilotGround = new T.Color(0x9e9fa8)
+  const sunlight = new T.Color(0xffecd2)
+  const haze = new T.Color(0xc1d8e9)
   const sunDirection = pilotSunOffset.clone().normalize()
   let wideShadows = false
 
@@ -134,7 +175,7 @@ export function createPilotLighting(buildings,retail) {
       shader.uniforms.shopLights=shopLights
       shader.uniforms.shadowCenter = center
       shader.uniforms.pilotOcclusionMap = {value: texture}
-      shader.uniforms.pilotDaylight = daylight
+      shader.uniforms.pilotDaylight = groundShade
       const varying = 'varying vec2 vPilotGroundXZ;\n'
       shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
         #include <begin_vertex>
@@ -176,7 +217,7 @@ export function createPilotLighting(buildings,retail) {
       ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
         if (pilotDaylight > 0.0) {
           float contact = pilotGroundOcclusion(vPilotGroundXZ) * pilotDaylight;
-          outgoingLight *= 1.0 - contact * vec3(.61, .57, .53);
+          outgoingLight *= 1.0 - contact * vec3(.72, .67, .58);
         } else if(shopLights>0.) {
           outgoingLight += vec3(.33,.19,.085)*pilotGroundOcclusion(vPilotGroundXZ)*shopLights;
         }
@@ -195,6 +236,11 @@ export function createPilotLighting(buildings,retail) {
         .replace('#include <common>', `#include <common>\n${facadeReflectionShader}`)
         .replace('.34*reflection', '.34*reflection*(1.0-pilotDaylight)')
         .replace('#include <opaque_fragment>', `
+          // Lower floors have less sky exposure. Keep direct sunlight and
+          // shop emissions intact, only attenuate reflected skylight.
+          if ((cell >= 1.0 && cell <= 17.0) || photo) {
+            outgoingLight -= reflectedLight.indirectDiffuse * (.38 * (1. - smoothstep(0., 6., vMapUv.y)));
+          }
           if (pilotDaylight > 0.0 && ((cell >= 12.0 && cell <= 14.0) || (cell >= 43.0 && cell <= 45.0))) {
             vec2 pane = fract(localUv + vec2(0.0, .00001)) * 256.0;
             float halfBay = mod(pane.x - 8.0, 120.0);
@@ -207,8 +253,8 @@ export function createPilotLighting(buildings,retail) {
               vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
               float fresnel = facadeFresnel(normal, eye);
               ray = normalize(ray + vec3(.018, .009, -.013) * (variation - .5));
-              vec3 reflected = facadeReflection(ray, 2.7 + variation * 1.5);
-              float amount = (.15 + .39 * fresnel) * (.81 + .19 * variation);
+              vec3 reflected = facadeReflection(ray, 1.55 + variation * 1.2);
+              float amount = (.19 + .46 * fresnel) * (.75 + .25 * variation);
               outgoingLight = mix(outgoingLight, reflected, amount * glassMask * pilotDaylight);
             }
           }
@@ -226,9 +272,9 @@ export function createPilotLighting(buildings,retail) {
       uniform vec3 pilotHaze, pilotSunDirection;
     ` + material.fragmentShader.replace('vec3 dusk=', `
       if (pilotDaylight > 0.0) {
-        vec3 clearSky = mix(pilotHaze, vec3(.11, .32, .56), pow(alt, .62));
-        float cloudCover = smoothstep(.52, .79, cloud) * smoothstep(.025, .24, alt);
-        clearSky = mix(clearSky, vec3(.90, .92, .93), cloudCover * .78);
+        vec3 clearSky = mix(pilotHaze, vec3(.048, .22, .52), pow(alt, .48));
+        float cloudCover = smoothstep(.49, .78, cloud) * smoothstep(.025, .24, alt);
+        clearSky = mix(clearSky, vec3(.80, .85, .91) + .20 * cloudCover, cloudCover * .9);
         float glare = max(0.0, dot(d, pilotSunDirection));
         clearSky += vec3(1.0, .86, .66) * (.065 * pow(glare, 8.0) + .22 * pow(glare, 60.0)
                      + 1.6 * smoothstep(.99991, .99997, glare));
@@ -240,17 +286,17 @@ export function createPilotLighting(buildings,retail) {
   function updateEnvironment(scene, sun, hemi, renderer, player, night) {
     const blend = night || player.rain || player.sunset ? 0 : 1
     shopLights.value = night && shops.length ? 1 : 0
-    if (blend || shopLights.value) update(player.x,player.z,!!shopLights.value)
+    groundShade.value = night ? 0 : blend || (player.rain ? .82 : .68)
+    if (groundShade.value || shopLights.value) update(player.x,player.z,!!shopLights.value)
     daylight.value = blend
     facadeEnvironment.value = scene.environment
     hemi.color.copy(skyFill).lerp(pilotSky, blend)
     hemi.groundColor.copy(groundFill).lerp(pilotGround, blend)
-    hemi.intensity *= 1 - .30 * blend
+    hemi.intensity *= 1 - .24 * blend
     sun.color.lerp(sunlight, blend)
-    sun.intensity *= 1 + .16 * blend
+    sun.intensity *= 1 + .31 * blend
     scene.environmentIntensity *= 1 - .16 * blend
     scene.fog.color.lerp(haze, blend)
-    scene.fog.density += .00031 * blend
 
     const needsWideShadows = blend > .5
     if (wideShadows !== needsWideShadows) {
@@ -266,5 +312,5 @@ export function createPilotLighting(buildings,retail) {
     return blend
   }
 
-  return {decorateGround, decorateCity, decorateSky, updateEnvironment}
+  return {addFootbridge, decorateGround, decorateCity, decorateSky, updateEnvironment}
 }

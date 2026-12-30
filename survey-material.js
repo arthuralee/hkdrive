@@ -49,7 +49,7 @@ export function surveyMaterial(map) {
         diffuseColor.rgb = mix(surveyColor, pow(max(surveyColor, vec3(.0001)), vec3(.82, .83, .84)), surveyDay);
       `)
       .replace('#include <opaque_fragment>', `
-        outgoingLight = mix(outgoingLight, diffuseColor.rgb, surveyDay * .42);
+        outgoingLight = mix(outgoingLight, diffuseColor.rgb, surveyDay * .24);
         float reflectionDay = 0.0;
         #if NUM_DIR_LIGHTS > 0
           reflectionDay = surveyDay * smoothstep(1.15, 2.10, directionalLights[0].color.g);
@@ -67,8 +67,8 @@ export function surveyMaterial(map) {
             vec3 eye = normalize(vViewPosition);
             vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
             float fresnel = facadeFresnel(normal, eye);
-            vec3 reflected = facadeReflection(ray, 3.7);
-            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.055 + .25 * fresnel));
+            vec3 reflected = facadeReflection(ray, 2.6);
+            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.085 + .34 * fresnel));
           }
         }
         #include <opaque_fragment>

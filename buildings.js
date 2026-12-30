@@ -365,11 +365,16 @@ function cityMaterial(artwork, photoFacades) {
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if(shopDisplay && displaysReady) totalEmissiveRadiance += facadeSample.rgb * (.48 + night * 1.44);
       if(stripLight)totalEmissiveRadiance += vec3(1.,.81,.54)*(.73+night*1.5);
-      if(night>.25&&((cell>=1.0&&cell<=17.0)||photo)&&variation>.61){
+      if(night>.25&&((cell>=1.0&&cell<=17.0)||photo)&&variation>.56){
+        // Retain mullions and opaque wall pixels. Each bay can have a mix
+        // of occupied and dark rooms rather than one glowing rectangle.
         vec2 b=fract(localUv);
-        vec2 d=abs(b-.5);
-        float w=step(d.x,.38)*step(d.y,.35)*step(.05,fract(b.x*3.));
-        totalEmissiveRadiance+=mix(vec3(.23,.38,.53),vec3(.97,.62,.28),step(.72,variation))*w*night*.31;
+        float panes=(cell>=12. && cell<=14.)?2.:3.;
+        float room=fract(variation*17.73 + floor(b.x*panes)*.382);
+        float glass=1.-smoothstep(.10,.32,dot(facadeSample.rgb,vec3(.21,.72,.07)));
+        float inset=abs(fract(b.x*panes)-.5);
+        float w=step(inset,.42)*step(abs(b.y-.44),.26)*step(.30,room)*glass;
+        totalEmissiveRadiance+=mix(vec3(.38,.50,.64),vec3(1.,.60,.29),step(.70,variation))*w*night*(.08+.32*room);
       }
       if (cell >= 64.0 && cell < 64.0 + ${retailAtlas.interiors}.0)
         totalEmissiveRadiance += facadeSample.rgb * (.23 + night * 1.08) * (cell >= 82.0 ? .35 : 1.0);

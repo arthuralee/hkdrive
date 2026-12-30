@@ -1,11 +1,11 @@
-import {pilotSunOffset} from './pilot-lighting.js'
+import {pilotSunOffset,placeSun} from './pilot-lighting.js'
 import {compact} from './mobile-profile.js'
 import {regionalBridges} from './regional-bridges.js'
 import {rampOpenings} from './ramp-openings.js'
 import {roadSurface} from './road-surface.js'
 import {roadLayout} from './road-layout.js'
 import {sunset,wetness} from './weather.js'
-export const nightFactor={value:0}
+export const nightFactor={value:0},skylineMap={value:null}
 import {bridge} from './bridge.js'
 import {hills} from './hills.js'
 import {height} from './elevation.js'
@@ -30,8 +30,10 @@ export function environment(scene,world,data,pilotLighting){
    for(let j=y+3;j<280;j+=7){c.fillStyle=rand()<.8?'#213041':'#c2d2de';c.fillRect(x+1,j,a-2,3)}
    x+=a+rand()*10
   }
-  c.fillStyle='#fff';c.fillRect(100,55,145,78)
- });env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;scene.environmentIntensity=1.12;
+  const mist=c.createLinearGradient(0,0,0,280)
+  mist.addColorStop(0,'#86b7df88');mist.addColorStop(.67,'#aec7d721');mist.addColorStop(1,'#10223661')
+  c.fillStyle=mist;c.fillRect(0,0,w,280)
+ });env.mapping=T.EquirectangularReflectionMapping;scene.environment=skylineMap.value=env;scene.environmentIntensity=1.12;
  scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00048)
  const sky=new T.Mesh(new T.SphereGeometry(5900,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
  uniforms:{night:nightFactor,sunset,wetness},
@@ -48,10 +50,10 @@ export function environment(scene,world,data,pilotLighting){
  float sun=max(0.,dot(d,normalize(vec3(.47,.97,.36))));
  color+=vec3(1.,.8,.59)*(.19*pow(sun,9.)+.78*pow(sun,160.));
  vec3 dusk=mix(vec3(1.,.45,.19),vec3(.12,.17,.37),pow(alt,.47));
- dusk+=pow(max(0.,dot(d,normalize(vec3(-1.,.14,.24)))),18.)*vec3(.75,.46,.18);
+ dusk+=pow(max(0.,dot(d,normalize(vec3(-142.,53.,54.)))),18.)*vec3(.75,.46,.18);
  color=mix(color,dusk*(.73+.52*cloud),sunset);
  color=mix(color,vec3(.35,.405,.47)*(.72+.53*cloud),wetness*.89);
- color=mix(color,mix(vec3(.056,.086,.15),vec3(.002,.005,.018),pow(alt,.36)),night);
+ color=mix(color,mix(vec3(.056,.086,.15),vec3(.002,.005,.018),pow(alt,.36)),night*(1.-sunset));
  gl_FragColor=vec4(color,1.);
  #include <colorspace_fragment>
  }`}))
@@ -72,11 +74,11 @@ export function environment(scene,world,data,pilotLighting){
  return (camera,player,renderer,night=false)=>{
   const dusk=!!player.sunset,rain=!!player.rain
   nightFactor.value=night?1:dusk?.46:0
-  hemi.intensity=night?.36:dusk?1.05:rain?1.59:2.08
+  hemi.intensity=night?.36:dusk?1.17:rain?1.66:2.08
   sun.color.setHex(night?0x6a94c8:dusk?0xffad6a:0xfff5e8);sun.intensity=night?.16:rain?.49:dusk?1.79:2.62
   scene.environmentIntensity=night?.20:dusk?.72:rain?.83:1.12
-  scene.fog.color.setHex(night?0x212d45:rain?0x8b9baa:dusk?0xdeb29d:0xbfccda)
-  scene.fog.density=rain?.00086:.000415
+  scene.fog.color.setHex(night?0x212d45:rain?0xa0b3c4:dusk?0xffc296:0xbfccda)
+  scene.fog.density=rain?.00185:night?.00091:dusk?.00132:.00110
   const daylight=pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)??0
   for(const [i,l] of lamps.entries()){
    l.intensity=night?32:0
@@ -88,10 +90,13 @@ export function environment(scene,world,data,pilotLighting){
   updateHorizon(camera.position.x,camera.position.z)
   sky.position.copy(camera.position)
   const x=player.x+Math.sin(player.ang)*18,z=player.z-Math.cos(player.ang)*18
-  if((anchor.x-x)**2+(anchor.z-z)**2>144||anchor.dusk!==dusk||Math.abs((anchor.daylight??0)-daylight)>.04){
+  const y=player.altitude??height(x,z)
+  if((anchor.x-x)**2+(anchor.z-z)**2>144||Math.abs(anchor.y-y)>10||anchor.dusk!==dusk||Math.abs((anchor.daylight??0)-daylight)>.04){
    anchor.daylight=daylight
    anchor.dusk=dusk
-   anchor.set(x,height(x,z),z);sun.position.set(dusk?-142:72,dusk?53:161,54).lerp(pilotSunOffset,daylight).add(anchor);sun.target.position.copy(anchor);renderer.shadowMap.needsUpdate=true
+   anchor.set(x,y,z)
+   placeSun(sun,anchor,new T.Vector3(dusk?-142:72,dusk?53:161,54).lerp(pilotSunOffset,daylight))
+   renderer.shadowMap.needsUpdate=true
   }
  }
 }

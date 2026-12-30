@@ -239,7 +239,7 @@ async function main(){
   for(const b of surveyModels.replaced)omitted.add(b)
   surveyModels.update(spawn.x,spawn.z)
  }
- const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null):null
+ const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null,data.roads):null
  const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
@@ -254,7 +254,7 @@ async function main(){
  const streetscapes=[kowloonDetails,ruralDetails,westDetails].map(create=>create(world,net,data))
  viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z);canopy(spawn.x,spawn.z);lrt(spawn.x,spawn.z)
  const tram=trams(world,core,net)
- const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)})
+ const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)},pilotLighting?.addFootbridge)
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
  const clearance=buildingClearance(data.roads,net)

@@ -1,0 +1,120 @@
+[
+ {
+  "id": "admiralty",
+  "x": -690.2505883820534,
+  "z": 3449.72962786562,
+  "way": 771244186,
+  "road": "Queensway",
+  "frame": 22,
+  "calls": 520,
+  "triangles": 902511,
+  "points": 0,
+  "lines": 312,
+  "textures": 74,
+  "renderMs": [
+   145,
+   142,
+   185,
+   149,
+   146
+  ]
+ },
+ {
+  "id": "mongkok",
+  "x": -67.82492663226385,
+  "z": -1016.4459313439534,
+  "way": 1200878748,
+  "road": "Nathan Road",
+  "frame": 29,
+  "calls": 452,
+  "triangles": 961513,
+  "points": 0,
+  "lines": 0,
+  "textures": 117,
+  "renderMs": [
+   189,
+   182,
+   176,
+   186,
+   185
+  ]
+ },
+ {
+  "id": "yuenlong",
+  "x": -14202.2082248474,
+  "z": -14888.043237936165,
+  "way": 135328009,
+  "road": "Castle Peak Road – Yuen Long",
+  "frame": 36,
+  "calls": 406,
+  "triangles": 743846,
+  "points": 0,
+  "lines": 0,
+  "textures": 71
+ },
+ {
+  "id": "central",
+  "x": -1252.2076888395288,
+  "z": 3097.7026097346916,
+  "way": 492424409,
+  "road": "Chater Road",
+  "frame": 37,
+  "calls": 490,
+  "triangles": 741407,
+  "points": 0,
+  "lines": 431,
+  "textures": 115
+ },
+ {
+  "id": "dusk",
+  "x": -455.80618651458786,
+  "z": 3520.1372143363496,
+  "way": 1206722412,
+  "road": "Queensway",
+  "frame": 38,
+  "calls": 580,
+  "triangles": 1014775,
+  "points": 0,
+  "lines": 312,
+  "textures": 150
+ },
+ {
+  "id": "rain",
+  "x": -67.82492663226385,
+  "z": -1016.4459313439534,
+  "way": 1200878748,
+  "road": "Nathan Road",
+  "frame": 39,
+  "calls": 502,
+  "triangles": 1035539,
+  "points": 0,
+  "lines": 1850,
+  "textures": 185
+ },
+ {
+  "id": "flyover",
+  "x": -679.2575023548866,
+  "z": 3201.8513036660725,
+  "way": 1115566094,
+  "road": "Harcourt Road Flyover",
+  "frame": 40,
+  "calls": 638,
+  "triangles": 1052364,
+  "points": 0,
+  "lines": 207,
+  "textures": 140
+ },
+ {
+  "id": "night",
+  "x": -637.0325220807609,
+  "z": -2079.9605287566833,
+  "way": 103239109,
+  "road": "Apliu Street",
+  "frame": 41,
+  "calls": 488,
+  "triangles": 909661,
+  "points": 0,
+  "lines": 0,
+  "textures": 191
+ }
+]

@@ -757,7 +757,7 @@ function bridgeStairs(art, map, route, width, deckY, style, flipped) {
   }
 }
 
-function bridges(art, atlas, map, bridges) {
+function bridges(art, atlas, map, bridges, addFootbridge) {
   const supportSites = new Map(), deckEnds = new Map();
   const stairs = [];
   const rails = atlas('bridge-railings', 256, 32, c => {
@@ -789,6 +789,7 @@ function bridges(art, atlas, map, bridges) {
     style.rails = rails;
     const width = Math.max(1.55, Math.min(7, Number(bridge.width) || 3.65));
     const clearance = 5.62 + rise + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
+    addFootbridge?.(points, width, clearance);
     for (const span of spans) {
       const pieces = Math.max(1, Math.ceil(span.length / 12));
       for (let i = 0; i < pieces; i++) {
@@ -815,7 +816,7 @@ function bridges(art, atlas, map, bridges) {
   }
 }
 
-export function junctions(scene, data) {
+export function junctions(scene, data, addFootbridge) {
   const group = new THREE.Group();
   group.name = 'Mapped transit entrances, bus stops and footbridges';
   const art = batches(group);
@@ -839,7 +840,7 @@ export function junctions(scene, data) {
     Math.floor(a.x / TILE) - Math.floor(b.x / TILE) || Math.floor(a.z / TILE) - Math.floor(b.z / TILE) ||
     Number(b.shelter === 'yes') - Number(a.shelter === 'yes'));
   for (const stop of busStops) busStop(art, atlas, map, stop, shelters, placedStops, placedShelters);
-  bridges(art, atlas, map, data.bridges || []);
+  bridges(art, atlas, map, data.bridges || [], addFootbridge);
   scene.add(group);
   return art.flush();
 }

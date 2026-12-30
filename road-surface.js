@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {wetness} from './weather.js'
-import {nightFactor} from './world.js'
+import {nightFactor,skylineMap} from './world.js'
 import {roadLayoutSamples,roadLayoutStep} from './road-layout.js'
 
 let grain
@@ -78,12 +78,14 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   fragment:'uniform sampler2D roadLayout; uniform vec2 roadOrigin;\n'+layoutFunctions,
   uniforms:{roadLayout:{value:layout},roadOrigin:{value:new T.Vector2(x,z)}}
  }:{fragment:layoutFunctions}
+ options.fragment+='uniform sampler2D roadSkyline;\n'
+ options.uniforms={...options.uniforms,roadSkyline:skylineMap}
  install(material,deck?'deck-surface':layout?'surveyed-road':'unmapped-road',`
   vec2 pos=roadPosition.xz;
-  vec4 grain=texture2D(roadGrain,pos*.83);
-  float weathering=texture2D(roadGrain,pos*.094+vec2(.73,.51)).r;
+  vec4 grain=texture2D(roadGrain,pos*.64);
+  float weathering=texture2D(roadGrain,pos*.153+vec2(.73,.51)).r;
   float age=texture2D(roadGrain,vec2(pos.x+pos.y*.41,pos.y-pos.x*.41)*.021).r;
-  float fleck=(grain.g-.5)*.12+(grain.b-.43)*.12;
+  float fleck=(grain.g-.5)*.23+(grain.b-.45)*.21;
   vec3 local=vec3(0.);
   ${deck?'local=roadLocal.xyz;':layout?`
    vec2 tile=(pos-roadOrigin)/${roadLayoutStep.toFixed(1)};
@@ -97,20 +99,16 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   if(profile==1.)asphalt=vec3(.057,.061,.066);
   if(profile==2.)asphalt=vec3(.104,.102,.099);
   if(profile==5.)asphalt=vec3(.075,.078,.084);
-  vec3 roadColor=asphalt*(.83+.31*age+.23*(weathering-.5)+fleck);
-  ${deck?`
-  // Fine aggregate and patches of traffic-polished asphalt.
-  vec4 grit=texture2D(roadGrain,pos*.44);
-  float rubbed=texture2D(roadGrain,local.xy*vec2(.032,.29)).r;
-  roadColor*=1.14+.44*(grit.r-.46)+.34*(grit.g-.5)+.38*(rubbed-.46)
-             +.53*(grain.r-.46)+.27*(grain.b-.46);
-  `:''}
+  float aggregate=(grain.r-.46)*.31+fleck;
+  float mottling=1.+.42*(age-.46)+.38*(weathering-.46)+aggregate;
+  vec3 roadColor=asphalt*mottling;
   float concrete=step(2.5,profile)*(1.-step(3.5,profile));
   if(profile==4.)concrete=(1.-smoothstep(1.9,2.1,abs(local.y)))*.86;
   float pitch=fract(local.z)*16.;
   float aligned=step(.1,pitch);
   float footprint=max(length(dFdx(pos)),length(dFdy(pos)));
   float detailFade=1.-smoothstep(.16,.72,footprint);
+  float wheelWear=0.;
   if(aligned>.5){
    float along=local.x;
    float across=local.y;
@@ -120,16 +118,17 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
    float laneIndex=floor(laneNumber);
    float lateral=abs(lane)*pitch;
    float aa=clamp(footprint*.46,.006,.19);
-   float tyre=1.-smoothstep(.19,.39,abs(lateral-min(.77,pitch*.29)));
-   float wheelWear=tyre*(.46+.54*smoothstep(.26,.71,weathering));
-   float seamNoise=(grain.r-.46)*.040;
+   float tyre=1.-smoothstep(.10,.47,abs(lateral-min(.77,pitch*.29)));
+   wheelWear=tyre*(.25+.75*weathering);
+   float seamNoise=(grain.r-.46)*.025;
    float longSeam=roadLine(abs((.5-abs(lane))*pitch+seamNoise),.018,aa);
    float transverse=roadRepeat(along+laneIndex*.13,5.1);
    float joint=roadLine(abs(transverse+seamNoise),.024,aa);
    float panel=roadHash(vec2(floor((along+laneIndex*.13+2.55)/5.1),laneIndex));
    vec3 cement=vec3(.223,.220,.201)*(.92+.18*panel+.15*age+fleck*.61);
    cement*=1.-.49*max(joint,longSeam)*detailFade-.18*wheelWear;
-   roadColor=mix(roadColor*(1.-.16*wheelWear-.14*longSeam*detailFade),cement,concrete);
+   roadColor=mix(roadColor*(1.-wheelWear*(.17+aggregate*.23)-.09*longSeam*detailFade),
+                 cement,concrete);
 
    // Whole-lane paving varies over longer runs than utility reinstatement.
    float resurfacing=floor(along/47.);
@@ -180,21 +179,28 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   if(streetType==2.)streetColor=vec3(.104,.102,.099);
   if(streetType==3.)streetColor=vec3(.223,.220,.201);
   if(streetType==5.)streetColor=vec3(.075,.078,.084);
-  streetColor*=.79+.31*age+.23*(weathering-.5)+fleck;
+  streetColor*=mottling;
   roadColor=mix(streetColor,roadColor,smoothstep(.0,1.,roadLocal.w-2.*streetType));
   `:''}
+  vec3 eye=normalize(cameraPosition-roadPosition);
+  float horizon=1.-abs(eye.y);
+  float grazing=horizon*horizon;
+  // Dry mineral aggregate and polished wheel paths catch a little sky at low angles.
+  roadColor*=1.+grazing*grazing*(.038+.12*wheelWear+.14*aggregate)*(1.-roadWetness);
   diffuseColor.rgb*=roadColor;
   if(roadWetness>.001){
-   float puddles=smoothstep(.38,.64,weathering+grain.r*.14);
-   vec3 eye=normalize(cameraPosition-roadPosition);
-   float grazing=pow(1.-abs(eye.y),3.8);
-   vec3 ray=reflect(-eye,vec3(0.,1.,0.));
-   float sun=max(0.,dot(ray,normalize(vec3(.395,.88,.295))));
-   float glint=pow(sun,mix(21.,100.,puddles))*mix(.09,.27,puddles);
-   vec3 sky=mix(vec3(.34,.40,.48),vec3(.030,.060,.122),roadNight);
-   diffuseColor.rgb=mix(diffuseColor.rgb,
-    diffuseColor.rgb*(.55-.16*puddles)+sky*grazing*(.19+.24*puddles)+
-    glint*vec3(.85,.80,.71)*(1.-roadNight),roadWetness);
+   float waterFilm=smoothstep(.37,.68,.68*weathering+.32*age+.11*wheelWear);
+   float puddles=smoothstep(.25,.84,waterFilm-.18*(grain.r-.46));
+   // Rough damp patches scatter the sky while smoother water reflects it at grazing angles.
+   float fresnel=.028+.72*grazing*grazing*horizon;
+   // Use the existing blurred city panorama, perturbed by aggregate.
+   // No reflection camera or offscreen render, and no lookup on dry roads.
+   vec3 ray=vec3(-eye.x,abs(eye.y),-eye.z);
+   vec2 uv=equirectUv(ray)+.017*(grain.gr-.46);
+   vec3 city=textureLod(roadSkyline,uv,3.7-2.1*puddles).rgb;
+   vec3 sky=mix(vec3(.34,.40,.48),city,.76)*mix(vec3(1.),vec3(.14,.19,.27),roadNight);
+   float coverage=fresnel*(.09+.64*puddles);
+   diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.61-.26*waterFilm)+sky*coverage,roadWetness);
   }
  `,options)
 }

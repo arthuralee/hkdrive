@@ -197,3 +197,17 @@ const shopComparisons=readPilot('shop-views.json').map(({id,ref},i)=>{
 fs.cpSync('shop-views','dist/shop-views',{recursive:true})
 fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/shopfront-credits.txt','utf8'))
 fs.writeFileSync('dist/shops.html',fs.readFileSync('shops.html','utf8').replace('/*SHOPS*/[]',()=>JSON.stringify(shopComparisons).replaceAll('<','\\u003c')))
+
+const lightViews=readPilot('light-views.json')
+const lightComparisons=['','mobile-'].map(prefix=>{
+ const [before,after]=['before','after'].map(stage=>readPilot('light-views/'+prefix+stage+'/stats.json'))
+ if(before.length!==after.length||(!prefix&&before.length!==lightViews.length))throw Error('Incomplete lighting comparison')
+ return before.map((a,i)=>{
+  const b=after[i],view=lightViews.find(v=>v.id===a.id)
+  if(!view||!['id','x','z','way','road'].every(k=>a[k]===b[k]))throw Error('Lighting camera mismatch '+a.id)
+  for(const stage of ['before','after'])fs.accessSync('light-views/'+prefix+stage+'/'+a.id+'.webp')
+  return {view,stats:[a,b]}
+ })
+})
+fs.cpSync('light-views','dist/light-views',{recursive:true})
+fs.writeFileSync('dist/lighting.html',fs.readFileSync('lighting.html','utf8').replace('/*LIGHT*/[]',()=>JSON.stringify(lightComparisons).replaceAll('<','\\u003c')))
