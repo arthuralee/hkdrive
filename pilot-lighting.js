@@ -8,7 +8,7 @@ export const pilotSunOffset = new T.Vector3(156, 233, 117)
 
 // Keep a rolling 4 x 4 atlas. Moving one cell replaces only its outer
 // row/column. Texture wrapping maintains linear filtering across cell seams.
-export function makeOcclusionAtlas(buildings) {
+export function makeOcclusionAtlas(buildings, shops=[]) {
   const metresPerPixel = compact ? 2.25 : 1.5
   const tile = compact ? 96 : 160
   const size = metresPerPixel * tile
@@ -62,8 +62,11 @@ export function makeOcclusionAtlas(buildings) {
   texture.minFilter = texture.magFilter = T.LinearFilter
   const center={value:new T.Vector2()}
   const slots=new Map()
-  let last
-  function update(x,z) {
+  // The same red channel stores warm light falloff after dark. The two
+  // passes never overlap, so night needs neither a texture nor a light per shop.
+  let last,lit=false
+  function update(x,z,night=false) {
+    if(lit!==night){last=undefined;slots.clear();lit=night}
     const a=Math.round(x/size),b=Math.round(z/size)
     if (key(a,b)===last) return
     last=key(a,b)
@@ -74,6 +77,13 @@ export function makeOcclusionAtlas(buildings) {
       slots.set(index,key(i,j))
       for(let k=0;k<tile;k++)pixels.fill(0,index+k*width,index+k*width+tile)
       const region={width:tile,rows:tile,x:i*size,z:j*size,col,row}
+      if(night){
+        for(const {sx,sz,u0,u1,lobby,token} of shops){
+          if(sx<region.x-5||sz<region.z-5||sx>region.x+size+5||sz>region.z+size+5)continue
+          stampEdge(region,[sx-.12,sz],[sx+.12,sz],Math.min(4.8,2+(u1-u0)*.4),lobby?92:175+token%81)
+        }
+        continue
+      }
       for(const {p,h} of cells.get(key(i,j))||[]){
         const spread=T.MathUtils.clamp(4.6+(h||12)*.048,4.9,15)
         const strength=T.MathUtils.clamp(152+(h||12)*1.6,158,255)
@@ -98,8 +108,10 @@ function decorate(material, key, modify) {
   material.customProgramCacheKey = () => cacheKey + key
 }
 
-export function createPilotLighting(buildings) {
-  const {texture, center, update, sampling} = makeOcclusionAtlas(buildings)
+export function createPilotLighting(buildings,retail) {
+  const shops=retail?[...retail.edges.values()].flatMap(faces=>faces.flatMap(([,bays])=>bays[0]?.street?bays:[])):[]
+  const shopLights={value:0}
+  const {texture, center, update, sampling} = makeOcclusionAtlas(buildings,shops)
   const daylight = {value: 0}
   const facadeEnvironment = {value: null}
   const groundMaterials = new WeakSet()
@@ -113,12 +125,13 @@ export function createPilotLighting(buildings) {
   const sunDirection = pilotSunOffset.clone().normalize()
   let wideShadows = false
 
-  function decorateGround(material) {
+  function decorateGround(material, paving=false) {
     if (groundMaterials.has(material)) return
     groundMaterials.add(material)
-    decorate(material, '|pilot-occlusion', shader => {
+    decorate(material, paving?'|shop-pavers':'|pilot-occlusion', shader => {
       // Portal materials invoke their source material's shader hook.
       if (shader.uniforms.pilotOcclusionMap) return
+      shader.uniforms.shopLights=shopLights
       shader.uniforms.shadowCenter = center
       shader.uniforms.pilotOcclusionMap = {value: texture}
       shader.uniforms.pilotDaylight = daylight
@@ -127,8 +140,33 @@ export function createPilotLighting(buildings) {
         #include <begin_vertex>
         vPilotGroundXZ = (modelMatrix * vec4(transformed, 1.0)).xz;
       `)
+      if(paving)shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
+        #include <map_fragment>
+        // Brick paving in Sham Shui Po, cooler stone courses on the island.
+        // Align joints to the street and filter away subpixel seams.
+        vec2 p = vPilotGroundXZ;
+        bool market = p.y < 0.;
+        vec2 origin = market ? vec2(-608.,-2056.) : (p.x>0. ? vec2(1171.,3386.) : vec2(-1979.,2805.));
+        vec2 axis = market ? vec2(.7714,.6364) : (p.x>0. ? vec2(.929,-.370) : vec2(.805,.593));
+        vec2 q = vec2(dot(p-origin,axis),dot(p-origin,vec2(-axis.y,axis.x)));
+        vec2 limits = vec2(105.,market?17.:29.);
+        float mask = 1.-smoothstep(0.,8.,max(abs(q.x)-limits.x,abs(q.y)-limits.y));
+        if(mask>0.){
+          vec2 grid = q/(market?vec2(.24,.12):vec2(.56,.28));
+          vec2 aa = max(fwidth(grid),vec2(.003));
+          grid.x += .5*mod(floor(grid.y),2.);
+          vec2 tileEdge = abs(fract(grid+.5)-.5);
+          vec2 grout = 1.-smoothstep(vec2(0.),aa+vec2(.025,.05),tileEdge);
+          float joint = max(grout.x,grout.y);
+          float grit = fract(sin(dot(floor(grid),vec2(12.9898,78.233)))*43758.54);
+          float weight = 1.-smoothstep(.15,.8,max(aa.x,aa.y));
+          vec3 paving = market?vec3(.83,.56,.49):vec3(.73,.77,.80);
+          diffuseColor.rgb *= mix(vec3(1.),paving*(1.+weight*(.23*(grit-.5)-.31*joint)),mask);
+        }
+      `)
       shader.fragmentShader = varying + `
         uniform sampler2D pilotOcclusionMap;
+        uniform float shopLights;
         uniform vec2 shadowCenter;
         uniform float pilotDaylight;
         float pilotGroundOcclusion(vec2 xz) {
@@ -139,6 +177,8 @@ export function createPilotLighting(buildings) {
         if (pilotDaylight > 0.0) {
           float contact = pilotGroundOcclusion(vPilotGroundXZ) * pilotDaylight;
           outgoingLight *= 1.0 - contact * vec3(.61, .57, .53);
+        } else if(shopLights>0.) {
+          outgoingLight += vec3(.33,.19,.085)*pilotGroundOcclusion(vPilotGroundXZ)*shopLights;
         }
         #include <opaque_fragment>
       `)
@@ -199,7 +239,8 @@ export function createPilotLighting(buildings) {
 
   function updateEnvironment(scene, sun, hemi, renderer, player, night) {
     const blend = night || player.rain || player.sunset ? 0 : 1
-    if (blend) update(player.x,player.z)
+    shopLights.value = night && shops.length ? 1 : 0
+    if (blend || shopLights.value) update(player.x,player.z,!!shopLights.value)
     daylight.value = blend
     facadeEnvironment.value = scene.environment
     hemi.color.copy(skyFill).lerp(pilotSky, blend)

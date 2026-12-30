@@ -1,3 +1,4 @@
+import {streetZone,streets} from './shop-zones.js'
 import {compact} from './mobile-profile.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
@@ -119,7 +120,7 @@ function kindFor(type) {
   return 4;
 }
 
-export function retailPlanner(roads, signals, records) {
+export function retailPlanner(roads, signals, records, corridors=false) {
   const shopsAt = grid(records, r => r);
   const ranked = selectRetailJunctions(roads, signals).map(junction => {
     const nearby = shopsAt(junction.x, junction.z, 56).length;
@@ -136,23 +137,43 @@ export function retailPlanner(roads, signals, records) {
     if (junctions.length === 266) break;
   }
   const junctionAt = grid(junctions, j => [j.x, j.z]);
+  const zones = new Map(streets.map(s=>[s.id,{x:s.line[0][0],z:s.line[0][1],names:[s.road],zone:s.id}]));
   const usedRecords = new Set();
+  const placements = new Map();
+  const hardware = [
+    ['恆昌電器','Hang Cheong Electric'],['宏記五金','Wang Kee Hardware'],['新星影音','New Star Audio'],
+    ['合興電子','Hop Hing Electronics'],['廣源電業','Kwong Yuen Electric'],['偉達通訊','Wai Tat Telecom'],
+    ['建華工具','Kin Wah Tools'],['永富燈飾','Wing Fu Lighting'],['華昌零件','Wah Cheong Parts'],
+    ['成記電池','Shing Kee Batteries'],['利達音響','Lee Tat Hi-Fi'],['東興電線','Tung Hing Cable']
+  ];
+  function localName(pool,token,x,z) {
+    const start=(token>>>8)%pool.length;
+    for(let i=0;i<pool.length;i++){
+      const entry=pool[(start+i)%pool.length],near=placements.get(entry)??[];
+      if(i+1<pool.length && near.some(([px,pz])=>Math.hypot(px-x,pz-z)<36))continue;
+      near.push([x,z]);placements.set(entry,near);
+      return entry;
+    }
+  }
   function plan(building) {
     const {edges, center: [x, z], ground, commercial, office} = building;
-    if (ground < 2.75 || building.openBelow || !junctionAt(x, z, 150).length) return;
+    if (ground < 2.75 || building.openBelow || (!corridors && !junctionAt(x, z, 150).length)) return;
     for (const edge of edges) {
       const {road, profile, length} = edge;
       if (edge.photographed || !road || road.limitedAccess || edge.monumental || length < 3.4 || road.clearance < -.27 || road.clearance > 11) continue;
       const [mx, , mz] = edge.point(length / 2, 0);
-      const junction = junctionAt(mx, mz, 49)
+      const zone = corridors && zones.get(streetZone(mx,mz));
+      if (corridors && (!zone || (road.name !== zone.names[0] && !streetZone(mx,mz,-6)))) continue;
+      const junction = zone || junctionAt(mx, mz, 49)
         .filter(j => j.names.includes(road.name) || Math.hypot(j.x - mx, j.z - mz) < 29).sort((a, b) => (a.x - mx) ** 2 + (a.z - mz) ** 2 - (b.x - mx) ** 2 - (b.z - mz) ** 2)[0];
       if (!junction) continue;
-      const market = ['market', 'tram'].includes(profile?.style);
-      const luxe = ['luxury', 'office'].includes(profile?.style);
+      const market = zone ? zone.zone==='apliu' : ['market', 'tram'].includes(profile?.style);
+      const luxe = zone ? zone.zone==='central' : ['luxury', 'office'].includes(profile?.style);
       const candidates = shopsAt(mx, mz, Math.min(42, length / 2 + 16));
-      if (!edge.storefront && (!commercial && !market && !candidates.length || office && !luxe && !candidates.length)) continue;
-      if (!market && !commercial && !candidates.length && edge.seed % 3) continue;
-      const bays = Math.min(10, Math.max(1, Math.round(length / (luxe ? 7.3 : 5.0))));
+      if (!zone && !edge.storefront && (!commercial && !market && !candidates.length || office && !luxe && !candidates.length)) continue;
+      if (!zone && !market && !commercial && !candidates.length && edge.seed % 3) continue;
+      const bayWidth = zone ? (market ? 4.1 : luxe ? 6.1 : 5.1) : luxe ? 7.3 : 5.0;
+      const bays = Math.min(10, Math.max(1, Math.round(length / bayWidth)), zone ? Math.floor(length/3.4) : 10);
       const width = length / bays;
       // Reject a steep frontage before assigning any shop or reserving its label.
       const maxGrade = building.base + ground - Math.min(.88, ground * .24) - 1.93;
@@ -173,15 +194,17 @@ export function retailPlanner(roads, signals, records) {
           nearest = record;
         }
         if (nearest) usedRecords.add(nearest);
-        const kinds = luxe ? [3, 3, 4, 5, 1] : [1, 0, 1, 2, 3, 4, 1, 5];
+        const kinds = zone && market ? [4,4,0,4,4,1,4,0] : luxe ? [3, 3, 4, 5, 1] : [1, 0, 1, 2, 3, 4, 1, 5];
         const kind = nearest ? kindFor(nearest[4]) : kinds[token % kinds.length];
         const [zh, en] = nearest && (nearest[2] || nearest[3])
           ? [nearest[3] || categories[kind][0], nearest[2] || categories[kind][1]]
+          : zone ? localName(market&&kind===4?hardware:names[kind],token,sx,sz)
           : names[kind][(token >>> 8) % names[kind].length];
         const lobby = !nearest && (token >>> 17) % (market ? 12 : luxe ? 4 : 6) === 0;
         const blade = !lobby && !luxe && profile?.has('blades') && !profile.has('arcade') &&
           (token >>> 12) % (profile.district ? 18 : market ? 6 : 10) === 0;
-        return {u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, lobby, blade, record: nearest};
+        const street = zone?.zone;
+        return {street, mapped:zone?!!nearest:undefined, u0: i * width, u1: (i + 1) * width, sx, sz, zh, en, token, kind, luxe, market, lobby, blade, record: nearest};
       });
     }
     for (let i = 0; i < edges.length; i++) {
@@ -192,11 +215,11 @@ export function retailPlanner(roads, signals, records) {
       if (last.wrap || first.wrap || last.record && first.record || (!last.record && !first.record && last.token % 4)) continue;
       const source = first.record ? first : last;
       const target = source === first ? last : first;
-      Object.assign(target, {zh: source.zh, en: source.en, kind: source.kind, luxe: source.luxe, lobby: source.lobby, token: source.token, blade: false, wrap: true, return: true});
+      Object.assign(target, {mapped:target.street?false:undefined, zh: source.zh, en: source.en, kind: source.kind, luxe: source.luxe, lobby: source.lobby, token: source.token, blade: false, wrap: true, return: true});
       source.wrap = true;
     }
   }
-  return {junctions, near: (x, z) => junctionAt(x, z, 150).length > 0, plan};
+  return {junctions, near: (x, z) => corridors ? Boolean(streetZone(x,z,110)) : junctionAt(x, z, 150).length > 0, plan};
 }
 
 const CH_COLS = 18, CH_ROWS = 120, CELL_W = 160, CELL_H = 32;
@@ -321,6 +344,9 @@ export function makeRetailArtwork() {
           }
           type(chain[2],128,33,123,'800 25px Arial',background);
         } else type(chain[2],128,33,221,'bold 30px '+stack);
+      } else if(shop.street==='apliu' && kind===4 && zh!==categories[kind][0]){
+        type(zh,128,25,230,'800 37px '+stack);
+        type(en.toUpperCase(),128,52,222,'bold 14px Arial');
       } else if(style===0 || style===1) {
         rect(ink,19,12,38,40);
         type(mark,38,33,30,'700 24px '+stack,background);

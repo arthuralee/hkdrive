@@ -183,3 +183,21 @@ Run `npm run test:flyover-contacts` for the slower taxi and double-decker mesh p
 To investigate new flags, run `node flyover-probe.mjs ../flyover-current.json ../new-contacts.json --lower`. Use `node fork-plan.mjs ../flyover-current.json` to propose shared grades in `../candidate-forks.js`. Inspect the branch directions, grade profiles and clearance below before adopting a control. For changes to the Argyle service roads, regenerate the surface tiles with `node lane-surfaces.mjs` before building. The optional `--argyle` mode only adds pavement to the existing core pack.
 
 For visual review use `FLYOVERS=flyover-views.json node capture/cotton.mjs flyover-views/after` with the same Mesa setup as Cotton Tree. Review the captured images, then run `node build.mjs` to update `/flyover-audit.html`. The queue links open the game up to 24 m before each position. The checked-in baseline and contacts files record remaining findings. Update them from the reviewed scan and vehicle replay only after inspecting individual changes. The tests never overwrite them.
+
+### Street level pilot
+
+Open shops.html for matched 1.65 m cameras on Apliu Street, Hennessy Road and Queen’s Road Central. Use the drive links for the normal game, or append `&shops=0` to compare the previous frontage pass. The exact business mix is illustrative. The packed data retains the original fronts and overlays only selected block faces. An upgraded footprint keeps its local geometry while driving so a streamed replacement cannot cover the windows. Previously installed landmarks and custom photographic facades retain priority.
+
+To reproduce with Node 24, Mesa and ImageMagick 7, run from the repository root with the capture dependencies installed.
+
+```sh
+node tools/make-shop-atlas.mjs
+node build.mjs
+node shop-check.mjs
+node pilot-pedestrian-check.mjs
+for pass in before after; do
+  SHOPS=1 node capture/pilot.mjs "$pass"
+  SHOPS=1 MOBILE=1 node capture/pilot.mjs "$pass"
+done
+node build.mjs
+```

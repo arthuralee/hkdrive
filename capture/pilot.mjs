@@ -5,8 +5,9 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
 import {surface} from './mesa.mjs'
 import {regionalPhotos} from '../regional-photos.js'
+const retail=process.env.SHOPS==='1', mobile=retail&&process.env.MOBILE==='1'
 const wide=process.env.CITY==='1'
-const views=wide?JSON.parse(readFileSync('city-views.json')):JSON.parse(readFileSync('pilot-views.json'))
+const views=retail?JSON.parse(readFileSync('shop-views.json')):wide?JSON.parse(readFileSync('city-views.json')):JSON.parse(readFileSync('pilot-views.json'))
 const pass=process.argv[2]
 if(!['before','after','survey'].includes(pass))throw Error('Specify before, survey or after')
 import {cameraFor} from '../road-review.js?camera'
@@ -34,9 +35,9 @@ const document={
 process.chdir('dist')
 Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
- location:{search:'?review=roads'+({before:'&pilot=0',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
+ location:{search:retail?'?review=roads&shops='+(pass==='before'?0:1)+(mobile?'&mobile=1':''):'?review=roads'+({before:'&pilot=0',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
  fetch:async url=>new Response(readFileSync(url))})
-const folder=(wide?'../city-views/':'../pilot-views/')+pass
+const folder=retail?'../shop-views/'+(mobile?'mobile-':'')+pass:(wide?'../city-views/':'../pilot-views/')+pass
 mkdirSync(folder,{recursive:true})
 globalThis.batch={
  current:()=>31,failed(){process.exitCode=1},
@@ -47,11 +48,11 @@ globalThis.batch={
   for(const [i,row] of views.entries()){
    if(process.argv.length>3&&!process.argv.slice(3).includes(String(row.id)))continue
    const reference=rows[row.id-1]
-   const pose=reference?stops[row.id-1]:batch.net.nearest(row.x,row.z,row.heading*Math.PI/180,e=>!e.r.deck&&!e.r.tunnel)
+   const pose=reference?stops[row.id-1]:batch.net.nearest(row.x,row.z,row.heading*Math.PI/180,e=>!e.r.deck&&!e.r.tunnel&&(!row.way||row.way===e.r.id))
    const stop=reference?pose:{...pose,profile:{id:'pilot-'+row.id,heading:row.heading}}
-   const width=reference?Math.round(800*Math.min(1,reference.width/reference.height)):880
-   const height=reference?Math.round(800*Math.min(1,reference.height/reference.width)):504
-   const view=reference?cameraFor(reference,stop.profile):{heading:row.heading,pitch:row.pitch,elevation:3.4,fov:59,time:'day'}
+   const width=reference?Math.round(800*Math.min(1,reference.width/reference.height)):retail?mobile?780:1120:880
+   const height=reference?Math.round(800*Math.min(1,reference.height/reference.width)):retail?mobile?440:630:504
+   const view=reference?cameraFor(reference,stop.profile):{heading:row.heading,pitch:row.pitch??1,elevation:retail?1.65:3.4,fov:row.fov??59,time:row.time??'day'}
    if(batch.survey){
     batch.survey.update(pose.x,pose.z)
     await batch.survey.settled()
@@ -61,6 +62,7 @@ globalThis.batch={
     await batch.stream.settled(pose.x,pose.z)
     console.log('Local survey models',batch.stream.stats)
    }
+   if(retail)await batch.city.shopReady?.()
    take(stop,view,{width,height})
    const info=batch.stats()
    const rec={id:row.id,x:pose.x,z:pose.z,way:pose.e.r.id,road:pose.e.r.en,...info}

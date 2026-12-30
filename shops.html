@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>At street level · Kowloon Drive</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101418;color:#f7f4ed;font:15px/1.55 system-ui,sans-serif}main{width:min(1530px,93%);margin:auto}header,section{border-bottom:1px solid #394044;padding:32px 0}header{padding-top:52px}small,.label{font-size:12px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#ffce54}h1,h2{letter-spacing:-.04em;line-height:1.12;margin:10px 0}h1{font-size:clamp(38px,5vw,68px)}h2{font-size:clamp(24px,2.6vw,38px)}p{color:#bcc5c9;margin:10px 0;max-width:76ch}a{color:inherit;text-underline-offset:4px}nav,.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{margin-top:22px;justify-content:flex-start}.switch{display:inline-flex;padding:4px;background:#232b32;border-radius:9px}button,.drive{font:600 14px system-ui;padding:10px 16px;border-radius:6px;border:0;background:transparent;color:#d5dce0;cursor:pointer}button[aria-pressed=true]{color:#101418;background:#f5f3eb}.drive{background:#ffce54;color:#181c1d;text-decoration:none}button:focus-visible,a:focus-visible{outline:3px solid #f4ba3e;outline-offset:3px}
+.images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}figure{margin:0}img{display:block;width:100%;border-radius:5px;aspect-ratio:16/9;object-fit:contain;background:#090e10}figcaption,.stat,footer{color:#afbabf;font-size:13px;margin:6px 0}figcaption b{color:#fff;margin-right:8px}.reference{display:flex;align-items:center;gap:18px}.reference img{width:175px;height:auto;aspect-ratio:auto}footer{padding:22px 0 48px}.stat{font-variant-numeric:tabular-nums;margin:14px 0}.number{color:#ffce54}section{scroll-margin:12px}
+@media(max-width:760px){header,section{padding:24px 0}.images{grid-template-columns:1fr;gap:7px}.reference img{width:112px}.reference{gap:12px;font-size:13px}.stat{line-height:1.8}figcaption{font-size:12px}.drive{padding:9px 13px}nav{gap:8px}}
+</style>
+<main>
+<header>
+<small>/// &nbsp;Kowloon Drive &nbsp;·&nbsp; 香港街景</small>
+<h1>At street level</h1>
+<p>Three streets, each about 200 metres long. Both game views use the same camera at 1.65 m above the road. The reference photos show the neighbourhood from nearby viewpoints.</p>
+<nav><div class="switch"><button aria-pressed="true">Desktop</button><button aria-pressed="false">Mobile</button></div></nav>
+</header>
+<div id="rows"></div>
+<footer>Captured with the game renderer using Mesa. Mobile uses the compact graphics profile. The figures describe rendering work per frame, not device frame rates. Traffic can vary between captures. Shop names come from nearby OpenStreetMap records where available. Interiors, unlisted tenants and exact placements are illustrative. <a href="pilot-data/shopfront-credits.txt">Texture credits</a> · <a href="credits.txt">Map credits</a> · <a href="city.html">City comparisons</a></footer>
+</main>
+<script>
+const data=/*SHOPS*/[]
+const descriptions=[
+ ['Sham Shui Po · 深水埗','Fabric awnings, open counters and red brick paving along the market street.'],
+ ['Bowrington · 鵝頸','Illuminated fascias, recessed entrances and a bus stop beneath a continuous canopy.'],
+ ['Sheung Wan · 上環','Shop windows, stone piers and building entrances replace the repeated green panels.'],
+ ['Sham Shui Po · 深水埗','After dark, light from individual shops falls across the pavement.']
+]
+function draw(mobile){
+ document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mobile)))
+ document.getElementById('rows').innerHTML=data.map(({id,ref,road,way,x,z,source,credit,spot,stats},i)=>{
+  const [district,caption]=descriptions[i],dir='shop-views/'+(mobile?'mobile-':'')
+  const [before,after]=stats[mobile]
+  const url='./?underpass='+[way,x,z].join(',')+(i===3?'&time=night':'')
+  return `<section id="${id}"><div class="top"><div><small>0${i+1} &nbsp; / &nbsp; ${district}</small><h2>${road}${i===3?' after dark':''}</h2></div><a class="drive" href="${url}">Drive here ↗</a></div>
+  <p>${caption}</p><div class="images">${['before','after'].map((pass,j)=>`<figure><a href="${dir+pass}/${id}.webp"><img src="${dir+pass}/${id}.webp" alt="${road} ${pass} the storefront update"></a><figcaption><b>${j?'After':'Before'}</b> ${mobile?'Compact':'Full'} graphics</figcaption></figure>`).join('')}</div>
+  <div class="reference"><a href="road-photos/${ref}.webp"><img src="road-photos/${ref}.webp" alt="${spot}"></a><div><span class="label">Street reference</span><br>${spot}<br><a href="${source}">${credit} ↗</a></div></div>
+  <div class="stat">Draw calls &nbsp;${before.calls} → ${after.calls} &nbsp; · &nbsp; Textures &nbsp;${before.textures} → ${after.textures} &nbsp; · &nbsp; Triangles &nbsp;${before.triangles.toLocaleString()} → ${after.triangles.toLocaleString()}</div></section>`
+ }).join('')
+}
+document.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>draw(i))
+draw(0)
+</script>
+</html>

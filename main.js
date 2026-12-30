@@ -167,7 +167,9 @@ async function main(){
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
  const views={...cityViews(net),...comparisonViews(net)},viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===query.get('view'))
- const retail=unpackRetail(data)
+ data.storePilot=!safe && query.get('shops')!=='0' && query.get('pilot')!=='0'
+ core.storePilot=data.storePilot
+ const retail=unpackRetail(data,data.storePilot)
  delete data.retail;delete core.retail
  if(!roadMode&&query.has('review')||query.get('view')?.startsWith('j')){
   views.junctions=junctionViews(net,retail.coverage)
@@ -237,7 +239,7 @@ async function main(){
   for(const b of surveyModels.replaced)omitted.add(b)
   surveyModels.update(spawn.x,spawn.z)
  }
- const pilotLighting=detailed?createPilotLighting(data.buildings):null
+ const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null):null
  const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
@@ -256,7 +258,7 @@ async function main(){
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
  const clearance=buildingClearance(data.roads,net)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,pilotLighting,clearance,survey:pilot})
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:pilot})
  const streamed=pilot&&!fullSurvey?surveyStream({world,city,net,clearance,buildings:data.buildings,compact:mobile,
   live:!query.has('review')&&query.get('stream')!=='0',
   changed(){renderer.shadowMap.needsUpdate=true;refreshContact=true}

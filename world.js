@@ -153,7 +153,7 @@ export function surface(scene,data,net,pilotLighting){
   const asphalt=layout?mats[0].clone():mats[0]
   if(layout)roadSurface(asphalt,{layout,x,z})
   const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
-  if(pilotLighting)for(const material of materials)pilotLighting.decorateGround(material)
+  if(pilotLighting)for(const material of materials)pilotLighting.decorateGround(material,data.storePilot&&material===materials[1])
   const footway=footwayTile(footways,x,z,openings,materials[3])
   for(const poly of s)for(const [i,ring] of poly.entries())footway.ring(ring,i>0)
   if(layout)g.userData.roadLayout={layout,asphalt}

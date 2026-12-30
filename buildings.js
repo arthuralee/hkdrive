@@ -1,3 +1,4 @@
+import {displayPanel,shopAtlas} from './shop-atlas.js';
 import {cutFaces} from './building-clearance.js'
 import {nightFactor} from './world.js'
 import * as THREE from 'three';
@@ -241,6 +242,8 @@ function makeAtlas() {
 
 function cityMaterial(artwork, photoFacades) {
   const material = new THREE.MeshLambertMaterial({map: makeAtlas(), vertexColors: true});
+  const displaysReady={value:false};
+  material.userData.loadShops=shopAtlas(material.map,displaysReady);
   const photoReady = photoFacades ? loadFacadePhotos(material.map, GRID) : {value: false};
   const windows = shopTexture('windows');
   const atlasSize = CELL * GRID;
@@ -248,6 +251,7 @@ function cityMaterial(artwork, photoFacades) {
     shader.uniforms.night = nightFactor;
     shader.uniforms.windowMap = {value:windows};
     shader.uniforms.retailMap = {value: artwork.texture};
+    shader.uniforms.displaysReady = displaysReady;
     shader.uniforms.photoFacadeReady = photoReady;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>
       attribute float tileId;
@@ -263,11 +267,16 @@ function cityMaterial(artwork, photoFacades) {
       varying vec4 vFacadeGlass;
       uniform sampler2D windowMap;
       uniform sampler2D retailMap;
+      uniform bool displaysReady;
       uniform bool photoFacadeReady;`).replace('#include <map_fragment>', `
       float tile = floor(vTileId + 0.5);
+      bool stripLight = tile == 8192.;
+      if(stripLight)tile=0.;
       bool photoTile = tile >= ${photoFacadeFlag}.0;
       bool photo = photoTile && photoFacadeReady;
       float cell = photoTile ? mod(tile, 32.0) : tile;
+      bool shopDisplay = cell >= 48. && cell < 64.;
+      if(shopDisplay && !displaysReady)cell=64.+mod(cell,18.);
       vec2 bay = floor(vMapUv + vec2(0.0001));
       float variation = fract(sin(dot(bay, vec2(36.871, 78.233)) + cell * 13.6) * 43758.5453);
       if (cell >= 1.0 && cell <= 17.0) {
@@ -283,6 +292,12 @@ function cityMaterial(artwork, photoFacades) {
       float tileScale = ${CELL - GUTTER * 2}.0 / ${atlasSize}.0;
       vec2 atlasUv = tileOrigin + ${GUTTER}.0 / ${atlasSize}.0 + fract(localUv + vec2(0.0, 0.00001)) * tileScale;
       vec4 facadeSample = textureGrad(map, atlasUv, derivativesX * tileScale, derivativesY * tileScale);
+      if (shopDisplay && displaysReady) {
+        vec2 uv = vec2(localUv.x,localUv.y+1.);
+        vec2 dist = min(uv,1.-uv);
+        float shade = smoothstep(0.,.115,min(dist.x,dist.y));
+        facadeSample.rgb *= (.58+.42*shade)*(.82+.18*smoothstep(.0,.25,uv.y));
+      }
       if (cell >= 82.0 || (cell>=64.0 && textureSize(windowMap,0).x<=1)) {
         vec2 retailGrid = vec2(${retailAtlas.columns}.0, ${retailAtlas.rows}.0);
         float artwork = cell - 64.0;
@@ -348,6 +363,8 @@ function cityMaterial(artwork, photoFacades) {
         diffuseColor *= facadeSample;
       }
     `).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if(shopDisplay && displaysReady) totalEmissiveRadiance += facadeSample.rgb * (.48 + night * 1.44);
+      if(stripLight)totalEmissiveRadiance += vec3(1.,.81,.54)*(.73+night*1.5);
       if(night>.25&&((cell>=1.0&&cell<=17.0)||photo)&&variation>.61){
         vec2 b=fract(localUv);
         vec2 d=abs(b-.5);
@@ -604,6 +621,80 @@ function shops(batch, edge, ground, random, commercial, details, art) {
       panel(batch,edge,left,right,header-.29,header-.19,.96,0,color);
     } else if(profile.has('blades') && (token>>>20)%(profile.district?21:market?7:12)===0) {
       lightbox(batch,edge,right-.18,Math.max(grade+2.56,header-.22),margin,art,tenant,.53+kind*.043);
+    }
+  }
+}
+
+// Fronts follow the building's local edge. All permanent low geometry is
+// recessed into the footprint. Only overhead shade extends across a pavement.
+function shopRow(batch, edge, base, ground, wall, art) {
+  for(const shop of edge.retail){
+    const {u0:a,u1:b,token:t,sx,sz,street,lobby}=shop;
+    const width=b-a,center=(a+b)*.5,grade=terrainHeight(sx,sz);
+    const market=street==='apliu',premium=street==='central';
+    const fascia=Math.min(base+ground,grade+ground),floor=grade+.145;
+    const top=Math.min(fascia-(lobby?.28:market?.94:.84),floor+(premium?3.48:3.12));
+    const trim=premium?[0x312c28,0x7f7569,0x283135][t%3]:[0x444744,0x8a8580,0x283339,0x565b60][t%4];
+    const metal=premium?0xbaa280:0xb8b9b4;
+    const pier=Math.min(width*.054,premium?.29:.18),left=a+pier,right=b-pier;
+    const open=market&&!lobby&&shop.kind!==1;
+    const box=(u,v,y,h,d,e,c,tile=0)=>beam(batch,edge,u,v,y,h,d,e,tile,c);
+    // Recesses turn around the window instead of exposing a thin facade edge.
+    for(const [u,v] of [[a,left],[right,b]]){
+      box(u,v,grade-.35,fascia,-.63,.018,premium?0xc3bcb2:wall,26);
+      box(u,v,grade-.08,floor+.24,-.04,.026,trim);
+    }
+    if(fascia<base+ground)panel(batch,edge,a,b,fascia,base+ground,0,26,wall);
+    box(left,right,grade-.35,floor,-.63,.025,0x888882,26);
+    box(left,right,top,fascia,-.63,.075,trim);
+    const signTop=Math.min(fascia-.045,top+(premium?1.08:.89));
+    if(!lobby)panel(batch,edge,left+.025,right-.025,top+.04,signTop,.083,art.sign(shop));
+    if(signTop<fascia-.18)for(let h=signTop+.095;h<fascia-.01;h+=.13)
+      panel(batch,edge,left,right,h-.025,h,.082,0,0x191c1f);
+    const display=displayPanel(shop);
+    panel(batch,edge,left,right,floor,top,-.565,48+display);
+    box(left,right,top-.072,top,-.58,.05,trim);
+    panel(batch,edge,left+.08,right-.08,top-.067,top-.034,.057,8192,0xffebc9);
+    // Apliu's open shop bays have security tracks and merchandise at the
+    // threshold. The enclosed units have separate recessed glass entries.
+    const door=Math.min(1.48,width*.32);
+    const mid=lobby?center:t&1?left+door*.65:right-door*.65;
+    const d0=mid-door*.5,d1=mid+door*.5;
+    if(open){
+      for(const u of [left+.027,right-.027])box(u-.026,u+.026,floor,top,-.34,-.02,metal);
+      const x=t&1?d1+.05:left+.05,y=t&1?right-.05:d0-.05;
+      box(x,y,floor,floor+.62,-.56,-.06,trim);
+      const cases=Math.ceil((y-x)/1.1);
+      for(let i=0;i<cases;i++)panel(batch,edge,x+i*(y-x)/cases+.023,x+(i+1)*(y-x)/cases-.023,floor+.04,floor+.59,-.049,50);
+      box(x-.02,y+.02,floor+.61,floor+.68,-.56,-.018,metal);
+    }else{
+      for(const u of [left,d0,d1,right])box(u-.032,u+.032,floor,top,-.36,-.105,trim);
+      for(const [u,v] of [[left,d0],[d1,right]]){
+        box(u,v,floor,floor+.14,-.56,-.09,trim);
+        if(v-u>2.15)box((u+v)*.5-.018,(u+v)*.5+.018,floor,top,-.21,-.12,metal);
+      }
+      box(d0,d1,floor+2.22,floor+2.28,-.48,-.22,trim);
+      box(d1-.145,d1-.106,floor+.69,floor+1.45,-.31,-.24,metal);
+    }
+    const margin=u=>{
+      const [x,,z]=edge.point(u,0);
+      return Math.min(edge.road.curbMargin(x,z),edge.road.deckMargin(x,z));
+    };
+    const reach=Math.min(market?1.2+(t%6)*.15:premium?1.27:1.74,margin(a),margin(center),margin(b));
+    if(reach<.48||top-grade<2.7)continue;
+    if(market&&!lobby){
+      const fabric=[0x23756f,0x994438,0x44677b,0xb0945e,0x657d69,0x943e36][(t>>>8)%6];
+      const lip=top-.26;
+      const quad=[edge.point(a,top+.04,.09),edge.point(a,lip,reach),edge.point(b,lip,reach),edge.point(b,top+.04,.09)];
+      batch.face(quad,0,fabric,1,1);
+      batch.face([...quad].reverse(),0,fabric,1,1);
+      box(a,b,lip-.134,lip,reach-.042,reach,fabric);
+      panel(batch,edge,a,b,lip-.12,lip-.102,reach+.006,0,0xded6bf);
+    }else{
+      const roof=signTop+.01;
+      box(a,b,roof-.045,roof+.116,-.05,reach,premium?0x696462:0xada99f);
+      box(a,b,roof-.06,roof+.028,reach-.04,reach+.012,trim);
+      box(left+.23,right-.23,roof-.07,roof-.045,reach*.62,reach*.62+.075,0xfff1d6,8192);
     }
   }
 }
@@ -1056,14 +1147,16 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
         panel(batch, edge, start, start + doorWidth, base + .09, base + ground * .93, .025, 23, wall);
       }
     }
-    if (upgraded) retailFronts(batch, edge, base, ground, wall, artwork, details);
+    if(upgraded && edge.retail[0].street){
+      if(!details) shopRow(batch,edge,base,ground,wall,artwork);
+    } else if (upgraded) retailFronts(batch, edge, base, ground, wall, artwork, details);
     else if (storefront && !foundations) shops(batch, edge, ground, randomSource(edge.seed), commercial, details, artwork);
     if (details && !foundations && road && road.clearance < (profile && !profile.district ? 17 : 8.5)) {
       const random = randomSource(edge.seed);
       if (!photo && height > 8 && area >= 35) {
         relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));
       }
-      if (profile) frontageDetails(batch, edge, base, base + height, ground, random);
+      if (profile && !edge.retail?.[0]?.street) frontageDetails(batch, edge, base, base + height, ground, random);
     }
   }
   rooftop(batch, points, center, base + height, area, edges, randomSource(seed), style, details, height);
@@ -1077,8 +1170,8 @@ function addToChunk(chunks, building, size) {
   chunks.get(key).buildings.push(building);
 }
 
-export function planCityRetail(buildings, roads, signals, records, findRoad = roadIndex(roads)) {
-  const planner = retailPlanner(roads, signals, records);
+export function planCityRetail(buildings, roads, signals, records, findRoad = roadIndex(roads), corridors=false) {
+  const planner = retailPlanner(roads, signals, records, corridors);
   const edges = new Map();
   const coverage = new Map();
   for (const raw of buildings) {
@@ -1103,9 +1196,13 @@ export function planCityRetail(buildings, roads, signals, records, findRoad = ro
 }
 
 // Coordinates and dimensions use metres in the same XZ plane as the road network.
-export function unpackRetail(data) {
+export function unpackRetail(data, enableShops=false) {
   const {fronts, coverage} = data.retail;
   const edges = new Map(fronts.map(([i, faces])=>[data.buildings[i], faces]));
+  if(enableShops) for(const [i,faces] of data.retail.strips||[]){
+    const b=data.buildings[i], old=edges.get(b)||[];
+    edges.set(b,[...old.filter(([j])=>!faces.some(([k])=>j===k)),...faces]);
+  }
   return {edges, coverage:new Map(coverage)};
 }
 
@@ -1122,6 +1219,8 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     for (const [, bays] of edges) for (const shop of bays) if (shop.blade && !shop.return) artwork.sign(shop, true);
   }
   const tiles=new Map, active=new Map, group=new THREE.Group();
+  let shopLoad;
+  group.shopReady=()=>shopLoad;
   group.userData.retail=retail.coverage;
   const size=150;
   const detailDistance=compact?155:245,immediateDistance=compact?145:240;
@@ -1175,10 +1274,12 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
       const block=prepareBuilding(b,findRoad);
       if(!block) continue;
       retail.edges.get(b)?.forEach(([i,bays])=>{block.edges[i].retail=bays});
+      const shops=options.storePilot&&block.edges.some(e=>e.retail?.[0]?.street);
+      if(shops)shopLoad??=material.userData.loadShops();
       batch.boxes=options.clearance?.near(block.points);
       const start=batch.indices.length
       drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting));
-      if(spans&&batch.indices.length>start&&!block.headhouse&&!block.openBelow&&
+      if(spans&&!shops&&batch.indices.length>start&&!block.headhouse&&!block.openBelow&&
          !block.edges.some(e=>e.photographed)){
         addresses.set(b,key)
         spans.set(b,{start,end:batch.indices.length})

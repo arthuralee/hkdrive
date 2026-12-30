@@ -35,6 +35,7 @@ for(const file of fs.readdirSync('lane-paving'))if(file!=='chunks.bin')fs.copyFi
 const samples=zlib.gunzipSync(fs.readFileSync('terrain.bin'))
 setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
 data.retail=packRetail(data,planRetail(data))
+data.retail.strips=packRetail(data,planRetail(data,true)).fronts
 data.walkPaths=JSON.parse(fs.readFileSync('walk-paths.json'))
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
@@ -181,3 +182,18 @@ const comparisons=readPilot('city-views.json').map(({id,district},i)=>{
 })
 fs.cpSync('city-views','dist/city-views',{recursive:true})
 fs.writeFileSync('dist/city.html',fs.readFileSync('city.html','utf8').replace('/*ROWS*/[]',()=>JSON.stringify(comparisons).replaceAll('<','\\u003c')))
+
+const shopComparisons=readPilot('shop-views.json').map(({id,ref},i)=>{
+ const {road,source,credit,spot}=legacyPhotos[ref-1]
+ const stats=['','mobile-'].map(prefix=>['before','after'].map(stage=>{
+  const dir='shop-views/'+prefix+stage
+  fs.accessSync(dir+'/'+id+'.webp')
+  return readPilot(dir+'/stats.json')[i]
+ }))
+ const {way,x,z}=stats[0][0]
+ if(!stats.flat().every(s=>s.id===id&&s.x===x&&s.z===z&&s.way===way&&s.road===road))throw Error('Shop camera mismatch '+id)
+ return {id,ref,road,way,x,z,source,credit,spot,stats}
+})
+fs.cpSync('shop-views','dist/shop-views',{recursive:true})
+fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/shopfront-credits.txt','utf8'))
+fs.writeFileSync('dist/shops.html',fs.readFileSync('shops.html','utf8').replace('/*SHOPS*/[]',()=>JSON.stringify(shopComparisons).replaceAll('<','\\u003c')))

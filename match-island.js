@@ -340,7 +340,7 @@ export function matchIsland(world, data, stops, net, installed) {
   const scenes = []
   for (const stop of stops) {
     const design = designs.get(stop.profile.index+1)
-    if (!design) continue
+    if (!design || (data.storePilot && design === queensCentral)) continue
     const anchor = design === connaughtCentral ? {...stop,x:-1208.83,z:2983.87} : stop
     const model = new IslandModel(world, anchor)
     design(model,installed)

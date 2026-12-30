@@ -1,8 +1,12 @@
 import {height as terrain} from './elevation.js'
 import * as T from 'three';
+import {streetZone} from './shop-zones.js';
 
 const COUNT = 40, CROSSERS = 22;
 const WAITERS = 12;
+const PILOT_WALK_LENGTH = 9;
+const WALK_SPACING_SQUARED = 22;
+const PILOT_SPACING_SQUARED = 9;
 const CELL = 30;
 const REACH = 105;
 const PARTS = 21;
@@ -50,6 +54,7 @@ export function pedestrians(scene, data) {
   // A paved median without a path must never become a route.
   for (const [,ax,az,bx,bz] of data.walkPaths || []) {
     const length=Math.hypot(bx-ax,bz-az)
+    if (!(length > 0)) continue;
     const dx=(bx-ax)/length,dz=(bz-az)/length
     const pieces=Math.ceil(length/27)
     for(let i=0;i<pieces;i++){
@@ -73,6 +78,26 @@ export function pedestrians(scene, data) {
     return {...appearance(),phase:random()*40,x:(toX+fromX)/2,z:(toZ+fromZ)/2,dx:(toX-fromX)/length,
       dz:(toZ-fromZ)/length,reach:length/2,delay,span:14.5-delay*.55+random()*.8,south:i<11}
   })
+  if (data.storePilot) {
+    for (const route of routes) {
+      const { x, z, dx, dz, reach } = route;
+      const pieces = Math.ceil(2 * reach / PILOT_WALK_LENGTH);
+      const halfLength = reach / pieces;
+      for (let i = 0; i < pieces; i++) {
+        const offset = (2 * i + 1) * halfLength - reach;
+        const px = x + dx * offset, pz = z + dz * offset;
+        const zone = streetZone(px, pz);
+        if (!zone || halfLength < .7 ||
+            streetZone(px - dx * halfLength, pz - dz * halfLength) !== zone ||
+            streetZone(px + dx * halfLength, pz + dz * halfLength) !== zone) continue;
+        (route.pilot ??= []).push({
+          ...appearance(), zone, x: px, z: pz, dx, dz,
+          // Leave room at shared endpoints where adjacent walkers turn around.
+          reach: halfLength - .4, pace: .88 + random() * .47, phase: random() * 40,
+        });
+      }
+    }
+  }
   const capacity = COUNT + CROSSERS + WAITERS;
   const bodies = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), capacity * PARTS);
   const shadows = new T.InstancedMesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({
@@ -87,7 +112,7 @@ export function pedestrians(scene, data) {
 
   const figure = new T.Object3D(), part = new T.Object3D();
   const matrix = new T.Matrix4(), color = new T.Color();
-  let active = [], lastX = Infinity, lastZ = Infinity, cursor = 0;
+  let active = [], lastX = Infinity, lastZ = Infinity, lastZone, cursor = 0;
   function ellipse(x, y, z, sx, sy, sz, tint, bend = 0) {
     part.position.set(x, y, z);
     part.scale.set(sx, sy, sz);
@@ -118,17 +143,21 @@ export function pedestrians(scene, data) {
     const waiting = [];
     const along=(stop.x-nearest.x)*dx+(stop.z-nearest.z)*dz
     const base=Math.max(-nearest.reach,Math.min(nearest.reach,along))
-    for(let i=0;i<2+hash%3;i++){
+    const queueSize = 2 + hash % 3;
+    const stopZone = data.storePilot && streetZone(stop.x, stop.z);
+    for(let i=0;i<queueSize+(stopZone?1:0);i++){
       const offset=base+(i%2?-1:1)*Math.ceil(i/2)*.88
       if(Math.abs(offset)>nearest.reach)continue
       const x=nearest.x+dx*offset,z=nearest.z+dz*offset
-      waiting.push({...appearance(),phase:random()*40,x,z,dx,dz,waiting:true})
+      const pilotZone = i === queueSize ? stopZone : undefined;
+      if (pilotZone && streetZone(x, z) !== pilotZone) continue;
+      waiting.push({...appearance(),phase:random()*40,x,z,dx,dz,waiting:true,pilotZone})
     }
     stopWaiters.set(stop, waiting);
     return waiting;
   }
 
-  function refresh(x, z) {
+  function refresh(x, z, zone) {
     const choices = [];
     const nearbyStops = [];
     for (let i = Math.floor((x - REACH) / CELL); i <= Math.floor((x + REACH) / CELL); i++) {
@@ -145,9 +174,27 @@ export function pedestrians(scene, data) {
     }
     choices.sort((a, b) => a.d - b.d);
     active = [];
+    const replaced = new Set();
+    if (zone) {
+      const local = [];
+      for (const { route } of choices) {
+        for (const person of route.pilot ?? []) {
+          if (person.zone !== zone) continue;
+          const d = (person.x - x) ** 2 + (person.z - z) ** 2;
+          if (d < REACH ** 2) local.push({ person, route, d });
+        }
+      }
+      local.sort((a, b) => a.d - b.d);
+      for (const { person, route } of local) {
+        if (active.length === COUNT) break;
+        if (active.some(a => (a.x - person.x) ** 2 + (a.z - person.z) ** 2 < PILOT_SPACING_SQUARED)) continue;
+        active.push(person);
+        replaced.add(route);
+      }
+    }
     for (const { route: r } of choices) {
       if (active.length === COUNT) break;
-      if ( !active.some(a => (a.x - r.x) ** 2 + (a.z - r.z) ** 2 < 22)) active.push(r);
+      if (!replaced.has(r) && !active.some(a => (a.x - r.x) ** 2 + (a.z - r.z) ** 2 < WALK_SPACING_SQUARED)) active.push(r);
     }
     nearbyStops.sort((a, b) => a.d - b.d);
     const waiting = [];
@@ -155,6 +202,7 @@ export function pedestrians(scene, data) {
       if (waiting.length >= WAITERS) break;
       for (const person of atStop(stop, choices)) {
         if (waiting.length === WAITERS) break;
+        if (person.pilotZone && person.pilotZone !== zone) continue;
         if (!waiting.some(other => Math.hypot(person.x - other.x, person.z - other.z) < .65)) waiting.push(person);
       }
     }
@@ -163,8 +211,10 @@ export function pedestrians(scene, data) {
   }
 
   return (x, z, time) => {
-    if ((x - lastX) ** 2 + (z - lastZ) ** 2 > 13 ** 2) {
-      refresh(x, z);
+    const zone = data.storePilot ? streetZone(x, z) : undefined;
+    if (zone !== lastZone || (x - lastX) ** 2 + (z - lastZ) ** 2 > 13 ** 2) {
+      refresh(x, z, zone);
+      lastZone = zone;
       lastX = x;
       lastZ = z;
     }
