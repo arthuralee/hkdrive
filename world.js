@@ -59,7 +59,7 @@ export function environment(scene,world,data,pilotLighting){
  #include <colorspace_fragment>
  }`}))
  pilotLighting?.decorateSky(sky.material)
- sky.renderOrder=900;scene.add(sky)
+ sky.renderOrder=900;scene.add(sky);scene.userData.sky=sky
  const sun=new T.DirectionalLight(0xffead0,2.48);sun.castShadow=true
  sun.shadow.mapSize.setScalar(compact?768:1536);Object.assign(sun.shadow.camera,{left:-62,right:62,bottom:-62,top:62,near:1,far:350});sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015;sun.shadow.normalBias=.045;sun.shadow.radius=2

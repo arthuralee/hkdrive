@@ -29,7 +29,7 @@ import {omitKowloon} from './match-kowloon.js'
 import {deckStarts,inspectedStart} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
-import {floorFor,atLevel,regionalDecks} from './decks.js'
+import {floorFor,atLevel,playerLevel,contactFloor,regionalDecks} from './decks.js'
 import {roadside} from './roadside.js'
 import {contactWorld} from './contact.js'
 import {photoStops} from './photo-roads.js'
@@ -283,7 +283,7 @@ async function main(){
  }
  player.onImpact=strike
  await step('Starting traffic…')
- const contact=contactWorld(scene,hero,median,{onStrike:strike})
+ const contact=contactWorld(scene,hero,median,{onStrike:strike,exterior:world})
  const trafficSim=traffic(scene,net,player,median,contact,data.busStops),walk=pedestrians(world,data)
  const slider=$('traffic')
  let savedTraffic
@@ -414,9 +414,9 @@ async function main(){
   const prev=advance(p,dt,steer,w,s,hand)
   trafficSim.update(dt,sim,near.e)
   crash(trafficSim.collide(near.e))
-  const segments=net.driveable(p.x,p.z,near.e)
-  const next=atLevel(net,p,near.e,segments,prev)
-  p.e=next?.e||near.e
+  const next=playerLevel(net,p,near,prev)
+  const {x,z,ang}=p
+  p.e=next.e
   // Crossing a portal can happen between rendered frames. Switch the
   // collision layer before accepting the first step on the new surface.
   const layer=e=>e.r.bore||!!e.r.tunnel
@@ -425,22 +425,23 @@ async function main(){
    contact.refresh(p.x,p.z,!!p.e.r.tunnel,true,p.e)
   }
   crash(contact.move(p,prev,!!p.e.r.tunnel,dt))
-  if(p.wet===4){
-   warp(near);tell('In the water · Back on the road');return
-  }
   if(transmission(drive,p,w,s,hand,dt)&&sound)stage?.shift()
   const moved=Math.hypot(p.x-prev.x,p.z-prev.z)
   travel+=Math.sign(p.v)*moved;p.trip+=moved
   if(dirty){contact.setPlayer(hero);dirty=false}
   // Retain only actual travel when another body repeatedly pins us.
   if(moved<.0001&&Math.abs(p.v)>.025){p.v=p.side=p.spin=0}
-  const actual=atLevel(net,p,near.e,net.driveable(p.x,p.z,near.e),prev)||near
+  const actual=p.x===x&&p.z===z&&p.ang===ang?next:playerLevel(net,p,near,prev)
   if(layer(actual.e)!==layer(p.e)){
+   p.e=actual.e
    tunnel(p,actual,world,trafficSim)
    contact.refresh(p.x,p.z,!!actual.e.r.tunnel,true,actual.e)
   }
   near=actual;p.e=near.e
   const landing=verticalStep(p,dt,roadPose(p,!!p.e.r.tunnel))
+  if(p.wet===4&&!p.flight.air){
+   warp(near);tell('In the water · Back on the road');return
+  }
   if(landing>1.6){lastCrash=sim;jolt=Math.max(jolt,Math.min(.13,landing*.015))}
  }
  const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
@@ -454,7 +455,7 @@ async function main(){
   else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim)
   for(const update of streetscapes)update(p.x,p.z)
-  const floor=floorFor(p.e)
+  const floor=contactFloor(p.e,p.x,p.z,p.flight)
   p.altitude=seat(hero,p,under)
   p.grade=incline(p,floor,6)
   hero.rotation.x+=p.bodyPitch

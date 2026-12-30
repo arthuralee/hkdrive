@@ -1,5 +1,6 @@
 import {Group,Scene} from 'three'
-import {crossing,renderCrossing} from './tunnel.js'
+import {crossing} from './tunnel.js'
+import {checkPortal} from './portal-view-check.mjs'
 
 export function routePortals(data,net){
  const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get:(target,key)=>target[key]??(()=>{})})
@@ -33,15 +34,8 @@ export function routePortals(data,net){
      for(const back of [8,24,50]){
       const p=trip.sample(exit-back)
       select(p,p,world,traffic)
-      let cityPass=false,clipped=false
-      const renderer={autoClear:true,clippingPlanes:[],render(){
-       if(!world.visible)return
-       cityPass=true
-       clipped||=this.clippingPlanes.some(plane=>plane.distanceToPoint({...after,y:0})<0)
-      }}
-      renderCrossing(renderer,scene,null,world)
-      if(!cityPass||clipped||!renderer.autoClear||renderer.clippingPlanes.length)
-       record('exit view clips the road ahead',p)
+      try{checkPortal(scene,world,p,after,true)}
+      catch(error){record('exit view: '+error.message,p)}
      }
     }
     audited.set(id+':'+e.id,known)

@@ -13,22 +13,26 @@ function tree(vertices,indirect=false){
  if(!vertices.length)return null
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- g.computeBoundingBox()
  return new MeshBVH(g,{maxLeafTris:5,indirect})
 }
 const a=new T.Vector3(),b=a.clone(),c=a.clone(),matrix=new T.Matrix4(),instance=matrix.clone()
+const identity=new T.Matrix4()
 function collect(mesh,output,transform,x,z,r,y,vehicle=false,fragile,instanceId,start=0,end=Infinity,offset=0){
  const g=mesh.geometry,pos=g.attributes.position,ix=g.index
  const n=Math.min(end,ix?ix.count:pos.count)
+ const worldSpace=!mesh.isInstancedMesh&&transform.equals(identity)
  const spans=mesh.userData?.fragile
  const fixed=mesh.userData?.fragileItem||spans&&instanceId!=null&&spans.find(t=>t.first===instanceId)?.item
  if(fixed?.broken)return
  let j=0
  for(let i=start;i<n;i+=3){
   if(ix&&ix.getX(i)===ix.getX(i+1))continue
-  a.fromBufferAttribute(pos,ix?ix.getX(i):i).applyMatrix4(transform)
-  b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1).applyMatrix4(transform)
-  c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2).applyMatrix4(transform)
+  a.fromBufferAttribute(pos,ix?ix.getX(i):i)
+  b.fromBufferAttribute(pos,ix?ix.getX(i+1):i+1)
+  c.fromBufferAttribute(pos,ix?ix.getX(i+2):i+2)
+  if(!worldSpace){
+   a.applyMatrix4(transform);b.applyMatrix4(transform);c.applyMatrix4(transform)
+  }
   if(Math.min(a.x,b.x,c.x)>x+r||Math.max(a.x,b.x,c.x)<x-r||
      Math.min(a.z,b.z,c.z)>z+r||Math.max(a.z,b.z,c.z)<z-r||
      Math.min(a.y,b.y,c.y)>y+r||Math.max(a.y,b.y,c.y)<y-r)continue
@@ -65,7 +69,7 @@ function live(mesh,scene){
 }
 // Build independent spatial trees in small batches. A work slice may end
 // between batches, never halfway through replacing the active collision set.
-function* localScene(scene,x,z,y,r,under){
+function* localScene(scene,x,z,y,r,under,exterior){
  const sources=[],fragile=new Map(),parts=[],meshes=[]
  let vertices=[],offset=0
  function flush(){
@@ -75,16 +79,23 @@ function* localScene(scene,x,z,y,r,under){
   offset+=vertices.length/9
   vertices=[]
  }
- scene.traverseVisible(o=>{
-  if(!o.isMesh||!o.userData.solid||!live(o,scene))return
-  if(under&&o.userData.bore!==under)return
-  const g=o.isInstancedMesh?o:o.geometry
-  if(!g.boundingSphere)g.computeBoundingSphere()
-  o.updateWorldMatrix(true,false)
-  sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
-  if(Math.abs(sphere.center.y-y)<=sphere.radius+r&&
-     Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)meshes.push(o)
- })
+ function nearby(){
+  const dx=sphere.center.x-x,dz=sphere.center.z-z,range=sphere.radius+r*1.42
+  return dx*dx+dz*dz<=range*range
+ }
+ function visit(o){
+  // The exterior contains surface scenery only, even when a portal exposes it.
+  if(!o.visible||under&&o===exterior)return
+  if(o.isMesh&&o.userData.solid&&(!under||o.userData.bore===under)&&live(o,scene)){
+   const g=o.isInstancedMesh?o:o.geometry
+   if(!g.boundingSphere)g.computeBoundingSphere()
+   o.updateWorldMatrix(true,false)
+   sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
+   if(Math.abs(sphere.center.y-y)<=sphere.radius+r&&nearby())meshes.push(o)
+  }
+  for(const child of o.children)visit(child)
+ }
+ visit(scene)
  yield
  for(const o of meshes){
   if(!live(o,scene))continue
@@ -96,7 +107,7 @@ function* localScene(scene,x,z,y,r,under){
     o.getMatrixAt(i,instance)
     matrix.multiplyMatrices(o.matrixWorld,instance)
     sphere.copy(geo.boundingSphere).applyMatrix4(matrix)
-    if(Math.hypot(sphere.center.x-x,sphere.center.z-z)<=sphere.radius+r*1.42)
+    if(nearby())
      collect(o,vertices,matrix,x,z,r,y,false,fragile,i,0,Infinity,offset)
     if(vertices.length>=5400){flush();yield}
     else if((i&511)===511)yield
@@ -119,11 +130,15 @@ function* localScene(scene,x,z,y,r,under){
 // Sample the tyre's circular envelope to start lifting before the axle
 // reaches the vertical face. Curb energy loss is paid only on the way up.
 export function tyreContact(surface,p,under,dt,probe){
+ const patches=p.patches??=[0,0,0,0]
+ if(p.flight?.air){
+  p.lift=p.pitch=p.roll=p.wet=0
+  return patches.fill(0)
+ }
  const s=Math.sin(p.ang),c=Math.cos(p.ang)
  const bus=p.kind==='bus',radius=p.spec?.radius??(bus?.465:p.kind?.336:.351)
  const half=p.spec?.track??(bus?1.146:p.kind?.839:.863)
  const front=p.spec?.front??(bus?3.3:p.kind?1.49:1.46),rear=p.spec?.rear??(bus?-3.3:p.kind?-1.46:-1.43)
- const patches=p.patches??=[0,0,0,0]
  let rise=0,grass=0,wet=0
  for(let i=0;i<4;i++){
   const u=i<2?front:rear,v=i%2?half:-half
@@ -153,7 +168,7 @@ export function tyreContact(surface,p,under,dt,probe){
  return patches
 }
 
-export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
+export function contactWorld(scene,hero,surface,{onContact,onStrike,exterior}={}){
  let fragile=new Map(),sources=[],pending,faceBase=0
  const point=new T.Vector3(),origin=new T.Vector3(0,.82,0)
  let struck,contacts,overlap
@@ -173,7 +188,7 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike}={}){
   const deadline=performance.now()+budget
   if(!pending){
    const y=(edge?floorFor(edge):under?boreHeight:height)(x,z)
-   pending={x,z,job:localScene(scene,x,z,y,35,tube)}
+   pending={x,z,job:localScene(scene,x,z,y,35,tube,exterior)}
   }
   do{
    const step=pending.job.next()

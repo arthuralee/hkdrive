@@ -257,7 +257,10 @@ export function buildCrossing(scene,data,net){
     Math.hypot(p.x-end.x,p.z-end.z)<(restored&&!cuttingMouths?.has(end)?85:170)))
    mouths.visible=tube.visible
    if(tube.visible){
-    for(const mesh of tube.children)if(mesh.userData.concealed)mesh.visible=id===active
+    for(const mesh of tube.children){
+     if(mesh.userData.exterior)mesh.visible=id!==active&&!mesh.userData.concealed
+     else if(mesh.userData.concealed)mesh.visible=id===active
+    }
     for(const portal of mouths.children)for(const mesh of portal.children)if(mesh.userData.concealed)mesh.visible=id===active
    }
   }
@@ -271,28 +274,74 @@ export function buildCrossing(scene,data,net){
  return {group,hillside,openings,update}
 }
 
-// During the approach, draw the city beyond the opening into the same
-// depth buffer as the tube. A global clip on the city pass excludes the
-// harbour water, terrain and surface traffic above the camera. The second
-// pass retains ordinary depth testing for the lining, cars and road.
+// Clip the exterior to the mouth using the camera's near plane. Changing
+// renderer.clippingPlanes on entry compiles a second set of city shaders.
+const clip=new T.Plane(),corner=new T.Vector4(),original=new T.Matrix4()
+const view=new T.Matrix4(),frustum=new T.Frustum(),opening=new T.Sphere()
+function seesOutside(camera,{x,y,z,dx,dz}){
+ camera.updateMatrixWorld()
+ const m=camera.matrixWorld.elements
+ // A chase camera can still be outdoors when the front wheels cross.
+ // Looking into the bore, the entrance is behind the player.
+ if(m[8]*dx+m[10]*dz<-.8&&(camera.position.x-x)*dx+(camera.position.z-z)*dz>=0)return false
+ opening.center.set(x,(y??boreHeight(x,z))+2.55,z)
+ opening.radius=18
+ view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+ return frustum.setFromProjectionMatrix(view).intersectsSphere(opening)
+}
+
+function clipExterior(camera,{x,z,dx,dz}){
+ clip.normal.set(-dx,0,-dz)
+ clip.constant=x*dx+z*dz+.16
+ clip.applyMatrix4(camera.matrixWorldInverse)
+ // When the chase camera is still on the approach, keep the strip
+ // of road between the camera and the lining. Clip at its far end.
+ const entering=clip.constant>camera.near&&clip.normal.z>0
+ if(!entering&&clip.constant>=-camera.near)return
+ const sign=entering?-1:1
+ // Lengyel oblique projection. The opposite clip-space corner stays
+ // on the far plane. This also culls exterior tiles behind the mouth.
+ const n=clip.normal
+ corner.set(Math.sign(n.x),Math.sign(n.y),sign,1).applyMatrix4(camera.projectionMatrixInverse)
+ const dot=n.x*corner.x+n.y*corner.y+n.z*corner.z+clip.constant*corner.w
+ if(dot<=1e-5)return
+ const a=sign*2/dot,m=camera.projectionMatrix.elements
+ m[2]=n.x*a;m[6]=n.y*a;m[10]=n.z*a+sign;m[14]=clip.constant*a
+ camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+ return entering
+}
+
 export function renderCrossing(renderer,scene,camera,world){
  const end=world.userData.portal
- if(!end){
+ if(!end||!seesOutside(camera,end)){
   renderer.render(scene,camera)
   if(world.userData.entrance)drawEntrance(renderer,scene,camera,world.userData.entrance)
   return
  }
- const {x,z,dx,dz}=end
- const hidden=[],clear=renderer.autoClear,background=scene.background,planes=renderer.clippingPlanes
- const restore=()=>{for(const o of hidden)o.visible=true;world.visible=false;renderer.clippingPlanes=planes}
+ const hidden=[],clear=renderer.autoClear,background=scene.background
+ const sky=scene.userData.sky,skyVisible=sky?.visible
+ original.copy(camera.projectionMatrix)
+ const restore=()=>{
+  for(const o of hidden)o.visible=true
+  world.visible=false
+  if(sky)sky.visible=skyVisible
+  camera.projectionMatrix.copy(original)
+  camera.projectionMatrixInverse.copy(original).invert()
+ }
  try{
-  for(const o of scene.children)if(o.visible&&o!==world&&!o.isLight){
+  const entering=clipExterior(camera,end)
+  for(const o of scene.children)if(o.visible&&o!==world&&!o.isLight&&(o!==sky||entering)){
    o.visible=false;hidden.push(o)
   }
   world.visible=true
-  renderer.clippingPlanes=[new T.Plane(new T.Vector3(-dx,0,-dz),x*dx+z*dz+.16)]
   renderer.render(scene,camera)
   restore()
+  // At an entrance the approach still needs to occlude any lining
+  // below the road. At an exit the near plane lies beyond the car.
+  if(!entering){
+   renderer.clearDepth()
+   if(sky)sky.visible=false
+  }
   renderer.autoClear=false
   scene.background=null
   renderer.render(scene,camera)
@@ -307,9 +356,21 @@ export function renderCrossing(renderer,scene,camera,world){
 // entrance. Project the lined interior onto the opening, depth-tested
 // against the exterior, so the player and traffic in front still occlude it.
 let target,windowMesh
+const projected=new T.Vector3()
 function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
  const {dx,dz,x,y,z}=end
  if((x-camera.position.x)*dx+(z-camera.position.z)*dz<=0)return
+ // Limit fragment work to the actual opening. If the camera straddles
+ // the opening plane, conservatively keep the full target.
+ let left=1,right=0,bottom=1,top=0
+ view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+ for(const u of [-width/2,width/2])for(const h of [0,5.1]){
+  projected.set(x+dz*u-dx*.05,y+h,z-dx*u-dz*.05).applyMatrix4(view)
+  if(projected.z>1||projected.z< -1){left=bottom=0;right=top=1}
+  const a=.5+.5*projected.x,b=.5+.5*projected.y
+  left=Math.min(left,a);right=Math.max(right,a);bottom=Math.min(bottom,b);top=Math.max(top,b)
+ }
+ if(left>=right||bottom>=top)return
  if(!target){
   target=new T.WebGLRenderTarget(768,432)
   const mat=new T.ShaderMaterial({
@@ -333,8 +394,12 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
    if(!obj.visible||obj===tube||obj.isLight||obj.userData.trafficBore===id)continue
    hidden.push(obj);obj.visible=false
   }
-  for(const mesh of tube.children)if(!mesh.visible){mesh.visible=true;revealed.push(mesh)}
+  for(const mesh of tube.children)if(!mesh.visible&&!mesh.userData.exterior){mesh.visible=true;revealed.push(mesh)}
   target.setSize(Math.min(768,Math.round(768*camera.aspect)),Math.min(768,Math.round(768/camera.aspect)))
+  const w=target.width,h=target.height
+  const l=Math.max(0,Math.floor(left*w)-2),b=Math.max(0,Math.floor(bottom*h)-2)
+  target.scissor.set(l,b,Math.min(w,Math.ceil(right*w)+2)-l,Math.min(h,Math.ceil(top*h)+2)-b)
+  target.scissorTest=true
   renderer.setRenderTarget(target)
   renderer.render(scene,camera)
   renderer.setRenderTarget(prior)

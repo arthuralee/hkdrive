@@ -29,3 +29,13 @@ for(const dt of [1/75,1/120,1/200]){
  console.log(dt,fast,faster)
  assert(fast.peak>.4&&faster.peak>fast.peak&&fast.land===1&&faster.land===1)
 }
+
+// An 8 cm approach seam at highway speed must not launch the car.
+for(const dt of [1/75,1/120,1/200]){
+ const p={x:0,z:0,v:32}
+ for(let i=-3;i<=90;i++){
+  p.x+=p.v*dt
+  verticalStep(p,dt,{y:i<0?0:.08,tilt:0,camber:0})
+  assert(!p.flight.air)
+ }
+}

@@ -9,15 +9,21 @@ export function verticalStep(p,dt,support){
  const alpha=1-Math.exp(-dt*18)
  const dy=y-(f.ground??y),distance=Math.hypot(p.x-(f.x??p.x),p.z-(f.z??p.z))
  f.x=p.x;f.z=p.z;f.ground=y
- const rate=distance>1e-5&&dt>0?clamp(dy/dt,-.22*speed,.22*speed):0
+ // At a join the offset between two meshes is not a launch ramp.
+ // Bound upward momentum by the slope measured across the wheelbase.
+ const climb=Math.min(.22*speed,Math.abs(tilt)*speed+.12)
+ const rate=distance>1e-5&&dt>0?clamp(dy/dt,-.22*speed,climb):0
  const free=f.y+dt*(f.vy-.5*g*dt)
  // Integrate the normal impulse across multiple substeps. Ignore kerbs,
  // teleportation and single-sample gaps smaller than tyre compliance.
  const candidate=speed>11&&f.up>0&&distance>.05&&Math.abs(dy)<.28*distance+.035&&
   !p.e?.r.tunnel&&free>y
- if(f.air||candidate){
+ // Losing support is independent of throttle, speed and launch grade.
+ // In particular, a stopped car above a lower road must still fall.
+ const dropped=free-y>.06
+ if(f.air||candidate||dropped){
   f.y=free;f.vy-=g*dt
-  if(f.y>y&&!p.e?.r.tunnel){
+  if(f.y>y){
    if(f.y-y>.024)f.air=true
    if(f.air){
     f.pitch+=(Math.atan2(f.vy,Math.max(6,speed))-.018-f.pitch)*(1-Math.exp(-dt*2.6))

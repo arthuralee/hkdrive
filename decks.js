@@ -139,6 +139,73 @@ export function floorFor(e){
  if(!e?.r.deck)return e?.r.tunnel?boreHeight:height
  return (x,z)=>deckSupport(e,x,z)??roadY(e,x,z,7)
 }
+// Allow for grade between two physics steps without snapping up onto
+// a different layer. Flight positions are measured at the tyre contact.
+function reach(flight,x,z){
+ return flight?flight.y+.08+.28*Math.hypot(x-(flight.x??x),z-(flight.z??z)):Infinity
+}
+
+// A route may follow an edge beyond its endpoint. Only a triangle under
+// the vehicle can support it. During a fall, query every local layer at
+// the new XZ, even if the previous road has no connection to that layer.
+export function playerLevel(net,p,near,previous){
+ const {x,z,ang,flight}=p,from=near.e
+ const edges=net.driveable(x,z,from)
+ const airborne=flight?.air
+ const q=airborne&&!from.r.tunnel ? null : atLevel(net,p,from,edges,previous)
+ // Only the portal selector can admit a car to a bore. Terrain above
+ // the lining is never a candidate while travelling underground.
+ if(from.r.tunnel||q?.e.r.tunnel)return q||near
+ const limit=reach(flight,x,z)
+ if(!airborne){
+  if(q?.e.r.deck){
+   const y=deckFloor(q.e,x,z)
+   if(y!==undefined&&y<=limit)return q
+  }else if(q||!from.r.deck){
+   // A surveyed approach can share its first metres with a shorter
+   // street centreline. Join the rising pavement while it is still level.
+   if(q){
+    const {a,b}=q.e
+    for(const node of [a,b])for(const e of node.out){
+     if(!e.r.deck)continue
+     // A duplicate line shares the same start. A continuation goes
+     // through the far end, where the centreline may change name.
+     if(node===a){
+      if(!e.r.en||e.r.en!==q.e.r.en||e.dx*q.e.dx+e.dz*q.e.dz<.99999)continue
+     }else if(q.t<q.e.len-.2||Math.cos(ang-e.ang)<.998)continue
+     const y=deckFloor(e,x,z)
+     if(y!==undefined&&y<=limit&&(e.r===from.r||Math.abs(y-height(x,z))<.17))
+      return net.nearest(x,z,ang,null,[e])
+    }
+   }
+   if(!from.r.deck||deckFloor(from,x,z)!==undefined)return q||near
+  }
+ }
+ let top=height(x,z),best
+ for(const e of edges){
+  if(!e.r.deck||e.r.tunnel)continue
+  const y=deckFloor(e,x,z)
+  if(y===undefined||y<top||y>limit)continue
+  if(airborne&&!from.r.deck&&y>flight.y+.01)continue
+  if(y===top&&best&&best.r===from.r)continue
+  best=e;top=y
+ }
+ if(best)return net.nearest(x,z,ang,null,[best])
+ const street=e=>!e.r.deck&&!e.r.tunnel
+ // In open terrain the nearest graph link may still be a bridge. The
+ // contact surface below handles that case separately from navigation.
+ return net.nearest(x,z,ang,street,edges)||near
+}
+
+// The grade extrapolation in floorFor is useful for axle pitch at a seam,
+// but must never create an infinite supporting plane beyond a flyover.
+export function contactFloor(e,x,z,flight){
+ if(!e?.r.deck)return floorFor(e)
+ const y=deckSupport(e,x,z)
+ if(y===undefined||y>reach(flight,x,z))return height
+ return floorFor(e)
+}
+
 export function atLevel(net,p,from,edges,previous){
  // Select the nearest reachable surface at the current elevation, with a preference for staying on the current street.
  // Compare both supports directly beneath the car. Measuring the height at

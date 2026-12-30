@@ -29,13 +29,14 @@ export function aberdeenTubes(scene,data){
   }
  }
  function crossesStreet([x,y,z]){
+  let ground
   for(const e of surface.get(streetKey(Math.floor(x/tileSize),Math.floor(z/tileSize)))||[]){
    const t=(x-e.x)*e.dx+(z-e.z)*e.dz
    // A car's front and rear extend beyond the final road vertex.
    // Give a turning vehicle room on the street side of a portal.
    if(t< -2.65||t>e.length+2.65)continue
    if(Math.abs((x-e.x)*e.dz-(z-e.z)*e.dx)>e.half)continue
-   const ground=height(x,z)
+   ground??=height(x,z)
    const level=e.r.deck?Math.max(ground,e.r.y[e.i-1]+Math.max(0,Math.min(1,t/e.length))*(e.r.y[e.i]-e.r.y[e.i-1])):ground
    if(y>=level-.06&&y<level+4.55)return true
   }
@@ -84,22 +85,33 @@ export function aberdeenTubes(scene,data){
    [-half,0],[-half,3.95],[-half+.48,4.94],[-half+1.25,5.45],
    [half-1.25,5.45],[half-.48,4.94],[half,3.95],[half,0]
   ]
+  const run=Math.min(22,span),hold=Math.min(5.6,run/3)
+  const taper=d=>1-Math.max(0,d-hold)/(run-hold)
+  const corner=(a,b)=>Math.min(1.45,2.8*Math.abs(a.dx*b.dz-a.dz*b.dx))
   const makeSection=(e,i,legacy)=>{
    const previous=segments[i-1]||(legacy?before[0]:startLink)||e
    const next=segments[i+1]||(legacy?after[0]:endLink)||e
    const start=frame(previous,e),end=frame(e,next)
+   const startCorner=road.restoredTunnel&&i?corner(previous,e):0
+   const endCorner=road.restoredTunnel&&i<segments.length-1?corner(e,next):0
+   // Lining bands share stations across both walls, the ceiling and the floor.
+   const stations=new Map()
    function pt(t,side,y,mark=false){
-    const run=Math.min(22,span),hold=Math.min(5.6,run/3)
-    const taper=d=>1-Math.max(0,d-hold)/(run-hold)
-    const corner=(a,b)=>Math.min(1.45,2.8*Math.abs(a.dx*b.dz-a.dz*b.dx))
-    const clearance=road.restoredTunnel?Math.max(i?corner(previous,e)*(1-t/e.len):0,
-      i<segments.length-1?corner(e,next)*t/e.len:0):0
+    let station=stations.get(t)
+    if(!station){
+     const f=t/e.len
+     const flare=Math.max(startCorner*(1-f),endCorner*t/e.len,taper(t+e.s)*(startWidth-half),
+      taper(span-e.s-t)*(endWidth-half))
+     station={
+      x:e.x+e.dx*t,y:elevation(e.s+t,e),z:e.z+e.dz*t,
+      nx:start[0]+f*(end[0]-start[0]),nz:start[1]+f*(end[1]-start[1]),
+      left:Math.max(flare,widening(road,e.s+t,1)),right:Math.max(flare,widening(road,e.s+t,-1)),
+     }
+     stations.set(t,station)
+    }
     if(mark&&road.transition)side=-laneAxis(road,e.s+t,-side)
-    else side+=side/half*Math.max(clearance,taper(t+e.s)*(startWidth-half),taper(span-e.s-t)*(endWidth-half),
-      widening(road,e.s+t,-Math.sign(side)))
-    const f=t/e.len
-    return [e.x+e.dx*t+side*(start[0]+f*(end[0]-start[0])),
-     elevation(e.s+t,e)+y,e.z+e.dz*t+side*(start[1]+f*(end[1]-start[1]))]
+    else side+=side/half*(side<0?station.left:station.right)
+    return [station.x+side*station.nx,station.y+y,station.z+side*station.nz]
    }
    return {e,pt,n:Math.ceil(e.len/6)}
   }
@@ -218,15 +230,17 @@ export function aberdeenTubes(scene,data){
   const {tube,mouths,portals:allPortals}=roots.get(road.bore)
   allPortals.push(...portals)
   const tiles=new Map()
+  const skirt="exterior"
   function polygon(tile,vertices,shade,solid){
-   const middle=vertices[0].map((_,i)=>vertices.reduce((sum,v)=>sum+v[i],0)/vertices.length)
-   const concealed=road.restoredTunnel&&[...vertices,middle].some(crossesStreet)
+   const concealed=road.restoredTunnel&&(vertices.some(crossesStreet)||
+    crossesStreet(vertices[0].map((_,i)=>vertices.reduce((sum,v)=>sum+v[i],0)/vertices.length)))
    const key=tile+':'+solid+':'+concealed
-   if(!tiles.has(key))tiles.set(key,{coords:[],solid,concealed})
-   const {coords}=tiles.get(key)
+   if(!tiles.has(key))tiles.set(key,{coords:[],indices:[],solid,concealed,exterior:tile===skirt})
+   const {coords,indices}=tiles.get(key)
+   const first=coords.length/6
    color.setHex(shade)
-   for(let j=2;j<vertices.length;j++)for(const v of [vertices[0],vertices[j-1],vertices[j]])
-    coords.push(...v,color.r,color.g,color.b)
+   for(const [x,y,z] of vertices)coords.push(x,y,z,color.r,color.g,color.b)
+   for(let j=2;j<vertices.length;j++)indices.push(first,first+j-1,first+j)
   }
   function quad(tile,a,b,c,d,shade,solid){
    polygon(tile,[a,b,c,d],shade,solid)
@@ -300,7 +314,9 @@ export function aberdeenTubes(scene,data){
     // Exposed edges of the two Lam Tin cuttings need a concrete skirt
     // down to the quay wherever the deck stands above coastal terrain.
     if(eastern&&portals.some(p=>p.deck&&(p.entry?station:span-station)<38)){
-     for(const s of [-half,half])band(s,-9,s,0,0x85847d,a,b,false)
+     // Keep the below-road skirt out of the interior pass when a
+     // chase camera still straddles the portal.
+     for(const s of [-half,half])quad(skirt,pt(a,s,-9),pt(a,s,0),pt(b,s,0),pt(b,s,-9),0x85847d,false)
     }
     // Keep the existing swept-vehicle clearance surfaces solid. The outer
     // shell closes the gaps around these openings without narrowing them.
@@ -346,14 +362,18 @@ export function aberdeenTubes(scene,data){
     }
    }
   }
-  for(const {coords:vertices,solid,concealed} of tiles.values()){
-   const geometry=new T.BufferGeometry(),v=new T.InterleavedBuffer(new Float32Array(vertices),6)
+  for(const {coords,indices,solid,concealed,exterior} of tiles.values()){
+   const geometry=new T.BufferGeometry(),v=new T.InterleavedBuffer(new Float32Array(coords),6)
    geometry.setAttribute('position',new T.InterleavedBufferAttribute(v,3,0))
    geometry.setAttribute('color',new T.InterleavedBufferAttribute(v,3,3))
+   geometry.setIndex(indices)
+   // Prepare frustum culling before the portal first becomes visible.
+   geometry.computeBoundingSphere()
    const mesh=new T.Mesh(geometry,material)
    mesh.userData.solid=solid
    mesh.userData.bore=road.bore
    mesh.userData.concealed=concealed
+   mesh.userData.exterior=exterior
    mesh.name=String(road.id)
    tube.add(mesh)
   }

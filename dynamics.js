@@ -1,5 +1,5 @@
 import {gravity,incline} from './grade.js'
-import {floorFor} from './decks.js'
+import {contactFloor} from './decks.js'
 import {clamp,lerp} from './net.js'
 
 function parkingSteering(spec,speed){
@@ -52,7 +52,7 @@ export function advance(p,dt,steer,w,s,hand){
   else if(s){if(p.reverseWait<=0)p.v=Math.max(spec?.len>6?-6:-10,p.v-dt*Math.min(5,accel));else p.reverseWait-=dt}
   else{p.reverseWait=0;p.v=Math.sign(p.v)*Math.max(0,speed-dt*((spec?.id==="ev"?1.54:.63)+.032*speed))}
   const thrust=(p.v-initial)/Math.max(dt,.0001)
-  const grade=incline(p,floorFor(p.e))
+  const grade=incline(p,contactFloor(p.e,p.x,p.z,p.flight))
   p.v=gravity(p.v,grade,dt)
   const dragVelocity=spec?.id==='sport'&&w&&!hand&&initial>0?initial:p.v
   p.v-=dragVelocity*speed*aero*dt

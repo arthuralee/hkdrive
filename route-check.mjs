@@ -4,8 +4,11 @@ import {gunzipSync} from 'node:zlib'
 import {network} from './net.js'
 import {setTerrain} from './elevation.js'
 import {journeys,itinerary} from './journeys.js'
-import {atLevel,floorFor} from './decks.js'
-import {crossing,renderCrossing} from './tunnel.js'
+import {verticalStep} from './flight.js'
+import {roadPose} from './grade.js'
+import {atLevel,playerLevel,contactFloor,floorFor} from './decks.js'
+import {crossing} from './tunnel.js'
+import {checkPortal} from './portal-view-check.mjs'
 import {Scene,Group} from 'three'
 
 const grid=gunzipSync(readFileSync('terrain.bin'))
@@ -16,7 +19,7 @@ const scene=new Scene(),world=new Group()
 scene.add(world)
 globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})}
 const selectTunnel=crossing(scene,data)
-const report=[]
+const report=[],physics=process.argv.includes('--flight')
 assert.equal(journeys.length,20)
 let views=0
 function checkExit(trip){
@@ -30,20 +33,11 @@ function checkExit(trip){
  for(const back of [6,12,19,25,45,66,100,140]){
   const p=trip.sample(trip.exit-back)
   assert(selectTunnel(p,p,world,{cars:[]}))
-  const layers=[]
-  const renderer={autoClear:true,clippingPlanes:[],render(){
-   if(world.visible){
-    for(const plane of this.clippingPlanes){
-     assert(plane.distanceToPoint({...street,y:0})>=0,'Exit clipped on '+trip.to)
-     assert(plane.distanceToPoint({...p,y:0})<0,'Surface intrudes on '+trip.to)
-    }
-   }
-   layers.push(world.visible)
-  }}
-  renderCrossing(renderer,scene,null,world)
-  assert(layers.includes(true),'Blank exit on '+trip.to+' at '+back+' m')
-  assert(renderer.autoClear&&!renderer.clippingPlanes.length)
-  views++
+  checkPortal(scene,world,p,street,true)
+  const enter=trip.sample(trip.entry+back)
+  assert(selectTunnel(enter,enter,world,{cars:[]}))
+  checkPortal(scene,world,enter,approach,false)
+  views+=2
  }
 }
 const observations=[]
@@ -61,7 +55,7 @@ for(const [i] of journeys.entries()){
   }
   observations.push({number:i+1,why,id:p.e.r.id,road:p.e.r.en,d:Math.round(p.d),actual:actual?.r.id,other:actual?.r.en,x:p.x,z:p.z,max:err})
  }
- let current=spans[0].e,prev
+ let current=spans[0].e,prev,last,flight
  for(const span of spans){
   const {e}=span
   if(prev){
@@ -70,12 +64,19 @@ for(const [i] of journeys.entries()){
    if(jump>.16)bad('seam',trip.sample(span.d+.001),prev,jump)
   }
   prev=e
-  const n=Math.ceil(span.length/1.5)
+  const n=Math.ceil(span.length/(physics?.4:1.5))
   for(let k=0;k<n;k++){
    const p=trip.sample(span.d+span.length*(k+.5)/n)
-   const q=atLevel(net,p,current,net.driveable(p.x,p.z,current))
+   let q
+   if(physics){
+    p.flight=flight
+    q=playerLevel(net,p,{e:current},last||p)
+    const car={...p,e:q.e,v:32}
+    verticalStep(car,span.length/n/car.v,roadPose(car,!!q.e.r.tunnel))
+    flight=car.flight;last=p
+   }else q=atLevel(net,p,current,net.driveable(p.x,p.z,current))
    const y=floorFor(e)(p.x,p.z)
-   const dy=q?Math.abs(floorFor(q.e)(p.x,p.z)-y):Infinity
+   const dy=q?Math.abs((physics?contactFloor(q.e,p.x,p.z,flight):floorFor(q.e))(p.x,p.z)-y):Infinity
    row.poses++
    if(e.r.deck)row.decks++
    if(e.r.tunnel)row.tunnel++
@@ -92,5 +93,6 @@ for(const [i] of journeys.entries()){
 }
 console.log(views,'portal visibility checks')
 console.log('Route total',report.reduce((s,r)=>s+r.metres,0),'m',report.reduce((s,r)=>s+r.poses,0),'poses')
-if(process.argv[2])writeFileSync(process.argv[2],JSON.stringify({report,observations}))
+const output=process.argv.slice(2).find(arg=>arg!=='--flight')
+if(output)writeFileSync(output,JSON.stringify({report,observations}))
 if(observations.length){console.log(observations.slice(0,3));process.exitCode=1}
