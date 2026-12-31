@@ -9,6 +9,22 @@ import {drapedDeck,fitRamps,rampLevel} from './ramp-grade.js'
 // Long vehicles sweep the outside of the tight Lam Tin bridge curves.
 // Share the enlarged section at a join and taper both sides into it.
 const pavedHalf=r=>r.w*.5+(r.easternTunnelLink&&r.mappedBridge?.95:0)
+// x, z, additional paved width, taper length and full-width radius (metres)
+const tsingFung=[2378.59,2678.19,1.65,15,5]
+const wanChai=[990.06,3143.22,1.45,8,4]
+const lamTin=[6681.87,936.74,.52,10,4]
+const corridor=[2014.99,2520.54,.6,11,4,1]
+const linCheung=[-1949.42,-1966.1,.65,9,3]
+const tonkinSlip=[-1896.06,-1998.15,.78,13,7,2]
+const sweptBends=new Map([
+ [295892925,tonkinSlip],[295892928,tonkinSlip],
+ [282868480,linCheung],[217285966,linCheung],
+ [896170075,tsingFung],[46890665,tsingFung],
+ [1215855369,wanChai],[1194686510,wanChai],
+ [-1000218,lamTin],[-1000217,lamTin],
+ [-1000208,[6361.63,1127.81,.45,12,3,2]],
+ [909080858,corridor],[909080854,corridor]
+])
 const jointCache=new WeakMap()
 export function deckJoints(net){
  fitRamps(net)
@@ -81,7 +97,7 @@ export function sections(r,net,joints){
    // The two faces of a flared main line must share the same cut even
    // when a third arm meets it at a shallow angle.
    const q=i===0?r.transition?.start:r.transition?.end
-   if(q&&[1343460362,151705949,1128468449,-1000183,813593899,255259364].includes(r.id)&&q.source==='fork'){
+   if(q&&[1343460362,151705949,1128468449,-1000183,813593899,255259364,915917701,909080858].includes(r.id)&&q.source==='fork'){
     widths[i]=base+(q.narrow?q.growth:0)+.35
     return [q.nx,q.nz]
    }
@@ -100,6 +116,19 @@ export function sections(r,net,joints){
   return [-1,1].map(side=>Math.max(apron,...offsets.map(([x,z,width])=>
    side*(x*a+z*b)>.85?width:0)))
  })
+ // Taper the outside shoulder through surveyed tight bends. Both ways
+ // at a shared cut use the same extra width, leaving the lane axes fixed.
+ const bend=sweptBends.get(r.id)
+ if(bend){
+  const [x,z,extra,reach,hold,side=0]=bend
+  for(let i=0;i<=last;i++){
+   const d=Math.hypot(pts[i][0]-x,pts[i][1]-z)
+   const u=Math.min(1,Math.max(0,(reach-d)/(reach-hold)))
+   const width=extra*u*u*(3-2*u)
+   if(side!==1)flare[i][0]+=width
+   if(side!==0)flare[i][1]+=width
+  }
+ }
  // Flare the outer strips independently, never scale the through lanes
  // across the new lane. The slab, collision mesh and deckSupport all
  // consume this same section. Preserve the swept-vehicle clearances.

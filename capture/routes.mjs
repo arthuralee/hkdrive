@@ -4,14 +4,24 @@ import {namedItinerary} from '../regional-journeys.js'
 
 // Review flagged clusters first, then cover the largest uninspected gaps.
 // Keep a fixed image budget per route regardless of the journey length.
-export function routeFrames(net,input,limit){
+export function routeFrames(net,input,limit,baseline){
+ if(baseline){
+  // Replay even cleared locations. Never substitute the old results for
+  // the new measurements or pair images from different itineraries.
+  if(baseline.report.length!==input.report.length)throw Error('Different route counts')
+  for(const [i,row] of input.report.entries()){
+   const prior=baseline.report[i]
+   if(['number','from','to','metres'].some(k=>prior[k]!==row[k]))throw Error('Route changed at '+i)
+  }
+ }
+ const reference=baseline??input
  if(!Number.isInteger(limit)||limit<1)throw Error('Set FRAMES to a positive integer')
  const frames=[]
  for(const row of input.report){
   const trip=namedItinerary(net,row.from,row.to)
   if(!trip||Math.abs(trip.distance-row.metres)>1)throw Error('Re-run the route trace for '+row.from)
   const candidates=[],selected=[]
-  for(const issue of input.observations.filter(o=>o.number===row.number)){
+  for(const issue of reference.observations.filter(o=>o.number===row.number)){
    const last=candidates.at(-1)
    if(last&&issue.d-last.d<40){
     last.reasons.add(issue.why)
@@ -43,20 +53,27 @@ export function routeFrames(net,input,limit){
 }
 
 const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;')
-export async function writeReport(input,frames,folder){
+export async function writeReport(input,frames,folder,baseline){
  const {settings,totals}=input
- let html='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HK Drive · Route audit</title><style>body{background:#111923;color:#edf2f7;font:16px/1.45 system-ui;max-width:1220px;margin:auto;padding:2vw}section{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr))}img{width:100%;display:block;margin-bottom:6px;border-radius:7px}a{color:#fff;text-decoration:none}a:hover{color:#ffcd38}small,p{color:#b4c7dd}b{color:#ffcd38}h2{margin:1.8em 0 .2em}</style>'
+ let html='<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>HK Drive · Route audit</title><style>body{background:#111923;color:#edf2f7;font:16px/1.45 system-ui;max-width:1220px;margin:auto;padding:2vw}section{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(350px,100%),1fr))}img{width:100%;display:block;margin-bottom:6px;border-radius:7px}a{color:#fff;text-decoration:none}a:hover{color:#ffcd38}small,p{color:#b4c7dd}b{color:#ffcd38}h2{margin:1.8em 0 .2em}article{margin:1.5em 0}article section{gap:10px}article small{display:block;padding:.4em 0}article a{min-width:0}article img{aspect-ratio:16/9}h3{margin-bottom:0}</style>'
  html+='<h1>HK Drive · Route audit</h1><p>Seed '+settings.seed+' · '+settings.minKm+' km minimum separation · '+(totals.metres/1000).toFixed(1)+' km · '+totals.poses.toLocaleString('en')+' road samples · '+frames.length+' chase views</p>'
  html+='<p>GPS lane samples are at most a metre apart. Contact flags show possible conflicts along that lane. Each screenshot shows an independent chase-camera view near a selected point. Select a frame to drive the approach.</p>'
+ if(baseline)html+='<p><b>'+baseline.totals.failures+' → '+totals.failures+' flagged checks</b> · Camera stations held fixed. Each pair shows the original and current geometry. The captions identify the original warnings.</p>'
  for(const row of input.report){
   html+='<h2>'+row.number+' · '+escape(row.from)+' → '+escape(row.to)+'</h2><p>'+(row.metres/1000).toFixed(1)+' km · '+row.failures+' flagged checks</p>'
   if(row.review)html+='<p><b>Visual review</b> · '+escape(row.review)+'</p>'
-  html+='<section>'
+  if(!baseline)html+='<section>'
   for(const f of frames.filter(f=>f.route===row.number)){
    const src=readFileSync(folder+'/'+f.id+'.webp').toString('base64')
+   if(baseline){
+    const original=readFileSync(baseline.dir+'/'+f.id+'.webp').toString('base64')
+    const photo=(label,bytes)=>'<a href="./'+f.link+'"><small>'+label+'</small><img loading="lazy" alt="'+label+' · '+escape(f.road)+'" src="data:image/webp;base64,'+bytes+'"></a>'
+    html+='<article><h3><b>'+(f.metres/1000).toFixed(2)+' km</b> · '+escape(f.road)+'</h3><small>'+escape(f.reason)+'</small><section>'+photo('Before',original)+photo('After',src)+'</section></article>'
+    continue
+   }
    html+='<a href="./'+f.link+'"><img loading="lazy" alt="'+escape(f.road)+'" src="data:image/webp;base64,'+src+'"><b>'+(f.metres/1000).toFixed(2)+' km</b> · '+escape(f.road)+'<br><small>'+escape(f.reason)+'</small></a>'
   }
-  html+='</section>'
+  if(!baseline)html+='</section>'
  }
  writeFileSync('route-audit.html',html)
  // Each page fits 25 frames and is only for triage. Full resolution frames

@@ -1138,11 +1138,11 @@ function prepareBuilding(building, findRoad) {
       seed: Math.floor(random() * 4294967296),
     });
   });
-  // These two long footprints straddle the twin Cheung Tsing bores.
+  // Service buildings over the twin Cheung Tsing and Lung Shan bores.
   // Give the portal structures a concrete face and ventilation screens.
-  if (building.regional && (key==='-6101.2,-4225.2'||key==='-7650.9,-3875.1')) {
-    const roof = (key==='-6101.2,-4225.2' ? 37.48 : 50.37) + 12.8;
-    return {points,center,base:roof-12.8,height:12.8,headhouse:true,area:Math.abs(area),seed,style,edges};
+  const portalBase=key==='-6101.2,-4225.2'?37.48:key==='-7650.9,-3875.1'?50.37:key==='-1533.2,-19375.5'?37.74:null;
+  if (building.regional && portalBase!==null) {
+    return {points,center,base:portalBase,height:12.8,headhouse:true,area:Math.abs(area),seed,style,edges};
   }
   const foundations = underpass?.foundationSides.map(side => foundationFootprint(points, side));
   return {points, center, base: underpass?.soffit ?? base, height: underpass ? Math.max(ground + 1, base + height - underpass.soffit) : height,

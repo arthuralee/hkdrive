@@ -55,6 +55,14 @@ ROUTES=../routes.json FRAMES=5 node capture/pilot.mjs after
 
 A nonzero exit with flagged checks is expected when the trace finds potential conflicts. Use the resulting JSON for the capture step. Change the seed for other routes. The minimum separation is straight-line distance between endpoints. The trace checks the GPS lane at intervals of at most one metre. The capture step groups nearby warnings, prioritizes those locations, then samples portals, flyover transitions and open stretches within the frame limit. Review `../route-captures/overview-1.jpg` first, then inspect individual views in `dist/route-audit.html`. These are independent scenes, so use a live drive to check motion and loading.
 
+Run `node junction-clearance-check.mjs` to test the seed 41 junctions and neighboring lanes at intervals of at most 25 cm. The test checks taxi and double-decker body clearance against solid faces, plus the distance from wheel support to deck pavement.
+
+For a before-and-after comparison, copy the entire `../route-captures` directory to `../baseline` after the first capture. After changing the game, rebuild and rerun the same seeded geometry trace, then run the following command. It combines the latest counts with the original camera positions so a repaired location stays in the report.
+
+```sh
+BASELINE=../baseline ROUTES=../routes.json FRAMES=5 node capture/pilot.mjs after
+```
+
 ## Harbour route regression tests
 
 Open **Harbour drives** from the pause menu or use `?review=1`. Choose a route to start with GPS guidance. For a direct link, use `?journey=8` for Kennedy Town to Mong Kok or replace 8 with any number from 1 through 20.

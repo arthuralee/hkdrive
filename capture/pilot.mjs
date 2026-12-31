@@ -1,5 +1,6 @@
 // Run from the repository root with Node 24, Mesa EGL/GLES and Noto CJK.
 // npm install --prefix capture && node build.mjs && node capture/pilot.mjs before  (repeat for survey and after)
+import {resolve} from 'node:path'
 import {registerHooks} from 'node:module'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
@@ -7,6 +8,7 @@ import {surface} from './mesa.mjs'
 import {regionalPhotos} from '../regional-photos.js'
 import {routeFrames,writeReport} from './routes.mjs'
 const audit=process.env.ROUTES&&JSON.parse(readFileSync(process.env.ROUTES))
+const baseline=process.env.BASELINE&&{...JSON.parse(readFileSync(resolve(process.env.BASELINE,'routes.json'))),dir:resolve(process.env.BASELINE)}
 const street=process.env.STREET==='1'
 const lighting=street||process.env.LIGHT==='1'
 const suite=street?'street-views':'light-views'
@@ -50,7 +52,7 @@ globalThis.batch={
   const rows=JSON.parse(readFileSync('road-photos/index.json'))
   if(wide||lighting)rows.push(...regionalPhotos)
   const stats=[]
-  const frames=audit?routeFrames(batch.net,audit,Number(process.env.FRAMES||5)):views
+  const frames=audit?routeFrames(batch.net,audit,Number(process.env.FRAMES||5),baseline):views
   for(const [i,row] of frames.entries()){
    if(process.argv.length>3&&!process.argv.slice(3).includes(String(row.id)))continue
    const ref=(row.ref??row.id)-1,reference=rows[ref]
@@ -102,7 +104,10 @@ globalThis.batch={
    writeFileSync(folder+'/'+row.id+'.webp',bytes)
    console.log(i+1,row.id,width,height,bytes.length,Math.round(process.memoryUsage().rss/1e6))
   }
-  if(audit)await writeReport(audit,frames,folder)
+  if(audit&&process.argv.length===3){
+   writeFileSync(folder+'/routes.json',JSON.stringify(audit))
+   await writeReport(audit,frames,folder,baseline)
+  }
  }
 }
 // Replace only the interactive controls and gallery sink. main.js drives

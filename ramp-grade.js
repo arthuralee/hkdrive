@@ -1,3 +1,4 @@
+import {tonkinGrades,lamTinGrades} from './junction-grades.js'
 import {fitForks} from './flyover-fit.js'
 import {fitCottonGrades} from './cotton-fit.js'
 import offsets from './overlap-levels.js'
@@ -248,6 +249,8 @@ export function fitRamps(net) {
    for(const n of [e.a,e.b]){n.apron=0;n.seam=0;n.fitted=n.base}
   }
  }
+ tonkinGrades(net,legs)
+ lamTinGrades(net,legs)
  for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){

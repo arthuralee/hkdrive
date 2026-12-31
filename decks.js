@@ -1,3 +1,4 @@
+import {canalCrossing} from './canal-crossing.js'
 import {deckWalk} from './cotton-fit.js'
 import {extraDividers,laneAxis} from './lane-transitions.js'
 import {adjoiningDecks,edgeState} from './deck-edges.js'
@@ -406,6 +407,7 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
    const depth=Math.max(.12,Math.min(.78,clear*.29))
    band(0,-w-.34,w+.34,0,0,asphalt)
    deckWalk(r,i,pt,quad)
+   canalCrossing(r,i,pt,quad)
    // Only open a parapet where another drivable surface actually reaches
    // the edge at this level. A parallel ground road is not a slip lane.
    function conflict(x,z,margin,ground=false,y=cy){

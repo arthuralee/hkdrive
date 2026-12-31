@@ -439,6 +439,12 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   face.position.z=-.02
   portal.add(face)
  }
+ if(road.en==='Lung Shan Tunnel'&&p.z>-20000){
+  // Tie the set-back service block to both mouths without extending
+  // any wall across the lane or concealing lane control signals.
+  slab(0,7.08,-1.8,2*half+4.2,1.25,4.4,0x979487)
+  for(const side of [-1,1])slab(side*(half+1.12),3.08,-1.84,2.18,6.85,4.43,0x9f9c8e)
+ }
  if(road.en==='Cheung Tsing Tunnel'){
   // Link the recessed portal rim to the service building, including
   // the fascia under the elevated bore on the Tsing Kwai side.
