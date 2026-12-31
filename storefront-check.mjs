@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {unpackRetail} from './buildings.js';
+import {frontageDetails, unpackRetail} from './buildings.js';
+import {profileFor} from './photo-roads.js';
 import {setTerrain} from './elevation.js';
 import {retailAtlas} from './storefronts.js';
 
@@ -11,6 +12,30 @@ import {junctionViews} from './city-views.js';
 const data = JSON.parse(readFileSync(new URL('./data.json', import.meta.url)));
 const terrain = gunzipSync(readFileSync(new URL('./terrain.bin', import.meta.url)));
 setTerrain(new Int16Array(Uint8Array.from(terrain).buffer));
+// A road's shop palette must never recolour structural details on the block.
+function trimColors(seed, accentColor) {
+  const colors = new Set();
+  const edge = {
+    length: 10, floorHeight: 3, road: {clearance: 3}, facade: {relief: 'air'},
+    point: (u, y, d) => [u, y, d],
+    profile: {...profileFor('Nathan Road'), accentColor, glassColor: 0x495058,
+      has: feature => ['arcade', 'bands', 'stone', 'fins', 'louvers', 'billboard'].includes(feature)},
+  };
+  frontageDetails({face: (_, tile, color) => colors.add(color)}, edge, 0, 24, 4, () => 0, seed);
+  return colors;
+}
+const finishes = new Set();
+for (let seed = 1; seed <= 32; seed++) {
+  const colors = trimColors(seed, 0xbe532f);
+  assert.deepEqual(colors, trimColors(seed, 0x0077ff), 'Keep corner finishes consistent across road profiles');
+  assert(colors.size >= 3);
+  for (const color of colors) {
+    const rgb = [color >> 16, color >> 8 & 255, color & 255];
+    assert(Math.max(...rgb) - Math.min(...rgb) <= 20, 'Neutral canopy, bands and metalwork');
+  }
+  finishes.add([...colors].join(','));
+}
+assert(finishes.size > 1, 'Vary finishes by building');
 const {edges, coverage} = planRetail(data);
 data.retail=JSON.parse(JSON.stringify(packRetail(data,{edges,coverage})));
 const cached=unpackRetail(data);

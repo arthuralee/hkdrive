@@ -883,35 +883,47 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
   }
 }
 
-function frontageDetails(batch, edge, base, top, ground, random) {
+// Keep the same finishes around corners, independent of the road's sign colour.
+// Each row pairs concrete, canopy cladding and exposed metal.
+const frontageFinishes = [
+  [0xc4c1b9, 0xaaa9a3, 0x707677],
+  [0xd4d2c9, 0xcac8be, 0x747875],
+  [0xb5b4ae, 0x828987, 0x565e60],
+  [0xc7c8c4, 0xb5bab9, 0x727a7d],
+  [0xbdb9b0, 0x99958e, 0x666661],
+  [0xd2d0c8, 0x8b9295, 0x5d6466],
+];
+
+export function frontageDetails(batch, edge, base, top, ground, random, seed) {
   const {profile, road} = edge;
   if (!profile || edge.length < 3.2 || road.clearance < .55 || top - base < 4.2) return;
   const width = edge.length;
-  const wall = profile.wallColor, accent = profile.accentColor;
+  const index = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b) >>> 0;
+  const [concrete, canopy, metal] = frontageFinishes[index % frontageFinishes.length];
   const reach = Math.min(2.1, road.clearance * .62);
   const fascia = base + ground;
   if (profile.has('arcade') || profile.has('canopy')) {
     const across = profile.has('arcade') ? width : Math.min(8.5, width * .76);
     const start = (width - across) / 2;
-    beam(batch, edge, start, start + across, fascia - .27, fascia + .05, 0, reach, 0, accent);
+    beam(batch, edge, start, start + across, fascia - .27, fascia + .05, 0, reach, 0, canopy);
     if (profile.has('arcade') && reach >= .7) {
       const pierCount = Math.min(7, Math.max(2, Math.ceil(across / 4.6)));
       for (let i = 0; i < pierCount; i++) {
         const u = start + .25 + i * (across - .5) / (pierCount - 1);
         const [x, , z] = edge.point(u, 0, reach - .16);
-        beam(batch, edge, u - .16, u + .16, terrainHeight(x, z), fascia, reach - .34, reach, 0, wall);
+        beam(batch, edge, u - .16, u + .16, terrainHeight(x, z), fascia, reach - .34, reach, 0, concrete);
       }
     }
   }
   if (profile.has('stone')) {
     const veneer = edge.storefront || edge.retail ? fascia : base + .45;
-    panel(batch, edge, 0, width, veneer, Math.min(top, veneer + .55), .038, 26, wall, Math.max(1, width / 2), 1);
+    panel(batch, edge, 0, width, veneer, Math.min(top, veneer + .55), .038, 26, concrete, Math.max(1, width / 2), 1);
   }
   if (profile.has('bands')) {
     const count = Math.min(5, Math.floor((top - fascia) / edge.floorHeight));
     for (let floor = 1; floor <= count; floor++) {
       const y = fascia + floor * edge.floorHeight - .21;
-      beam(batch, edge, 0, width, y, y + .18, 0, .18, 0, floor === 1 ? accent : wall);
+      beam(batch, edge, 0, width, y, y + .18, 0, .18, 0, concrete);
     }
   }
   if (profile.has('fins') || profile.has('louvers')) {
@@ -920,11 +932,11 @@ function frontageDetails(batch, edge, base, top, ground, random) {
     const bottom = Math.min(fascia + .35, top - 1.4);
     const finish = Math.min(top - .22, bottom + (profile.has('fins') ? 11 : 3.4));
     const count = Math.min(9, Math.max(2, Math.floor(opening / .86)));
-    if (profile.has('louvers')) panel(batch, edge, start, start + opening, bottom, finish, .022, 30, accent, count / 4, 1);
+    if (profile.has('louvers')) panel(batch, edge, start, start + opening, bottom, finish, .022, 30, metal, count / 4, 1);
     if (profile.has('fins')) {
       for (let i = 0; i < count; i++) {
         const u = start + (i + .5) * opening / count;
-        beam(batch, edge, u - .058, u + .058, bottom, finish, .02, .36, 0, accent);
+        beam(batch, edge, u - .058, u + .058, bottom, finish, .02, .36, 0, metal);
       }
     }
   }
@@ -934,7 +946,7 @@ function frontageDetails(batch, edge, base, top, ground, random) {
     const y = fascia + .5;
     const rise = Math.min(top - y - .2, frame * .49);
     const mount = edge.facade.relief === 'balcony' ? .58 : .30;
-    beam(batch, edge, start, start + frame, y, y + rise, mount - .16, mount, 0, accent);
+    beam(batch, edge, start, start + frame, y, y + rise, mount - .16, mount, 0, metal);
     panel(batch, edge, start + .10, start + frame - .10, y + .10, y + rise - .10, mount + .045, 0, profile.glassColor);
   }
   if (profile.has('scaffold') && road.clearance >= 1.4 && width >= 5 && random() < .31) {
@@ -1388,7 +1400,7 @@ function drawBuilding(batch, building, details, artwork, photoFacades, facadeCut
       if (!photo && height > 8 && area >= 35) {
         relief(batch, edge, base + ground, floorCount, floorHeight, columns, facade.relief, wall, random, profile?.has('ac'));
       }
-      if (profile && !edge.retail?.[0]?.street) frontageDetails(batch, edge, base, base + height, ground, random);
+      if (profile && !edge.retail?.[0]?.street) frontageDetails(batch, edge, base, base + height, ground, random, seed);
     }
   }
   batch.boxes = roadCuts;
