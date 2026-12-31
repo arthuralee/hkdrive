@@ -196,18 +196,28 @@ export function surface(scene,data,net,pilotLighting){
  // A partial tile is invisible until all three surfaces and kerbs are ready.
  // Keep a single job alive across queue reprioritisation. No GPU resources
  // are allocated for discarded jobs because they never enter the scene.
+ // A temporary draped surface keeps the terrain continuous if the car
+ // outruns a request. Keep it visible until its replacement is complete.
+ function release(g){
+  scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
+  g.userData.portalMaterials?.forEach(m=>m.dispose())
+  g.userData.roadLayout?.layout.dispose()
+  g.userData.roadLayout?.asphalt.dispose()
+ }
  const queue=[]
- let pending
+ let revision=0,pending
  function update(x,z,budget=Infinity,ms=budget===Infinity?Infinity:1.35){
   const deadline=performance.now()+ms
-  if(Math.hypot(x-lastX,z-lastZ)>=12){
+  if(Math.hypot(x-lastX,z-lastZ)>=12||revision!==(data.areas?.revision||0)){
+   revision=data.areas?.revision||0
    lastX=x;lastZ=z
    queue.length=0
    for(let i=Math.floor(x/200)-3;i<=Math.floor(x/200)+3;i++){
     for(let j=Math.floor(z/200)-3;j<=Math.floor(z/200)+3;j++){
      const d=Math.max(Math.abs(i*200+100-x),Math.abs(j*200+100-z))
      const key=i+j*1000
-     if(d<visible&&!built.has(key))queue.push({key,x:i*200,z:j*200,d})
+     const old=built.get(key)
+     if(d<visible&&(!old||old.temporary&&!data.areas.missing(key)))queue.push({key,x:i*200,z:j*200,d,replace:!!old})
     }
    }
    for(const [key,tile] of built){
@@ -215,35 +225,34 @@ export function surface(scene,data,net,pilotLighting){
     const d=Math.max(Math.abs(tileX+100-x),Math.abs(tileZ+100-z))
     g.visible=d<visible
     if(d>retain){
-     scene.remove(g);g.children.forEach(m=>m.geometry.dispose())
-     g.userData.portalMaterials?.forEach(m=>m.dispose())
-     g.userData.roadLayout?.layout.dispose()
-     g.userData.roadLayout?.asphalt.dispose()
+     release(g)
      built.delete(key)
     }
    }
-   queue.sort((a,b)=>a.d-b.d)
+   queue.sort((a,b)=>a.replace-b.replace||a.d-b.d)
    if(pending){
     const i=queue.findIndex(tile=>tile.key===pending.key)
-    if(i<0||i>0&&queue[0].d<300){pending.job.return();pending=null}
+    if(i<0||i>0&&!queue[0].replace&&queue[0].d<300||pending.temporary&&!data.areas.missing(pending.key)){pending.job.return();pending=null}
     else queue.unshift(...queue.splice(i,1))
    }
   }
-  while(queue.length && (budget>0||queue[0].d<300)){
+  while(queue.length && (budget>0||!queue[0].replace&&queue[0].d<300)){
    const {key,x,z,d}=queue[0]
-   const urgent=d<300
+   const urgent=!queue[0].replace&&d<300
    if(!urgent&&performance.now()>=deadline)return
    if(!pending){
-    const chunk=data.regionalChunk?.(x,z)||base.get(key)
+    const temporary=data.areas?.missing(key)
+    const chunk=temporary?[x,z,[],[[[[x,z],[x+200,z],[x+200,z+200],[x,z+200]]]],[]]:data.regionalChunk?.(x,z)||base.get(key)
     if(!chunk){queue.shift();continue}
-    pending={key,job:build(chunk)}
+    pending={key,job:build(chunk),temporary}
    }
    let step
    do{
     step=pending.job.next()
     if(!step.done&&!urgent&&performance.now()>=deadline)return
    }while(!step.done)
-   built.set(key,{x,z,group:step.value})
+   if(built.has(key))release(built.get(key).group)
+   built.set(key,{x,z,group:step.value,temporary:pending.temporary})
    pending=null;queue.shift();budget--
   }
  }

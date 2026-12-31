@@ -1294,12 +1294,19 @@ export function streetTiles(scene,data,median){
  for(const s of data.busStops || [])include([[s.x,s.z]],'stops',s,40)
  for(const p of priorityNodes)include([p],'controls',p,28)
  for(const p of data.paint)include(p[1],'paint',p,28)
- if(median)for(const [,x,z,ang] of parkingBays){
-  const level=median.heightAt(x,z)
-  if(level==null||level===.145)continue
-  const c=Math.cos(ang),s=Math.sin(ang)
-  if([-1,1].some(u=>[-1,1].some(v=>median.heightAt(x+2.45*u*s+v*c,z-2.45*u*c+v*s)!==level)))continue
-  include([[x,z]],'parking',{x,z,ang,level},3)
+ // Neighbouring surface pages may still be in transit at boot. Check
+ // each bay when its own street tile is constructed.
+ if(median)for(const [,x,z,ang] of parkingBays)include([[x,z]],'parking',{x,z,ang},3)
+ function checkedParking(bays){
+  const valid=[]
+  for(const {x,z,ang} of bays){
+   const level=median.heightAt(x,z)
+   if(level==null||level===.145)continue
+   const c=Math.cos(ang),s=Math.sin(ang)
+   if([-1,1].some(u=>[-1,1].some(v=>median.heightAt(x+2.45*u*s+v*c,z-2.45*u*c+v*s)!==level)))continue
+   valid.push({x,z,ang,level})
+  }
+  return valid
  }
  let lx=1e6,lz=1e6,queue=[]
  const pending=new Map()
@@ -1328,7 +1335,7 @@ export function streetTiles(scene,data,median){
    const {tile,id,d}=queue[0]
    if(d>=100&&(workMs===undefined?completed:performance.now()>=deadline))break
    const clip=(x,z)=>x>=tile.x&&x<tile.x+size&&z>=tile.z&&z<tile.z+size
-   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings,tile.stops,tile.controls,tile.parking)
+   const job=pending.get(id)??streetConstruction(tile.roads,tile.signals,clip,tile.paint,openings,tile.stops,tile.controls,checkedParking(tile.parking))
    // Spawn and warp need collidable fixtures immediately on the current street.
    const group=finishStreetTile(scene,job,d<100?Infinity:deadline)
    if(!group){pending.set(id,job);break}

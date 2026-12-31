@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 import {compact} from './mobile-profile.js'
 import * as T from 'three'
 import {height} from './elevation.js'
@@ -18,31 +19,74 @@ function projection(corners,w,h){
   [x2/w*(1+g+k),y2/h*(1+g+k),1+g+k],[x3/w*(1+k),y3/h*(1+k),1+k]]
 }
 
-const textures=new Map(), pending=[]
-export async function photosReady(){await Promise.all(pending)}
-export function shopTexture(key){
+const textures=new Map()
+let lastX=Infinity,lastZ=Infinity,lastSpeed=0
+function load(entry){
+ const {key,map}=entry
+ if(typeof Image==='undefined')return
+ return entry.job??=(async()=>{
+  const image=new Image()
+  const blob=await (await asset((compact?'shop-eco/':'shop-photos/')+key+'.webp',{priority:'low'})).blob()
+  const url=URL.createObjectURL(blob)
+  try{
+   image.src=url
+   await image.decode()
+   // A distant facade may have uploaded its 1px placeholder already.
+   map.dispose();map.image=image;map.needsUpdate=true
+  }finally{URL.revokeObjectURL(url)}
+ })().catch(()=>{entry.job=null;console.warn('Unavailable storefront photograph',key)})
+}
+function close(entry,x,z,d){
+ return entry.global||entry.points.some(([a,b])=>Math.hypot(x-a,z-b)<d)
+}
+export async function photosReady(spawn){
+ const jobs=[]
+ for(const entry of textures.values()){
+  if(!spawn||close(entry,spawn.x,spawn.z,320))jobs.push(load(entry))
+ }
+ await Promise.all(jobs)
+}
+const waiting=[]
+let loading=false
+function pump(){
+ if(loading||!waiting.length)return
+ loading=true
+ const entry=waiting.shift()
+ Promise.resolve(load(entry)).finally(()=>{
+  loading=false;entry.queued=false
+  if(waiting.length)setTimeout(pump,40)
+ })
+}
+export function nearbyPhotos(x,z,speed){
+ if(Math.hypot(lastX-x,lastZ-z)<45&&Math.abs(speed-lastSpeed)<9)return
+ lastX=x;lastZ=z;lastSpeed=speed
+ for(const entry of textures.values()){
+  if(!entry.job&&!entry.queued&&close(entry,x,z,320+Math.min(speed*15,950))){
+   entry.queued=true;waiting.push(entry)
+  }
+ }
+ pump()
+}
+export function shopTexture(key,point){
  if(!textures.has(key)){
   const map=new T.Texture()
   if(typeof Image!=='undefined'){
-   const image=new Image()
-   image.src=(compact?'shop-eco/':'shop-photos/')+key+'.webp'
-   pending.push(image.decode().then(()=>{map.image=image;map.needsUpdate=true}).catch(()=>{
-    // A missing texture should never prevent a drive.
-    console.warn('Unavailable storefront photograph',key)
-    const fallback=document.createElement('canvas')
-    fallback.width=fallback.height=1
-    const ctx=fallback.getContext('2d')
-    ctx.fillStyle='#535c60';ctx.fillRect(0,0,1,1)
-    map.image=fallback;map.needsUpdate=true
-   }))
+   const fallback=document.createElement('canvas')
+   fallback.width=fallback.height=1
+   const ctx=fallback.getContext('2d')
+   ctx.fillStyle='#535c60';ctx.fillRect(0,0,1,1)
+   map.image=fallback;map.needsUpdate=true
   }
   map.flipY=false;map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  textures.set(key,map)
+  textures.set(key,{map,key,points:[]})
  }
- return textures.get(key)
+ const entry=textures.get(key)
+ if(point)entry.points.push(point)
+ else entry.global=true
+ return entry.map
 }
-function photographicMaterial(key){
- const material=new T.MeshBasicMaterial({map:shopTexture(key)})
+function photographicMaterial(key,point){
+ const material=new T.MeshBasicMaterial({map:shopTexture(key,point)})
  material.onBeforeCompile=s=>{
   s.uniforms.evening=nightFactor;s.uniforms.storm=wetness
   s.vertexShader='attribute vec3 sourceUV; attribute vec2 transmission; varying vec3 crop,eye; varying vec2 glazing;\n'+s.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -98,7 +142,7 @@ export function frontage(world,name,A,B,base=height(...A)){
    geometry.setAttribute('sourceUV',new T.Float32BufferAttribute(batch.uv,3))
    geometry.setAttribute('transmission',new T.Float32BufferAttribute(batch.glass,2))
    geometry.computeVertexNormals()
-   const mesh=new T.Mesh(geometry,photographicMaterial(key))
+   const mesh=new T.Mesh(geometry,photographicMaterial(key,A))
    mesh.name=name+' · '+key;mesh.userData.source=key
    group.add(mesh)
   }

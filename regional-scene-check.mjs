@@ -28,16 +28,23 @@ import {buildCity,unpackRetail} from './buildings.js'
 import {crossing} from './tunnel.js'
 import {makePlayerVehicle} from './vehicles.js'
 
-const data=JSON.parse(gunzipSync(readFileSync('dist/kowloon.bin')))
-const grid=gunzipSync(readFileSync('terrain.bin'))
-setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
+import {drivingMap} from './stream-map.js'
 import {regionalMap} from './regions.js'
 import {regionalDecks} from './decks.js'
 import {regionStarts} from './regional-places.js'
 import {registerNetwork} from './ramp-openings.js'
-const core={...data}
 const log=(label)=>console.log(label,performance.now().toFixed(),Math.round(process.memoryUsage().rss/1e6))
-await regionalMap(data,url=>readFileSync('dist/'+url))
+let data,core
+if(process.argv.includes('--stream-map')){
+ globalThis.fetch=async path=>new Response(readFileSync('dist/'+path))
+ ;({data,core}=await drivingMap())
+}else{
+ data=JSON.parse(gunzipSync(readFileSync('dist/kowloon.bin')))
+ const grid=gunzipSync(readFileSync('terrain.bin'))
+ setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
+ core={...data}
+ await regionalMap(data,url=>readFileSync('dist/'+url))
+}
 log('loaded')
 const net=network(data),stops=photoStops(net)
 core.roads=data.roads.filter(r=>!r.regional)
@@ -91,6 +98,7 @@ if(!process.argv.includes("--photos"))for(const start of checkStarts?driveStarts
  const driver={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2),t)),e}
  equip(driver,fleet[0])
  const {x,z}=driver
+ await data.areas?.prime(x,z)
  skyline(x,z)
  cross({x,z,ang:e.ang},{e},world,{cars:[]});ground(x,z);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z);decks(x,z);canopy(x,z);lrt(x,z);streets(x,z,0,Infinity);city.update(x,z,5)
  if(checkStarts){

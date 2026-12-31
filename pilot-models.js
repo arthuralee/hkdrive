@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 import {textureStream} from './texture-stream.js'
 import {surveyMaterial} from './survey-material.js'
 import {compact} from './mobile-profile.js'
@@ -10,11 +11,11 @@ import selection from './pilot-data/selection.json' with {type:'json'}
 async function decode(bytes){
  const image=new Image()
  const external=typeof bytes==='string'
- const url=external?bytes:URL.createObjectURL(new Blob([bytes],{type:'image/webp'}))
+ const url=URL.createObjectURL(external?await (await asset(bytes)).blob():new Blob([bytes],{type:'image/webp'}))
  try{
   image.src=url
   await image.decode()
- }finally{if(!external)URL.revokeObjectURL(url)}
+ }finally{URL.revokeObjectURL(url)}
  const map=new T.Texture(image)
  map.flipY=false
  map.wrapS=map.wrapT=T.RepeatWrapping
@@ -25,7 +26,7 @@ async function decode(bytes){
 }
 
 async function district(name,models){
- const r=await fetch('pilot-data/'+name+'.bin')
+ const r=await asset('pilot-data/'+name+'.bin')
  if(!r.ok)throw Error('Missing survey for '+name)
  const data=gunzipSync(new Uint8Array(await r.arrayBuffer()))
  const start=4+new DataView(data.buffer,data.byteOffset).getUint32(0,true)

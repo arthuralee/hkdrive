@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 import * as T from 'three'
 import {unzipSync} from 'fflate'
 import {sheet,hkGrid,parse} from './survey-archive.js'
@@ -133,7 +134,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,ch
   try{
    let model
    if(entry.local&&!request){
-    const r=await fetch('pilot-data/local/'+id+'.bin',{signal})
+    const r=await asset('pilot-data/local/'+id+'.bin',{signal})
     if(!r.ok)throw Error('Missing local model')
     model=parse(new Map(Object.entries(unzipSync(new Uint8Array(await r.arrayBuffer())))),id)
    }else model=await request(key,entry,signal)

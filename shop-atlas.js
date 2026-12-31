@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 // The final two rows of the existing 8x8 city atlas are reserved for shops.
 // Only decode inside an active corridor tile, and keep the ordinary interiors
 // as a fallback if the image isn't available.
@@ -5,7 +6,7 @@ export function shopAtlas(texture,ready){
  let pending
  return function load(){
   return pending??=(async()=>{
-   const response=await fetch('pilot-data/shopfronts.webp')
+   const response=await asset('pilot-data/shopfronts.webp')
    if(!response.ok)return
    const url=URL.createObjectURL(await response.blob())
    try{

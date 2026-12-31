@@ -8,6 +8,10 @@ import {surface} from './mesa.mjs'
 const pass=process.argv[2],chase=process.argv.includes('--drive')
 if(!['before','after','survey'].includes(pass))throw Error('Specify before, survey or after')
 
+// Exercise the same versioned paths as the release bundle in drive mode.
+const desktop=process.argv.includes('--desktop')
+let transferred=0
+if(chase)globalThis.ASSET_VERSIONS=(await import('../stream-pack.mjs')).assetVersions()
 // Native canvas decodes a Buffer instead of a browser blob URL.
 const urls=new Map()
 URL.createObjectURL=blob=>{const key='blob:'+urls.size;urls.set(key,blob);return key}
@@ -33,8 +37,14 @@ const document={
 process.chdir('dist')
 Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
- requestAnimationFrame:()=>0,location:{search:(chase?'?mobile=1&street=Nathan%20Road':'?review=roads&mobile=1')+({before:'',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:true}),addEventListener(){},removeEventListener(){},
- fetch:async url=>new Response(readFileSync(url))})
+ requestAnimationFrame:()=>0,location:{href:'https://example.invalid/',search:(chase?'?street=Nathan%20Road'+(desktop?'':'&mobile=1'):'?review=roads&mobile=1')+({before:'',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:!desktop}),addEventListener(){},removeEventListener(){},
+ fetch:async url=>{
+  const [path,version]=url.split('?v=')
+  if(chase&&version!==ASSET_VERSIONS[path]?.[0])throw Error('Stale version for '+path)
+  const bytes=readFileSync(path)
+  transferred+=bytes.length
+  return new Response(bytes)
+ }})
 const memory=label=>{
  global.gc?.()
  const {heapUsed, arrayBuffers,rss}=process.memoryUsage()
@@ -69,6 +79,7 @@ document.createElement=k=>{
  return v
 }
 globalThis.driveCheck=async function({renderer,scene,keys,frame,player,stops,warp,surveyModels}){
+ console.log('Initial game asset bytes',transferred)
  const at=performance.now()
  keys.add('KeyW')
  for(let j=1;j<=3;j++)frame(at+j*60)

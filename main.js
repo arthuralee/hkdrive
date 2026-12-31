@@ -19,7 +19,8 @@ import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
 import {findSight} from './sights.js'
 import {comparisonViews,compare} from './comparisons.js'
-import {photosReady} from './photo-fronts.js'
+import {drivingMap} from './stream-map.js'
+import {photosReady,nearbyPhotos} from './photo-fronts.js'
 import {cityViews,junctionViews} from './city-views.js'
 import {atmosphere} from './weather.js'
 import {journeys,itinerary} from './journeys.js'
@@ -75,7 +76,6 @@ async function main(){
  let lost=false,ready=false
  let sceneMode='',view=0,yaw=0,orbit=0,look=0,previous=0,sim=0,near,ui,travel=0,pointer=null,wasMoving=false,lastHUD=-10
  let jolt=0,lastCrash=-1,refreshContact=true,photoAngle=null,photoPitch=0
- const assets=roadMode?null:preload()
  let ctx=null,stage=null,sound=false,muted=false,level=.8,drive=driveState()
  try{
   muted=localStorage.getItem('hk-muted')==='1'
@@ -100,7 +100,7 @@ async function main(){
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio){tell('Audio unavailable');return}
     ctx=new Audio({latencyHint:'interactive'})
-    stage=soundStage(ctx,assets)
+    stage=soundStage(ctx,preload())
     stage.ready.then(results=>{if(results.includes(false))tell('Some sounds could not load')})
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{sound=false;syncAudio()})
@@ -152,14 +152,20 @@ async function main(){
   $('cover').onclick=null
   if(ready){$('cover').hidden=true;endBoot();syncAudio()}
  })
- const [res,dem]=await Promise.all(['kowloon.bin','terrain.bin'].map(url=>fetch(url)))
- if(!res.ok||!dem.ok)throw Error('Map download failed. Reload to try again.')
- const data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
- const samples=gunzipSync(new Uint8Array(await dem.arrayBuffer()))
- setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
- const core={...data}
- await step('Loading Kowloon and the New Territories…')
- await regionalMap(data)
+ let data,core,areas
+ if(query.has('review')){
+  // Comparison cameras jump between districts synchronously.
+  const [res,dem]=await Promise.all(['kowloon.bin','terrain.bin'].map(url=>fetch(url)))
+  if(!res.ok||!dem.ok)throw Error('Map download failed. Reload to try again.')
+  data=JSON.parse(strFromU8(gunzipSync(new Uint8Array(await res.arrayBuffer()))))
+  const samples=gunzipSync(new Uint8Array(await dem.arrayBuffer()))
+  setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
+  core={...data}
+  await regionalMap(data)
+ }else{
+  await step('Loading Hong Kong roads and elevation…')
+  ;({data,core,areas}=await drivingMap())
+ }
  prepareRuralBuildings(data)
  const net=network(data)
  core.roads=data.roads.filter(r=>!r.regional)
@@ -221,6 +227,7 @@ async function main(){
    spawn.view={tx:x,tz:z,pitch:span*.46,fov:Math.max(62,span+14),time:'day'}
   }
  }
+ const localGround=areas?.prime(spawn.x,spawn.z)
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data,net)
  await step('Mapping Hong Kong…')
@@ -251,6 +258,7 @@ async function main(){
  }
  const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null,data.roads):null
  const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
+ await localGround
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
  const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
  paint?.(spawn.x,spawn.z)
@@ -367,6 +375,7 @@ async function main(){
   if(scenic)rain(!!scenic.rain)
   photoPitch=(n.profile?.pitch||2)*Math.PI/180
   refreshContact=true;photoAngle=n.profile?wrap((n.profile.viewHeading??n.profile.heading)*Math.PI/180-p.ang):null
+  areas?.update(p.x,p.z,p.ang,0)
   drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);paint?.(p.x,p.z,2);streamed?.update(p.x,p.z);renderer.shadowMap.needsUpdate=true
   ui?.showPhoto(n)
   ui?.update(n,0)
@@ -465,6 +474,10 @@ async function main(){
  ])
  function render(dt,frameStart=performance.now()){
   let p=player,speed=Math.abs(p.v)
+  if(areas){
+   areas.update(p.x,p.z,p.ang,p.v)
+   nearbyPhotos(p.x,p.z,speed)
+  }
   stepDebris(dt)
   const spec=p.spec,large=spec.len>6
   yaw+=wrap(p.ang-yaw)*(1-Math.exp(-dt*8.7))
@@ -596,7 +609,7 @@ async function main(){
   }
   requestAnimationFrame(frame)
  }
- await photosReady()
+ await photosReady(areas?spawn:null)
  if(query.has('review')){
   removeEventListener('resize',resize)
   renderer.setPixelRatio(1);renderer.setSize(480,270,false)

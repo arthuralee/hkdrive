@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 import {clamp,lerp} from './net.js'
 import {phase} from './signals.js'
 import {trafficAudio} from './traffic-audio.js'
@@ -45,7 +46,7 @@ export function transmission(d,player,forward,reverse,hand,dt){
 
 export const clips=['idle','cruise','power','city','rubber','horn','hit']
 export function preload(){
- return Object.fromEntries(clips.map(name=>[name,fetch('sfx/'+name+'.wav').then(r=>{
+ return Object.fromEntries(clips.map(name=>[name,asset('sfx/'+name+'.wav').then(r=>{
   if(!r.ok)throw Error('Sound '+name+' unavailable')
   return r.arrayBuffer()
  }).catch(()=>null)]))

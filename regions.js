@@ -22,6 +22,9 @@ export async function regionalMap(data,read=download){
  ])
  const bytes=gunzipSync(samples)
  setRegionalTerrain(new Int16Array(bytes.buffer,bytes.byteOffset,bytes.length/2))
+ joinRegion(data,region,buildings,land,regionalChunk,paths)
+}
+export function joinRegion(data,region,buildings,land,regionalChunk,paths){
  for(const field of ['roads','signals','bans','busStops'])data[field]=(data[field]||[]).concat(region[field])
  data.buildings=data.buildings.concat(buildings)
  data.regionalLand=land

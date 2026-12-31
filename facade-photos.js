@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 // The lower half of the existing city atlas has unused cells. Add the photo
 // panels there so photo façades share the same GPU texture and building batches.
 export const photoFacadeStart = 32;
@@ -46,7 +47,7 @@ export function facadePhotoFor(edge, height, seed) {
 
 export function loadFacadePhotos(texture, grid) {
   const ready = {value: false};
-  fetch('pilot-data/facades.webp').then(async response => {
+  asset('pilot-data/facades.webp').then(async response => {
     if (!response.ok) return;
     const url = URL.createObjectURL(await response.blob());
     try {

@@ -1,3 +1,4 @@
+import {packMap,assetVersions} from './stream-pack.mjs'
 import {regionalPhotos} from './regional-photos.js'
 import {photoCredits} from './street-photos.js'
 import {setTerrain} from './elevation.js'
@@ -53,7 +54,11 @@ data.walkPaths=JSON.parse(fs.readFileSync('walk-paths.json'))
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
-await build({entryPoints:['main.js'],external:['./road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
+fs.cpSync('pilot-data','dist/pilot-data',{recursive:true})
+packMap()
+const versions=assetVersions()
+const define={ASSET_VERSIONS:JSON.stringify(versions)}
+await build({define,entryPoints:['main.js'],external:['./road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/drive.js'})
 import {createRequire} from 'node:module'
 import path from 'node:path'
 const req=createRequire(import.meta.url)
@@ -165,8 +170,8 @@ for(const [key,row] of Object.entries(readPilot('pilot-data/selection.json'))){
 }
 pilot.size=(pilot.size/1e6).toFixed(2)
 fs.copyFileSync('traffic-paint.bin','dist/traffic-paint.bin')
-await build({entryPoints:['survey-worker.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/survey-worker.js'})
-fs.cpSync('pilot-data','dist/pilot-data',{recursive:true})
+const workerVersions=Object.fromEntries(Object.entries(versions).filter(([path])=>path.startsWith('pilot-data/local/')||path==='pilot-data/index.bin'))
+await build({define:{ASSET_VERSIONS:JSON.stringify(workerVersions)},entryPoints:['survey-worker.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/survey-worker.js'})
 fs.cpSync('pilot-views','dist/pilot-views',{recursive:true})
 fs.writeFileSync('dist/pilot.html',fs.readFileSync('pilot.html','utf8')
  .replace('/*DATA*/{}',()=>JSON.stringify(pilot).replaceAll('<','\\u003c')))

@@ -70,6 +70,12 @@ const ctx=new Proxy({measureText:()=>({width:80}),getImageData:()=>({data:[]}),c
 globalThis.document={createElement:()=>({width:1,height:1,getContext:()=>ctx})}
 const world=new T.Group(),scene=new T.Scene()
 scene.add(world)
+if(process.argv.includes('--stream-map')){
+ const {surfaceStream}=await import('./surface-stream.js')
+ data.areas=surfaceStream(JSON.parse(gunzipSync(readFileSync('dist/stream/areas.bin'))),async id=>readFileSync('dist/stream/area-'+id+'.bin'))
+ data.regionalChunk=data.areas.chunk
+ data.chunks=[]
+}
 const ground=surface(world,data),green=foliage(world,data.canopy),streets=streetTiles(world,data)
 const walk=junctions(world,{...data,bridges:islandFootbridges(data.bridges)}),tram=trams(world,data,net),signs=roadside(world,data,stops)
 const viaducts=streetDetails(world,data,stops,net)
@@ -99,16 +105,19 @@ if(process.argv.includes('--stream')){
  const samples=[]
  for(const [x1,z1,x2,z2] of [[1510,3310,750,3340],[-1300,3110,-1860,3130],[32,-405,-70,-1140]]){
   const length=Math.hypot(x2-x1,z2-z1)
+  await data.areas?.prime(x1,z1)
   for(let t=0;t<length;t+=.5){
    const x=x1+(x2-x1)*t/length,z=z1+(z2-z1)*t/length
    const e=net.nearest(x,z,0,e=>!e.r.tunnel&&!e.r.deck,net.around(x,z))?.e
    if(!e)continue
    const before=performance.now()
+   if(data.areas)measure('prefetch',()=>data.areas.update(x,z,Math.atan2(x2-x1,z1-z2),30))
    stream(x,z,0,1/60,before)
    measure('other',()=>{green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)})
    measure('contacts',()=>collisions.refresh(x,z,false,false,e,1.25))
    if(t>=50)samples.push(performance.now()-before)
    else for(const k in stats)stats[k].pop()
+   if(data.areas&&t%10===0)await new Promise(r=>setImmediate(r))
   }
  }
  assert(samples.length>3500)

@@ -1,3 +1,4 @@
+import {asset} from './asset-cache.js'
 import {BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial} from 'three';
 import earcut from 'earcut';
 import {gunzipSync, strFromU8} from 'fflate';
@@ -36,7 +37,7 @@ function stripe(a, b, emit) {
 }
 
 async function download() {
-  const response = await fetch('traffic-paint.bin');
+  const response = await asset('traffic-paint.bin');
   if (!response.ok) throw Error('Unable to load Transport Department road paint');
   return new Uint8Array(await response.arrayBuffer());
 }
