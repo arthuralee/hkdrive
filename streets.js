@@ -1,3 +1,4 @@
+import {mergePaint} from './lane-drops.js'
 import {parkingBays} from './parking-bays.js'
 import {rampOpenings} from './ramp-openings.js'
 import {fixture as makeProp,bindRange,unbindRanges} from './breakaway.js'
@@ -347,7 +348,7 @@ function makeIllustrator(draw,openings) {
     while (s + 0.006 < end) {
       yield;
       const a = stripeAt(s, -width / 2);
-      const t = Math.min(end, a.end, road.transition ? s+1.6 : Infinity);
+      const t = Math.min(end, a.end, road.transition || road.squeeze ? s+1.6 : Infinity);
       if (t <= s) break;
       const quad=[a, stripeAt(t, -width / 2), stripeAt(t, width / 2), stripeAt(s, width / 2)];
       if(edge && openings) openings.clip(quad.map(p=>[p.x,0,p.z]),piece=>{
@@ -492,6 +493,12 @@ function* drawRoads(net, art) {
     const {half, kind, spans, length} = road;
     if ((kind === 'service' && half < 3.8) || length < 5) continue;
     const white = hash(road.dataId + 315) > 0.82 ? 0xd4d1c7 : WHITE;
+    if (road.mergePaint) for (const [start,end] of road.laneSpans) {
+      mergePaint(road,start,end,(l,u,a,b,c,d)=>{
+        const p=(s,v)=>at(road,s,laneAxis(road,s,v));
+        art.flat([p(l,a),p(l,b),p(u,d),p(u,c)],white,.029);
+      });
+    }
     const boundaries = laneBoundaries(road, road.en === 'Shing Tai Road' || road.en === 'Hoi Wang Road');
     const edges = [-1, 1].map(side => [side, edgeMarking(road, side)]);
     for (const [start, end] of spans) {

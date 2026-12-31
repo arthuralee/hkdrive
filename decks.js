@@ -1,3 +1,4 @@
+import {mergePaint} from './lane-drops.js'
 import {canalCrossing} from './canal-crossing.js'
 import {deckWalk} from './cotton-fit.js'
 import {extraDividers,laneAxis} from './lane-transitions.js'
@@ -335,7 +336,7 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
    const starts=geometryAudit&&parts.map(part=>part.length)
    let complete=false
    const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
-   const pt=deckSpan(r,i,section),paint=r.transition?deckSpan(r,i,section,true):pt
+   const pt=deckSpan(r,i,section),paint=r.transition||r.squeeze?deckSpan(r,i,section,true):pt
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=drapedDeck(section.nodes[i-1],section.nodes[i])
    const dx=(X-x)/length,dz=(Z-z)/length
@@ -510,6 +511,10 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
      }
     }
    }
+   if(r.mergePaint)mergePaint(r,traveled,traveled+length,(l,u,a,b,c,d)=>{
+    const start=(l-traveled)/length,end=(u-traveled)/length
+    quad(4,paint(start,a,.018),paint(start,b,.018),paint(end,d,.018),paint(end,c,.018),white)
+   })
    for(const {offset,style} of boundaries)mark(offset,.13,style,white)
    for(const {offset,from,to,style} of extra){
     if(to<=traveled||from>=traveled+length)continue

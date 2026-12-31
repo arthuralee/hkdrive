@@ -1,3 +1,4 @@
+import {mergePaint} from './lane-drops.js'
 import {signContext} from './mobile-profile.js'
 import {laneAxis,widening,extraDividers} from './lane-transitions.js'
 import * as T from 'three'
@@ -117,7 +118,7 @@ export function* tubeSteps(scene,data){
      }
      stations.set(t,station)
     }
-    if(mark&&road.transition)side=-laneAxis(road,e.s+t,-side)
+    if(mark&&(road.transition||road.squeeze))side=-laneAxis(road,e.s+t,-side)
     else side+=side/half*(side<0?station.left:station.right)
     return [station.x+side*station.nx,station.y+y,station.z+side*station.nz]
    }
@@ -362,6 +363,10 @@ export function* tubeSteps(scene,data){
      const point=(t,v)=>pt(t,v,.012,true)
      quad(tile,point(l,u-.075),point(l,u+.075),point(h,u+.075),point(h,u-.075),0xf3eed9,false)
     }
+    if(road.mergePaint)mergePaint(road,e.s+a,e.s+b,(l,u,L,R,U,V)=>{
+     const point=(s,v)=>pt(s-e.s,-v,.016,true)
+     quad(tile,point(l,R),point(l,L),point(u,U),point(u,V),0xf3eed9,false)
+    })
     for(let lane=1;lane<road.lanes;lane++)line(road.w*(lane/road.lanes-.5))
     for(const {offset,from,to} of extra)line(-offset,Math.max(a,from-e.s),Math.min(b,a+2.5,to-e.s))
     if(road.deadEnd){

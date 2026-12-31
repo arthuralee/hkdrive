@@ -1,3 +1,4 @@
+import {planLaneDrops,laneCount} from './lane-drops.js'
 import {divideDecks} from './flyover-fit.js'
 import {planTransitions,taperSections,laneAxis,transitionAt} from './lane-transitions.js'
 import {roundRoads} from './road-curves.js'
@@ -250,10 +251,15 @@ export function network(data,raw=false,lanes=true){
  }
  function nominalLane(e,index=0){
   const n=e.r.lanes
+  if(!e.r.one&&n>2)return e.r.w*(.5-(clamp(index,0,laneCount(e)-1)+.5)/n)
   return e.r.one?((n-1)/2-clamp(index,0,n-1))*e.r.w/n:n>1?e.r.w/Math.max(n,2)*.5:0
  }
  function lane(e,index=0,t=0,through=false){
   const offset=nominalLane(e,index),n=e.r.lanes
+  if(e.r.squeeze&&e.drop?.drop.edge.r===e.r){
+   const s=e.r.squeeze.length-e.drop.distance+t
+   if(s>=e.r.squeeze.length-e.r.squeeze.run)return -laneAxis(e.r,s,-offset)
+  }
   if(!e.r.transition)return offset
   const s=e.station+t*e.dir,q=transitionAt(e.r,s)
   if(!q)return offset
@@ -276,6 +282,7 @@ export function network(data,raw=false,lanes=true){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
  const net={regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,routeSteps,pose,lane}
+ if(!raw&&lanes)net.drops=planLaneDrops(net)
  fitRamps(net)
  registerNetwork(data,net)
  return net

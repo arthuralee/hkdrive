@@ -140,9 +140,16 @@ export function transitionAt(r,s){
 export const distanceToJoin=(r,s,q)=>r.transition.start===q?s:r.transition.length-s
 export function laneAxis(r,s,offset){
  const q=transitionAt(r,s)
- if(!q)return offset
- const u=smooth(1-distanceToJoin(r,s,q)/q.run)
- return offset+u*(q.shift+q.scale*offset)
+ const blend=q?smooth(1-distanceToJoin(r,s,q)/q.run):0
+ const axis=q?offset+blend*(q.shift+q.scale*offset):offset
+ const shape=r.squeeze
+ if(shape&&s>shape.length-shape.run){
+  const lane=(offset/r.w+.5)*r.lanes-shape.left
+  const target=(lane-shape.m*.5)*shape.pitch
+  const u=smooth(1-(shape.length-s)/shape.run)
+  return axis+(target-axis)*u
+ }
+ return axis
 }
 export function widening(r,s,side){
  const q=transitionAt(r,s)
