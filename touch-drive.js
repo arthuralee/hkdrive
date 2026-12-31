@@ -2,7 +2,7 @@
 // Keep pedal state separate from the keyboard so neither can release the other.
 export function touchDrive(pad,knob,pedals,unlockAudio){
  const held=new Set(),resets=[]
- let steer=0,cx,cy,radius
+ let steer=0,travel=0,cx,cy,radius
  function bind(node,start,move,stop){
   let finger=null
   function reset(){
@@ -36,11 +36,16 @@ export function touchDrive(pad,knob,pedals,unlockAudio){
  }
  function drag(e){
   // Thumb drift vertically should never reduce the requested steering.
-  const x=Math.max(-radius,Math.min(radius,e.clientX-cx))
+  // Keep 55 CSS pixels of precision even on compact landscape pads.
+  // Scale only the drawing so the knob stays inside the rim.
+  const axis=Math.max(-1,Math.min(1,(e.clientX-cx)/55))
+  const x=axis*radius
   const limit=Math.sqrt(Math.max(0,radius*radius-x*x))
   const y=Math.max(-limit,Math.min(limit,e.clientY-cy))
-  const amount=Math.max(0,(Math.abs(x)/radius-.09)/.91)
-  steer=Math.sign(x)*amount*(.65+.35*amount)
+  travel=Math.abs(axis)
+  const u=Math.max(0,(travel-.09)/.91)
+  // Blend linear and smoothstep so control continues right to full travel.
+  steer=Math.sign(axis)*(.25*u+.75*u*u*(3-2*u))
   draw(x,y)
  }
  bind(pad,e=>{
@@ -49,13 +54,14 @@ export function touchDrive(pad,knob,pedals,unlockAudio){
   cy=rect.top+rect.height/2
   radius=Math.max(1,(rect.width-knob.offsetWidth)/2-3)
   drag(e)
- },drag,()=>{steer=0;draw(0,0)})
+ },drag,()=>{travel=steer=0;draw(0,0)})
  for(const pedal of pedals){
   const key=pedal.dataset.key
   bind(pedal,()=>held.add(key),null,()=>held.delete(key))
  }
  return {
   get steer(){return steer},
+  get travel(){return travel},
   pressed:key=>held.has(key),
   reset(){for(const release of resets)release()}
  }

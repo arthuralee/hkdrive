@@ -24,7 +24,7 @@ import {atmosphere} from './weather.js'
 import {journeys,itinerary} from './journeys.js'
 import {review,parkBanyans} from './review.js'
 import {tunnelStarts} from './tunnel-starts.js'
-import {advance,frontWheelAngle} from './dynamics.js'
+import {advance,cornerThrottle,frontWheelAngle} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
 import {deckStarts,inspectedStart} from './deck-starts.js'
@@ -406,11 +406,13 @@ async function main(){
  $('view').onpointerup=$('view').onpointercancel=()=>pointer=null
  const down=k=>+(keys.has(k)||touch.pressed(k))
  function physics(dt){
-  const p=player,w=down('KeyW'),s=down('KeyS'),hand=down('Space')
-  const steer=down('KeyD')-down('KeyA')||touch.steer
+  const p=player,s=down('KeyS'),hand=down('Space')
+  const keysSteer=down('KeyD')-down('KeyA')
+  const steer=keysSteer||touch.steer
+  const w=down('KeyW')*cornerThrottle(p.v,keysSteer?0:touch.travel)
   if(w||s){scenic=null;photoAngle=null}
   if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
-  const prev=advance(p,dt,steer,w,s,hand)
+  const prev=advance(p,dt,steer,w,s,hand,!keysSteer&&!!touch.steer)
   trafficSim.update(dt,sim,near.e)
   crash(trafficSim.collide(near.e))
   const next=playerLevel(net,p,near,prev)

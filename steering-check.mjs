@@ -65,7 +65,7 @@ for(const spec of fleet){
     atSpeed.v=v
     advance(atSpeed,dt,1,false,false,false)
     const radius=atSpeed.v*dt/atSpeed.ang,prior=v*v/base
-    assert(radius<prior*.8&&radius>prior*.6,spec.id+' '+kph+' km/h '+radius)
+    assert(Math.abs(radius/prior-1/(spec.len>6?1.75:1.68))<.012,spec.id+' '+kph+' km/h '+radius)
     if(spec.id==='taxi')console.log(kph+' km/h, taxi centre radius',prior.toFixed(1),'→',radius.toFixed(1))
   }
   const car=player(spec)

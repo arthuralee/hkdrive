@@ -12,12 +12,13 @@ export function driveState(){
 // Use hysteresis so the transmission doesn't hunt at a gear boundary.
 export function transmission(d,player,forward,reverse,hand,dt){
  const kph=Math.abs(player.v)*3.6,back=player.v<-.15
+ const pedal=hand?0:Number(back?reverse:forward)
  if(player.spec?.id==='ev'){
   d.gear=player.gear=1;d.shift=0;d.rpm=900
-  d.load=lerp(d.load,Number(!!(!hand&&(back?reverse:forward))),1-Math.exp(-dt*8))
+  d.load=lerp(d.load,pedal,1-Math.exp(-dt*8))
   return false
  }
- const throttle=!!(!hand&&(back?reverse:forward))
+ const throttle=pedal>0
  d.lock=Math.max(0,d.lock-dt)
  d.shift=Math.max(0,d.shift-dt)
  d.coast=throttle?0:d.coast+dt
@@ -30,7 +31,7 @@ export function transmission(d,player,forward,reverse,hand,dt){
  }
  const changed=d.gear!==old&&kph>10&&!back
  if(changed){d.shift=.18;d.lock=.5}
- const load=throttle?sat(1-.18*sat(kph/160)+(player.grade||0)*(back?-1:1)*1.4):0
+ const load=throttle?pedal*sat(1-.18*sat(kph/160)+(player.grade||0)*(back?-1:1)*1.4):0
  d.load=lerp(d.load,load,1-Math.exp(-dt*(throttle?10:6)))
  const ratio=back?99:rpmPerKph[d.gear-1]
  const coupling=fade(kph/22)
