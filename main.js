@@ -39,6 +39,7 @@ import {height,setTerrain} from './elevation.js'
 import {seat,incline} from './grade.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface} from './medians.js'
+import {randomStart} from './drive-starts.js'
 import {allPlaces as places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
@@ -208,8 +209,10 @@ async function main(){
  const drivePhoto=survey.find(s=>s.profile.id===query.get('region-road'))
  const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
+ const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
  const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
-  findSight(net,query.get('sight'))||locate(net,places.find(p=>p[0]===tubeStart)||placeFor('start')||places[0])
+  findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
+  (!query.has('review')&&!query.has('to')&&randomStart(net))||locate(net,places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
   const {name,x,z}=spawn.poi
   const h={'Hong Kong Observation Wheel':60,'Hong Kong Space Museum':24,'Kowloon Mosque':32,'International Commerce Centre':484,'M+':94,'Peak Tower':40,'Western Market':24}[name]

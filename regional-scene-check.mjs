@@ -1,3 +1,4 @@
+import {driveStarts,resolveStart,randomStart} from './drive-starts.js'
 import {regionalCanopy} from './regional-canopy.js'
 import {lightRail} from './light-rail.js'
 import {keepSouthBuilding} from './match-south.js'
@@ -66,18 +67,47 @@ const cross=crossing(scene,data,net),hero=makePlayerVehicle('taxi'),surfaceAt=me
 
 log('tunnel')
 const decks=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
-if(!process.argv.includes("--photos"))for(const start of [places[0],...regionStarts]){
- const {e,t}=locate(net,start)
- const driver={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2))),e}
+const checkStarts=process.argv.includes('--starts')
+const vehicles=checkStarts?fleet.map(spec=>[spec,contactWorld(scene,makePlayerVehicle(spec.id),surfaceAt)]):[[fleet[0],collisions]]
+const failures=[]
+if(checkStarts){
+ let stored='invalid'
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:()=>stored,setItem:(_,s)=>stored=s}})
+ let last
+ for(let i=0;i<5;i++){
+  const seen=new Set()
+  for(const row of driveStarts){
+   const name=randomStart(net).e.r.en
+   assert.notEqual(name,last)
+   seen.add(name);last=name
+  }
+  assert.equal(seen.size,driveStarts.length)
+ }
+ delete globalThis.localStorage
+ assert(randomStart(net))
+}
+if(!process.argv.includes("--photos"))for(const start of checkStarts?driveStarts:[places[0],...regionStarts]){
+ const {e,t}=checkStarts?resolveStart(net,start):locate(net,start)
+ const driver={...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2),t)),e}
  equip(driver,fleet[0])
  const {x,z}=driver
  skyline(x,z)
  cross({x,z,ang:e.ang},{e},world,{cars:[]});ground(x,z);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z);decks(x,z);canopy(x,z);lrt(x,z);streets(x,z,0,Infinity);city.update(x,z,5)
- collisions.refresh(x,z,false,true,e,Infinity)
- assert(!collisions.blocked(driver,x,z,driver.ang,false),start[0]+" blocks the taxi")
+ if(checkStarts){
+  city.update(x,z,Infinity)
+  if(surfaceAt.heightAt(x,z)!==0)failures.push([start[0],'off pavement'])
+  assert(net.options(e).some(next=>Math.cos(e.ang-next.ang)>.85))
+ }
+ for(const [spec,contact] of vehicles){
+  equip(driver,spec)
+  contact.refresh(x,z,false,true,e,Infinity)
+  if(contact.blocked(driver,x,z,driver.ang,false))failures.push([start[0],spec.id])
+ }
  log(start[0])
 }
 
+assert.deepEqual(failures,[])
+if(checkStarts)console.log(driveStarts.length,'streets ×',vehicles.length,'vehicles clear')
 for(const name of ['Lion Rock Tunnel','Cheung Tsing Tunnel','Tuen Mun – Chek Lap Kok Tunnel']){
  const e=net.links.find(e=>e.r.en===name&&e.r.bore&&e.r.regional)
  assert(e,name)
