@@ -63,7 +63,7 @@ export function advance(p,dt,steer,w,s,hand,analog=false){
   const drag=spec?Math.max(0,accel/top-aero*top):.129
   const coast=(spec?.id==='ev'?1.54:.63)+.032*speed
   if(hand)p.v=Math.sign(p.v)*Math.max(0,speed-12.2*grip*dt)
-  else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-brake*dt);p.reverseWait=.27}
+  else if(w&&p.v<0||s&&p.v>0){p.v=Math.sign(p.v)*Math.max(0,speed-brake*dt*(s||1));p.reverseWait=.27}
   else if(w){
     const drive=Math.min(9.8*grip,accel*health-speed*drag)
     p.v+=dt*lerp(-coast,drive,w)

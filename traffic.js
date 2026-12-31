@@ -356,6 +356,19 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
     // A hairpin puts the returning lane ahead in world space. Cars on
     // opposite legs of that bend are not following one another.
     if(Math.cos(turn)<-.25&&o.e?.r.en===q.e.r.en&&Math.abs(b)>1.65)continue
+    // Two adjacent cars angled toward each other can both have their
+    // noses ahead in the other's local frame. Let the straighter car
+    // creep clear when they have stopped side by side at a merge.
+    if(o!==player&&!o.parked&&o.stuck>1&&(q.stuck>1||q.clearing>clock)&&Math.abs(b)>2.45&&a<2.2&&
+       Math.cos(turn)>.45&&-x*Math.sin(o.ang)+z*Math.cos(o.ang)>0){
+     const deviation=c=>Math.abs(wrap(c.e.ang-c.ang))+Math.abs(c.plan?.turn||0)*.5
+     const diff=deviation(q)-deviation(o)
+     if(diff<0||diff===0&&trafficBodies.indexOf(q)<trafficBodies.indexOf(o)){
+      q.clearing=clock+1
+      limit=Math.min(limit,1.5)
+      continue
+     }
+    }
     const extent=Math.abs(Math.cos(turn))*(o.width||1.94)/2+Math.abs(Math.sin(turn))*o.len/2
     const closingLateral=b*Math.sin(turn)>0
     const margin=closingLateral?Math.min(.8,Math.abs(Math.sin(turn))*.65*Math.abs(o.v)):0
@@ -466,7 +479,20 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    }
    if(q.e.r.kind==='residential')limit=Math.min(7,limit)
    q.v=clamp(limit,q.v-dt*9,q.v+dt*2.6)
-   q.stuck=q.v<.1?q.stuck+dt:0;if(q.stuck>27&&Math.hypot(q.x-player.x,q.z-player.z)>32)q.kill=true
+   q.stuck=q.v<.1?q.stuck+dt:0
+   if(q.stuck>27){
+    const distance=Math.hypot(q.x-player.x,q.z-player.z)
+    if(distance>32)q.kill=true
+    // A stalled queue can extend inside the normal recycling distance.
+    // After a full light cycle only recycle an occluded car, keeping the
+    // cars immediately in front of the player visible and solid.
+    else if(q.stuck>37&&distance>13&&cars.some(other=>{
+     if(other===q||other.v>.3||other.kill||separate(q.e,other.e))return false
+     const x=(q.x-player.x)/distance,z=(q.z-player.z)/distance
+     const u=other.x-player.x,v=other.z-player.z,t=u*x+v*z
+     return t>3&&t<distance-4&&Math.abs(u*z-v*x)<.85
+    }))q.kill=true
+   }
    follow(q,dt,laneOffset,slope)
    if(q.shift)q.shift.travel+=dt*q.v
    q.t=(q.x-q.e.a.x)*q.e.dx+(q.z-q.e.a.z)*q.e.dz

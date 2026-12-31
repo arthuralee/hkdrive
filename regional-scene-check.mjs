@@ -74,6 +74,11 @@ const cross=crossing(scene,data,net),hero=makePlayerVehicle('taxi'),surfaceAt=me
 
 log('tunnel')
 const decks=regionalDecks(world,data,net),canopy=regionalCanopy(world,net),lrt=lightRail(world,net)
+if(process.argv.includes('--autopilot')){
+ const {testDrive}=await import('./autopilot-scene.mjs')
+ await testDrive({scene,world,net,data,surfaceAt,ground,streets,city,viaducts,decks,cross,green,canopy,walk,tram,signs,lrt})
+ process.exit(0)
+}
 const checkStarts=process.argv.includes('--starts')
 const vehicles=checkStarts?fleet.map(spec=>[spec,contactWorld(scene,makePlayerVehicle(spec.id),surfaceAt)]):[[fleet[0],collisions]]
 const failures=[]

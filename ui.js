@@ -135,7 +135,7 @@ function basemap(data){
   return named
  }
 }
-export function createUI(data,net,player,warp,change,stops){
+export function createUI(data,net,player,warp,change,stops,auto){
  const base=basemap(data),mini=$('radar').getContext('2d'),big=$('big').getContext('2d'),map=$('atlas')
  const guide=guidance(net)
  let selected=null,preview=null,goal=null,route=null,near=null,zoom=.56,mx=0,mz=0,ref=0,km=-1,dialTop=0,label='',lastCalc=0
@@ -275,6 +275,8 @@ export function createUI(data,net,player,warp,change,stops){
    $('target').textContent=s.poi.name
    $('info').textContent=s.poi.zh+' · '+s.e.r.en+' · '+(preview?distance(preview.len)+' drive':'No through route found')
   }
+  $('autoRoute').hidden=player.spec.id!=='ev'
+  $('autoRoute').disabled=!preview
   $('jump').disabled=!s;$('nav').disabled=!preview;$('clear').hidden=!goal
   if(focus&&s){
    mx=s.x;mz=s.z;zoom=.94
@@ -388,8 +390,18 @@ export function createUI(data,net,player,warp,change,stops){
  function open(guide=false){change('atlas');if(guide===true){photos();return}region=roadRegion(player,player.e?.r);$('search').value='';search();mx=player.x;mz=player.z;zoom=.6;select(goal,true)}
  $('map').onclick=$('mini').onclick=open
  $('jump').onclick=()=>{if(selected){goal=route=null;warp(selected);change('')}}
- $('nav').onclick=()=>{if(preview){goal=selected;route=preview;change('')}}
- $('clear').onclick=()=>{goal=route=null;select(null)}
+ function useRoute(){
+  if(!preview)return
+  auto?.cancel()
+  goal=selected;route=preview;change('')
+ }
+ $('nav').onclick=useRoute
+ $('autoRoute').onclick=()=>{
+  if(!preview||player.spec.id!=='ev')return
+  useRoute()
+  $('autopilot').click()
+ }
+ $('clear').onclick=()=>{auto?.cancel();goal=route=null;select(null)}
  $('center').onclick=()=>{mx=player.x;mz=player.z;zoom=.77;redraw()}
  function adjust(k){zoom=clamp(zoom*k,.004,4);redraw()}
  $('plus').onclick=()=>adjust(1.5);$('minus').onclick=()=>adjust(1/1.5)
@@ -407,12 +419,20 @@ export function createUI(data,net,player,warp,change,stops){
   }drag=null
  }
  big.canvas.onpointercancel=()=>drag=null;window.addEventListener('resize',redraw)
+ function arrive(){
+  goal=route=null
+  tell('Destination reached')
+ }
  function stepNavigation(n,time){
   near=n
   const refresh=goal&&time-lastCalc>.5
+  if(auto?.active){
+   if(refresh||!route){route=auto.remaining();lastCalc=time}
+   return
+  }
   if(refresh){
    lastCalc=time
-   if(Math.hypot(player.x-goal.x,player.z-goal.z)<15){goal=null;tell('Destination reached')}
+   if(Math.hypot(player.x-goal.x,player.z-goal.z)<15)arrive()
   }
   route=guide(near,goal,route,refresh)
  }
@@ -436,6 +456,19 @@ export function createUI(data,net,player,warp,change,stops){
   let wrong=r?.one&&player.v>2&&Math.cos(player.ang-n.e.ang)<-.68
   const loc=wrong?'Wrong way · 逆線行車':district(player,r)
   if($('area').textContent!==loc){$('area').textContent=loc;$('area').style.color=wrong?'#ff735a':''}
+  const button=$('autopilot')
+  button.hidden=player.spec.id!=='ev'||!$('reference').hidden
+  if(!button.hidden){
+   const engaged=!!auto?.active
+   const label=engaged?auto.status:'Autopilot'
+   const hint=engaged?'Turn off autopilot':goal?'Engage autopilot':'Set a GPS route for autopilot'
+   if(button.title!==hint+' (G)'){
+    button.title=hint+' (G)'
+    button.setAttribute('aria-label',hint)
+    button.setAttribute('aria-pressed',String(engaged))
+   }
+   if($('autoLabel').textContent!==label)$('autoLabel').textContent=label
+  }
   $('guide').hidden=!goal
   if(goal){
    let a=route?.path,dir='Continue',meters=0
@@ -448,5 +481,5 @@ export function createUI(data,net,player,warp,change,stops){
   }
   if(time-ref>.065||time===0){ref=time;draw(mini,512,512,player.x,player.z,player.ang,1.9-.012*Math.min(65,v),false)}
  }
- return {open,update,stepNavigation,showPhoto,navigate(end){goal=end;route=plan(end);update(near,0)}}
+ return {open,update,stepNavigation,showPhoto,arrive,get goal(){return goal},get route(){return route},navigate(end){auto?.cancel();goal=end;route=plan(end);update(near,0)}}
 }

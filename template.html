@@ -27,7 +27,7 @@ button,a,input{pointer-events:auto}
 #hint,#message,#guide{position:absolute;background:var(--pane);border:1px solid #ffffff26;box-shadow:0 3px 22px #0002;backdrop-filter:blur(10px);border-radius:13px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;font-weight:600}
 #hint{display:flex;align-items:center;gap:20px;bottom:var(--inset);padding:12px 17px;transition:opacity .35s}
 kbd{font:600 12px Arial;padding:4px 6px;border-radius:5px;background:#ffffff16;border:1px solid #ffffff55;margin-right:3px;min-width:22px;text-align:center;display:inline-block}
-#message{top:18%;padding:11px 16px}#guide{top:24px;padding:12px 19px}#guide b{color:var(--y);margin-right:12px}
+#message{top:18%;padding:11px 16px}#guidance{top:24px}#guide b{color:var(--y);margin-right:12px}
 .touch{display:none}.overlay{position:fixed;inset:0;display:grid;place-items:center;background:#04111bbd;backdrop-filter:blur(10px);padding:16px;z-index:5}
 .panel{position:relative;border:1px solid #ffffff2b;background:#111b24;border-radius:20px;max-height:100%;width:min(465px,98vw);padding:30px;overflow:auto;touch-action:pan-y}
 h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;letter-spacing:-.03em}
@@ -55,16 +55,16 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
  #hint{display:none}.touch{display:flex;gap:12px;position:absolute;bottom:max(21px,env(safe-area-inset-bottom))}.touch button{height:68px;width:68px;background:#111a24b3}.touch button.held{background:#ffcd38bb;color:#131b25}.touch svg{width:32px;height:32px}
  #right{right:var(--pad);align-items:end}#right button{border-radius:18px;width:61px}#right #go{height:89px;color:var(--y)}#right #go.held{color:#161c21}
  #mini{width:124px}#drive{width:138px;bottom:121px}#speed{font-size:43px}#read label{font-size:10px}#trip{font-size:11px}#license{font-size:9px;bottom:4px}
- #area{font-size:11px}#street{font-size:22px}#street small{font-size:14px}#tools{gap:6px}.ic{height:39px;width:39px}.ic svg{width:19px;height:19px}#guide{top:80px;font-size:12px}
+ #area{font-size:11px}#street{font-size:22px}#street small{font-size:14px}#tools{gap:6px}.ic{height:39px;width:39px}.ic svg{width:19px;height:19px}#guidance{top:80px;font-size:12px}
 }
 @media(max-width:650px){
- #where{top:max(19px,env(safe-area-inset-top))}#tools{top:max(18px,env(safe-area-inset-top))}#street small{display:block;margin:3px 0}#where{max-width:48%}#guide{top:119px}#message{top:24%}
+ #where{top:max(19px,env(safe-area-inset-top))}#tools{top:max(18px,env(safe-area-inset-top))}#street small{display:block;margin:3px 0}#where{max-width:48%}#guidance{top:119px}#message{top:24%}
  #atlas{grid-template-columns:100%;grid-template-rows:53% 47%}#atlas aside{grid-row:2;padding:15px;gap:8px}#atlas h1,#atlas .tag{display:none}#atlas .act{padding:11px}#results{min-height:45px}#atlas aside{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto}#atlas input,#atlas .actions{grid-column:1/-1}#results{grid-row:2;grid-column:1}#atlas #details{grid-row:2;grid-column:2}
 }
 @media(max-height:540px){
  :root{--inset:14px}#where,#tools{top:13px}#street{font-size:20px;margin-top:2px}#area{font-size:10px}
  #mini{width:94px;bottom:98px}#drive{width:104px;bottom:103px}#speed{font-size:32px}#read label,#trip{font-size:9px}#gear{padding:2px 4px}
- .touch button{height:59px;width:59px}#right #go{height:74px}.touch{bottom:19px}#guide{top:12px}#atlas aside{gap:8px;padding:14px}#atlas h1,#atlas .tag{display:none}#atlas{grid-template-columns:275px 1fr}#atlas .act{padding:10px 8px}#results{min-height:60px}
+ .touch button{height:59px;width:59px}#right #go{height:74px}.touch{bottom:19px}#guidance{top:12px}#atlas aside{gap:8px;padding:14px}#atlas h1,#atlas .tag{display:none}#atlas{grid-template-columns:275px 1fr}#atlas .act{padding:10px 8px}#results{min-height:60px}
 }
 
 #regions{display:flex;border-radius:10px;background:#23313c;padding:4px;gap:4px}
@@ -126,6 +126,21 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
  #steerPad.held .travel{color:var(--y)}
 }
 @media(prefers-reduced-motion:reduce){#steerKnob{transition:none}}
+#guidance{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+#guide{position:static;transform:none;padding:12px 15px}
+#autopilot{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 13px;border-radius:13px;background:var(--pane);border:1px solid #9adfff77;color:#d8f4ff;backdrop-filter:blur(10px);font-weight:700;font-size:14px;box-shadow:0 3px 22px #0002}
+#autoRoute{background:#80e1ff;color:#051e2b}
+#autopilot svg{fill:none;stroke:currentColor;stroke-linecap:round;width:22px;height:22px;stroke-width:1.8;color:#8adcff}
+#autopilot[aria-pressed=true]{color:#051e2b;background:#80e1ff;border-color:#c3f5ff}
+#autopilot[aria-pressed=true] svg{color:inherit}
+#autopilot[aria-pressed=true] kbd{display:none}
+#autopilot[aria-pressed=true]:after{content:'×';font-size:19px;line-height:1}
+#message{z-index:2;max-width:94%;text-align:center;white-space:normal;pointer-events:none}
+@media(max-width:1150px) and (min-width:761px){#guidance:has(#autopilot:not([hidden])){top:88px}}
+@media(pointer:coarse),(max-width:760px){#autopilot kbd{display:none}#guide,#autopilot{font-size:12px;padding:10px;gap:5px}#guide b{margin-right:7px}}
+@media(max-width:370px){#guidance{flex-direction:column}#message{top:35%}}
+@media(max-height:540px) and (min-width:500px){#guidance:has(#autopilot:not([hidden])){top:65px}#message{top:35%}}
+@media(max-width:650px){#atlas .actions:has(#autoRoute:not([hidden])){gap:5px}#atlas #autoRoute,#atlas .actions:has(#autoRoute:not([hidden])) button{font-size:13px;padding:11px 6px}}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud"><div id="where"><div id="area"></div><div id="street"></div><div id="grade" title="Elevation above Hong Kong Principal Datum and road grade"></div></div>
@@ -143,7 +158,8 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 <div class="refNav"><button id="prevPhoto" aria-label="Previous road">‹</button><span id="refIndex"></span><button id="nextPhoto" aria-label="Next road">›</button><button id="closePhoto" aria-label="Close photo guide">×</button></div>
 <strong id="refSpot"></strong><div id="refNote"></div>
 <a id="compareRoad">Compare views</a><a id="refSource" target="_blank" rel="noopener noreferrer">View source photo ↗</a></section>
-<div id="message" hidden></div><div id="guide" hidden></div></div>
+<div id="message" hidden></div><div id="guidance"><div id="guide" hidden></div>
+<button id="autopilot" hidden aria-pressed="false" aria-label="Autopilot" aria-keyshortcuts="G"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.4"/><path d="M3 10q9-3 18 0M3 11q8 1 8 10m10-10q-8 1-8 10"/><circle cx="12" cy="12" r="1.4"/></svg><span id="autoLabel" aria-live="polite">Autopilot</span><kbd>G</kbd></button></div></div>
 <section id="garage" hidden aria-label="Garage">
  <div class="garageTitle"><div class="tag">Garage · 車庫</div><h1 id="carName"></h1><p id="carInfo"></p></div>
  <button class="ic close" aria-label="Close garage"></button>
@@ -169,7 +185,7 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 <div id="atlas" class="overlay" hidden><aside><div class="tag">香港 · Hong Kong</div><h1>Street map</h1>
 <input autocomplete="off" id="search" placeholder="Place, district or street · 搜尋" aria-label="Search places and streets"><div id="regions"><button id="hkTab">HK Island</button><button id="klTab">Kowloon</button><button id="ntTab">New Territories</button><button id="poiTab">Places</button><button id="tunnelTab">Tunnels</button><button id="photoTab">Photos</button></div><div id="results"></div>
 <div id="details"><div id="target">Free drive</div><a id="compareSelection" hidden>Compare views</a><a id="photoLink" hidden target="_blank" rel="noopener noreferrer">View source photo ↗</a><p id="info">Tap a road to plan a route or move your car. Drag to pan.</p></div>
-<div class="actions"><button class="act primary" id="nav" disabled>Set route</button><button class="act" id="jump" disabled>Start here</button><button class="act" id="clear" hidden>Clear route</button></div></aside>
+<div class="actions"><button class="act primary" id="nav" disabled>Set route</button><button class="act" id="autoRoute" hidden disabled>Autopilot</button><button class="act" id="jump" disabled>Start here</button><button class="act" id="clear" hidden>Clear route</button></div></aside>
 <div id="mapstage"><canvas id="big"></canvas><button class="ic close" aria-label="Close"></button><div id="zoom"><button id="minus" class="ic" aria-label="Zoom out">−</button><button id="plus" class="ic" aria-label="Zoom in">+</button><button id="overview" class="ic" aria-label="All Hong Kong" title="All Hong Kong">HK</button><button id="center" class="ic" aria-label="Find car"></button></div></div></div>
 <div id="cover"><div class="tag">香港 · Hong Kong</div><h1>Hong Kong Drive</h1><div id="bar"><i></i></div><div id="load">Loading streets…</div></div>
 <script>window.onerror=function(m){document.getElementById('load').textContent=String(m).slice(0,160)}</script>

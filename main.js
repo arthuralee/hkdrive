@@ -1,3 +1,4 @@
+import {autopilot} from './autopilot.js'
 import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
 import {surveyStream} from './survey-stream.js'
@@ -82,7 +83,9 @@ async function main(){
   const saved=localStorage.getItem('hk-level')
   if(saved!==null&&Number.isFinite(+saved))level=clamp(+saved,.01,1)
  }catch{}
+ let auto
  const touch=touchDrive($('steerPad'),$('steerKnob'),document.querySelectorAll('[data-key]'),()=>{
+  auto?.cancel('Manual control')
   if(!sound||ctx?.state!=='running')startAudio()
  })
  function clearInput(){keys.clear();pointer=null;touch.reset()}
@@ -296,6 +299,7 @@ async function main(){
  let hero=getModel(initial),dirty=false
  scene.add(hero)
  function strike(speed,point,type){
+  if(speed>3)auto.cancel('Impact · Take control')
   if(type!=='vehicle'&&type!=='solid')crash(speed+2)
   if(dent(hero,player.spec,point,speed)){
    dirty=true
@@ -306,6 +310,7 @@ async function main(){
  player.onImpact=strike
  await step('Starting traffic…')
  const contact=contactWorld(scene,hero,median,{onStrike:strike,exterior:world})
+ auto=autopilot(net,player,tell,q=>contact.blocked({spec:player.spec,e:q.e},q.x,q.z,q.ang,!!q.e.r.tunnel))
  const trafficSim=traffic(scene,net,player,median,contact,data.busStops),walk=pedestrians(world,data)
  const slider=$('traffic')
  let savedTraffic
@@ -342,6 +347,7 @@ async function main(){
    Object.assign(test,net.pose(near.e,near.t,net.lane(near.e,Math.floor((near.e.r.lanes-1)/2),near.t)))
    if(!free()){contact.setPlayer(hero);return false}
   }
+  auto.cancel()
   scene.remove(hero);hero=model;scene.add(hero)
   Object.assign(player,test)
   scenic=null;view=0;hero.visible=true
@@ -367,6 +373,7 @@ async function main(){
  }
  function warp(n){
   if(!n)return
+  auto.cancel()
   let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2),n.t))
   Object.assign(player,p,{flight:null,viewGrade:null,v:0,side:0,spin:0,vx:0,vz:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
 
@@ -387,7 +394,21 @@ async function main(){
  }
  function cam(){scenic=null;photoAngle=null;view=(view+1)%3;look=orbit=0;yaw=player.ang;tell(['Chase camera',player.spec.len>6?'Cab camera':'Bonnet camera','High chase camera'][view])}
  function reset(){warp(atLevel(net,player,near.e,net.driveable(player.x,player.z,near.e))||near);change('');tell('Back on the road')}
- ui=createUI(data,net,player,warp,change,cameraStops)
+ function toggleAutopilot(){
+  if(sceneMode||player.spec.id!=='ev')return
+  if(auto.active){auto.cancel('Manual control');return}
+  if(!ui.goal){ui.open();return}
+  if(!ui.route){tell('Waiting for GPS route');return}
+  if(auto.engage(near,ui.goal,ui.route)){
+   scenic=photoAngle=null
+   $('reference').hidden=true
+   $('hint').style.opacity='0'
+   if(!muted)startAudio()
+   tell('Autopilot on · Steer or use a pedal to take over')
+  }
+ }
+ ui=createUI(data,net,player,warp,change,cameraStops,auto)
+ $('autopilot').onclick=toggleAutopilot
  warp(spawn);soundIcon(false)
  if(query.has('time'))lighting(query.get('time'))
  rain(query.has('weather')?query.get('weather')==='rain':!!player.rain)
@@ -412,8 +433,8 @@ async function main(){
   if(e.code==='KeyM'){if(!e.repeat)sceneMode==='atlas'?change(''):ui.open();return}
   if(sceneMode)return
   let k=remap[e.code]||e.code
-  if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(k)){e.preventDefault();if(!e.repeat&&!muted&&(!sound||ctx?.state!=='running'))startAudio();keys.add(k)}
-  if(!e.repeat)({KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:()=>{startAudio();if(sound)stage?.honk(true)}})[k]?.()
+  if(['KeyW','KeyA','KeyS','KeyD','Space'].includes(k)){e.preventDefault();auto.cancel('Manual control');if(!e.repeat&&!muted&&(!sound||ctx?.state!=='running'))startAudio();keys.add(k)}
+  if(!e.repeat)({KeyG:toggleAutopilot,KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:()=>{startAudio();if(sound)stage?.honk(true)}})[k]?.()
  })
  addEventListener('keyup',e=>{keys.delete(remap[e.code]||e.code);if(e.code==='KeyH')stage?.honk(false)})
  addEventListener('blur',()=>{stage?.honk(false);clearInput();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
@@ -423,10 +444,20 @@ async function main(){
  $('view').onpointerup=$('view').onpointercancel=()=>pointer=null
  const down=k=>+(keys.has(k)||touch.pressed(k))
  function physics(dt){
-  const p=player,s=down('KeyS'),hand=down('Space')
+  const p=player,hand=down('Space')
   const keysSteer=down('KeyD')-down('KeyA')
-  const steer=keysSteer||touch.steer
-  const w=down('KeyW')*cornerThrottle(p.v,keysSteer?0:touch.travel)
+  let steer=keysSteer||touch.steer,s=down('KeyS')
+  let w=down('KeyW')*cornerThrottle(p.v,keysSteer?0:touch.travel)
+  if(auto.active){
+   if(steer||s||w||hand)auto.cancel('Manual control')
+   else{
+    const cmd=auto.command(dt,sim,trafficSim.cars)
+    if(cmd){
+     steer=cmd.steer;w=cmd.w;s=cmd.s
+     if(cmd.arrived)ui.arrive()
+    }
+   }
+  }
   if(w||s){scenic=null;photoAngle=null}
   if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
   const prev=advance(p,dt,steer,w,s,hand,!keysSteer&&!!touch.steer)
@@ -497,7 +528,7 @@ async function main(){
    const residual=p.patches[i<4?i:2+i%2]-p.lift+(p.pitch+p.bodyPitch)*w.position.z-(p.roll+p.bodyRoll)*w.position.x
    w.position.y=spec.radius+(p.flight?.air?-Math.min(.09,p.flight.y-p.flight.ground):clamp(residual+(p.flight?.compression||0),-.12,.125))
    if(i<2)w.rotation.y=-frontWheelAngle(p,w.position.x)})
-  hero.userData.brake.emissiveIntensity=down('KeyS')||down('Space')?2.7:.66
+  hero.userData.brake.emissiveIntensity=auto.braking||down('KeyS')||down('Space')?2.7:.66
   // Low ceilings constrain the boom, never the selected camera mode.
   const cab=view===1
   let a=(cab?p.ang:yaw)+orbit
@@ -601,6 +632,7 @@ async function main(){
    else if(slow<0)slow++
    const start=now
    meter?.begin(start)
+   if(auto.active)auto.plan()
    sim+=dt;let n=Math.ceil(dt*75)
    for(let j=0;j<n;j++)physics(dt/n)
    meter?.mark()

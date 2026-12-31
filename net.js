@@ -209,7 +209,7 @@ export function network(data,raw=false,lanes=true){
   do{step=job.next()}while(!step.done)
   return step.value
  }
- function* routeSteps(start,dest){
+ function* routeSteps(start,dest,forwardOnly=false){
   let visits=0
   if(!start||!dest)return null
   let heap=[],dist=new Map,prev=new Map;
@@ -225,7 +225,7 @@ export function network(data,raw=false,lanes=true){
    initial={...initial,len,dx,dz,ang}
   }
   push(initial,start.e.len-start.t,null);
-  if(!start.e.r.one){let q=start.e.b.out.find(q=>q.b===start.e.a);if(q)push(q,start.t,null)}
+  if(!forwardOnly&&!start.e.r.one){let q=start.e.b.out.find(q=>q.b===start.e.a);if(q)push(q,start.t,null)}
   while(heap.length){
    if(++visits%64===0)yield
    const {e,d}=heap[0],last=heap.pop()
