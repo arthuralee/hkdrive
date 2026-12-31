@@ -1,3 +1,4 @@
+import {guidance} from './navigation.js'
 import {compact} from './mobile-profile.js'
 import {destinations,badge,categories} from './sights.js'
 import {tunnelStarts} from './tunnel-starts.js'
@@ -136,6 +137,7 @@ function basemap(data){
 }
 export function createUI(data,net,player,warp,change,stops){
  const base=basemap(data),mini=$('radar').getContext('2d'),big=$('big').getContext('2d'),map=$('atlas')
+ const guide=guidance(net)
  let selected=null,preview=null,goal=null,route=null,near=null,zoom=.56,mx=0,mz=0,ref=0,km=-1,dialTop=0,label='',lastCalc=0
  const sights=destinations(net),hits=[]
  const overviewLabels=places.filter(p=>territoryLabels.has(p[0]))
@@ -196,7 +198,16 @@ export function createUI(data,net,player,warp,change,stops){
   const named=base(c,w,h,x,z,scale,full)
   let path=full?preview:route,dest=full?selected:goal
   if(path){
-   c.beginPath();for(let p of path.points)c.lineTo(p.x,p.z)
+   c.beginPath()
+   // Canvas still tessellates offscreen polyline segments before clipping.
+   const radius=full?Infinity:Math.hypot(w,h)/(2*scale)+18
+   let outside=false
+   for(const p of path.points){
+    const far=Math.abs(p.x-x)>radius||Math.abs(p.z-z)>radius
+    if(outside&&far)c.moveTo(p.x,p.z)
+    else c.lineTo(p.x,p.z)
+    outside=far
+   }
    c.lineJoin=c.lineCap='round';c.lineWidth=(full?10:18)/scale;c.strokeStyle='#5b4619';c.stroke()
    c.lineWidth=(full?6:12)/scale;c.strokeStyle=Y;c.stroke()
   }
@@ -396,6 +407,15 @@ export function createUI(data,net,player,warp,change,stops){
   }drag=null
  }
  big.canvas.onpointercancel=()=>drag=null;window.addEventListener('resize',redraw)
+ function stepNavigation(n,time){
+  near=n
+  const refresh=goal&&time-lastCalc>.5
+  if(refresh){
+   lastCalc=time
+   if(Math.hypot(player.x-goal.x,player.z-goal.z)<15){goal=null;tell('Destination reached')}
+  }
+  route=guide(near,goal,route,refresh)
+ }
  function update(n,time){
   if(Math.abs(player.v)>1.5&&!$('reference').hidden)$('reference').hidden=true
   near=n;let v=Math.round(Math.abs(player.v)*3.6)
@@ -416,11 +436,6 @@ export function createUI(data,net,player,warp,change,stops){
   let wrong=r?.one&&player.v>2&&Math.cos(player.ang-n.e.ang)<-.68
   const loc=wrong?'Wrong way · 逆線行車':district(player,r)
   if($('area').textContent!==loc){$('area').textContent=loc;$('area').style.color=wrong?'#ff735a':''}
-  if(goal&&time-lastCalc>.5){
-   lastCalc=time
-   if(Math.hypot(player.x-goal.x,player.z-goal.z)<15){goal=route=null;tell('Destination reached')}
-   else route=plan(goal)
-  }
   $('guide').hidden=!goal
   if(goal){
    let a=route?.path,dir='Continue',meters=0
@@ -433,5 +448,5 @@ export function createUI(data,net,player,warp,change,stops){
   }
   if(time-ref>.065||time===0){ref=time;draw(mini,512,512,player.x,player.z,player.ang,1.9-.012*Math.min(65,v),false)}
  }
- return {open,update,showPhoto,navigate(end){goal=end;route=plan(end);update(near,0)}}
+ return {open,update,stepNavigation,showPhoto,navigate(end){goal=end;route=plan(end);update(near,0)}}
 }

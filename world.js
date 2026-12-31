@@ -132,29 +132,33 @@ export function surface(scene,data,net,pilotLighting){
  const base=new Map(data.chunks.map(c=>[c[0]/200+c[1]*5,c]))
  hills(data,mats[1],mats[2].map)
  const globalFootways=net?null:footwayIndex(data),edgeMaterial=footwayMaterial()
+ const crossings=net&&footwayIndex({roads:[],paint:data.paint}).crossingsAt
  const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  const visible=compact?435:535,retain=compact?565:850
- function build(chunk){
+ function* build(chunk){
   const [x,z]=chunk,g=new T.Group
   const roads=net?[...new Set(net.around(x+100,z+100,4).map(e=>e.r))]:data.roads
-  const footways=globalFootways||footwayIndex({roads,paint:data.paint})
+  const footways=globalFootways||footwayIndex({roads},crossings)
+  yield
   const openings=ramps?.intersects(x,z,200)?ramps:null
   const [,,s,a,gr]=roundedFootwayCorners(chunk,openings,footways)
   const nearby=portals.filter(({p,length,half})=>p.x>x-length-half&&p.x<x+200+length+half&&p.z>z-length-half&&p.z<z+200+length+half)
   const layout=a.length?(globalLayout||roadLayout(roads))(x,z):null
+  yield
   const asphalt=layout?mats[0].clone():mats[0]
   if(layout)roadSurface(asphalt,{layout,x,z})
   const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
   if(pilotLighting)for(const material of materials)pilotLighting.decorateGround(material,data.storePilot&&material===materials[1])
   const footway=footwayTile(footways,x,z,openings,materials[3])
-  for(const poly of s)for(const [i,ring] of poly.entries())footway.ring(ring,i>0)
+  for(const poly of s)for(const [i,ring] of poly.entries())yield* footway.ringSteps(ring,i>0)
   if(layout)g.userData.roadLayout={layout,asphalt}
   if(nearby.length)g.userData.portalMaterials=materials
   for(const [kind,list] of [a,s,gr].entries()){
    if(!list.length)continue
    const pos=[],uv=[],idx=[]
    const y=[0,.135,.145][kind],scale=[7,5,6][kind]
+   let work=0
    for(const poly of list){
     const holes=[],coords=[]
     for(const ring of poly){
@@ -163,6 +167,7 @@ export function surface(scene,data,net,pilotLighting){
     }
     const triangles=earcut(coords,holes)
     for(let i=0;i<triangles.length;i+=3){
+     if(++work%48===0)yield
      const points=triangles.slice(i,i+3).map(index=>[coords[index*2],y,coords[index*2+1]])
      function emit(piece){
       const start=pos.length/3
@@ -177,17 +182,24 @@ export function surface(scene,data,net,pilotLighting){
      else drape(points)
     }
    }
+   yield
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
    // These draped faces are the four wheels' support surface. All three
    // heights are below the smallest tyre radius. A chassis scraping one
    // on a crest must not turn a road triangle into a vertical wall.
    let mesh=new T.Mesh(geom,materials[kind]);mesh.name=['Road','Sidewalk','Grass'][kind];mesh.receiveShadow=true;g.add(mesh)
   }
+  yield
   footway.addTo(g)
   scene.add(g);return g
  }
+ // A partial tile is invisible until all three surfaces and kerbs are ready.
+ // Keep a single job alive across queue reprioritisation. No GPU resources
+ // are allocated for discarded jobs because they never enter the scene.
  const queue=[]
- function update(x,z,budget=Infinity){
+ let pending
+ function update(x,z,budget=Infinity,ms=budget===Infinity?Infinity:1.35){
+  const deadline=performance.now()+ms
   if(Math.hypot(x-lastX,z-lastZ)>=12){
    lastX=x;lastZ=z
    queue.length=0
@@ -211,13 +223,28 @@ export function surface(scene,data,net,pilotLighting){
     }
    }
    queue.sort((a,b)=>a.d-b.d)
+   if(pending){
+    const i=queue.findIndex(tile=>tile.key===pending.key)
+    if(i<0||i>0&&queue[0].d<300){pending.job.return();pending=null}
+    else queue.unshift(...queue.splice(i,1))
+   }
   }
   while(queue.length && (budget>0||queue[0].d<300)){
-   const {key,x,z}=queue.shift()
-   const chunk=data.regionalChunk?.(x,z)||base.get(key)
-   if(!chunk)continue
-   built.set(key,{x,z,group:build(chunk)})
-   budget--
+   const {key,x,z,d}=queue[0]
+   const urgent=d<300
+   if(!urgent&&performance.now()>=deadline)return
+   if(!pending){
+    const chunk=data.regionalChunk?.(x,z)||base.get(key)
+    if(!chunk){queue.shift();continue}
+    pending={key,job:build(chunk)}
+   }
+   let step
+   do{
+    step=pending.job.next()
+    if(!step.done&&!urgent&&performance.now()>=deadline)return
+   }while(!step.done)
+   built.set(key,{x,z,group:step.value})
+   pending=null;queue.shift();budget--
   }
  }
  return update

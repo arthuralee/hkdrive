@@ -204,6 +204,13 @@ export function network(data,raw=false,lanes=true){
   return e.options=out
  }
  function route(start,dest){
+  const job=routeSteps(start,dest)
+  let step
+  do{step=job.next()}while(!step.done)
+  return step.value
+ }
+ function* routeSteps(start,dest){
+  let visits=0
   if(!start||!dest)return null
   let heap=[],dist=new Map,prev=new Map;
   function push(e,d,p){
@@ -220,6 +227,7 @@ export function network(data,raw=false,lanes=true){
   push(initial,start.e.len-start.t,null);
   if(!start.e.r.one){let q=start.e.b.out.find(q=>q.b===start.e.a);if(q)push(q,start.t,null)}
   while(heap.length){
+   if(++visits%64===0)yield
    const {e,d}=heap[0],last=heap.pop()
    if(heap.length){let i=0;while(2*i+1<heap.length){
     let j=2*i+1;if(j+1<heap.length&&heap[j+1].f<heap[j].f)j++
@@ -267,7 +275,7 @@ export function network(data,raw=false,lanes=true){
  function pose(e,t,off=lane(e,0,t)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- const net={regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,pose,lane}
+ const net={regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,routeSteps,pose,lane}
  fitRamps(net)
  registerNetwork(data,net)
  return net

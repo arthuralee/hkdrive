@@ -40,6 +40,21 @@ Run `npm run test:city` to check building dimensions, wet-road handling, shop ma
 
 Run `node steering-check.mjs` to measure outside tyre paths at full lock. Use `node contact-check.mjs` to test streaming transitions and contact behaviour. After building, `node photo-check.mjs --packed --scene --taxi --stream` samples scenery loading across Causeway Bay, Central and Mong Kok. It measures CPU time in a geometry-only test and excludes display, physics and GPU workloads.
 
+Use `?perf=1` while driving to see the previous second’s 95th percentile frame interval, session maximum and spike count. The CPU breakdown is from the sampled frame. Large spikes also log the vehicle position and CPU timings in the console. The scenery queue shares a soft deadline. Nearby safety-critical geometry can exceed it. Check scheduling and GPS progress with `node stream-budget-check.mjs` and `node navigation-check.mjs`.
+
+### Random route audit
+
+The [sample report](dist/route-audit.html) contains five journeys. To repeat it from the repository root on Linux with Node 24 and Mesa, run these steps individually.
+
+```sh
+node build.mjs
+node regional-route-check.mjs ../routes.json --random --seed=41 --count=5 --min-km=5
+npm ci --prefix capture
+ROUTES=../routes.json FRAMES=5 node capture/pilot.mjs after
+```
+
+A nonzero exit with flagged checks is expected when the trace finds potential conflicts. Use the resulting JSON for the capture step. Change the seed for other routes. The minimum separation is straight-line distance between endpoints. The trace checks the GPS lane at intervals of at most one metre. The capture step groups nearby warnings, prioritizes those locations, then samples portals, flyover transitions and open stretches within the frame limit. Review `../route-captures/overview-1.jpg` first, then inspect individual views in `dist/route-audit.html`. These are independent scenes, so use a live drive to check motion and loading.
+
 ## Harbour route regression tests
 
 Open **Harbour drives** from the pause menu or use `?review=1`. Choose a route to start with GPS guidance. For a direct link, use `?journey=8` for Kennedy Town to Mong Kok or replace 8 with any number from 1 through 20.

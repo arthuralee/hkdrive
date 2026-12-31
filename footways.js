@@ -27,7 +27,7 @@ function grid(){
  return {add,at:(x,z)=>buckets.get(cell(x,z))||[]}
 }
 
-export function footwayIndex(data){
+export function footwayIndex(data,crossingsAt){
  const roads=grid(),crossings=grid()
  for(const road of data.roads){
   if(road.tunnel||road.deck)continue
@@ -65,7 +65,7 @@ export function footwayIndex(data){
    return Math.hypot(rx-road.dx*t,rz-road.dz*t)<road.half-.28
   })
  }
- return {roadAt,hasRoad,crossingsAt:crossings.at}
+ return {roadAt,hasRoad,crossingsAt:crossingsAt||crossings.at}
 }
 
 function canvasFor(draw){
@@ -322,11 +322,12 @@ export function footwayTile(index,x,z,openings,material){
   if(wall)finish(points)
   else drapePolygon(points,finish)
  }
- function ring(ring,hole){
+ function* ringSteps(ring,hole){
   if(ring.length<3)return
   const inward=Math.sign(ringArea(ring))*(hole?-1:1)
   let distance=0
   for(let i=0;i<ring.length;i++){
+   if(i%8===0)yield
    const [ax,az]=ring[i],[bx,bz]=ring[(i+1)%ring.length]
    const length=Math.hypot(bx-ax,bz-az)
    if(length<.025)continue
@@ -492,5 +493,8 @@ export function footwayTile(index,x,z,openings,material){
   mesh.receiveShadow=true
   group.add(mesh)
  }
- return {ring,pavement,addTo}
+ function ring(points,hole){
+  for(const _ of ringSteps(points,hole)){} // synchronous geometry audits
+ }
+ return {ring,ringSteps,pavement,addTo}
 }

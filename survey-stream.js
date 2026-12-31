@@ -101,7 +101,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,ch
  function remove(b,entry){
   release(entry.group)
   city.replaceBuilding(b,false);active.delete(b)
-  stats.active=active.size;stats.evicted++;changed()
+  stats.active=active.size;stats.evicted++;changed(entry.a)
  }
  function loadDirectory(key,refresh=false){
   if(loading.has(key)||loading.size>=2)return
@@ -132,7 +132,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,ch
   const {b}=a,{signal}=c,{id,key}=entry
   try{
    let model
-   if(entry.local){
+   if(entry.local&&!request){
     const r=await fetch('pilot-data/local/'+id+'.bin',{signal})
     if(!r.ok)throw Error('Missing local model')
     model=parse(new Map(Object.entries(unzipSync(new Uint8Array(await r.arrayBuffer())))),id)
@@ -149,7 +149,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,ch
     return
    }
    if(victim&&active.has(victim.a.b))remove(victim.a.b,victim)
-   world.add(group);active.set(b,{a,group,id});stats.active=active.size;stats.installed++;changed()
+   world.add(group);active.set(b,{a,group,id});stats.active=active.size;stats.installed++;changed(a)
   }catch(e){
    if(!signal.aborted){
     failed.add(id);stats.failed++

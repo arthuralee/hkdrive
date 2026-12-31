@@ -5,6 +5,8 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
 import {surface} from './mesa.mjs'
 import {regionalPhotos} from '../regional-photos.js'
+import {routeFrames,writeReport} from './routes.mjs'
+const audit=process.env.ROUTES&&JSON.parse(readFileSync(process.env.ROUTES))
 const street=process.env.STREET==='1'
 const lighting=street||process.env.LIGHT==='1'
 const suite=street?'street-views':'light-views'
@@ -40,7 +42,7 @@ Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
  location:{search:lighting?'?review=roads'+(mobile?'&mobile=1':''):retail?'?review=roads&shops='+(pass==='before'?0:1)+(mobile?'&mobile=1':''):'?review=roads'+({before:'&pilot=0',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
  fetch:async url=>new Response(readFileSync(url))})
-const folder=lighting?'../'+suite+'/'+(mobile?'mobile-':'')+pass:retail?'../shop-views/'+(mobile?'mobile-':'')+pass:(wide?'../city-views/':'../pilot-views/')+pass
+const folder=audit?'../../route-captures':lighting?'../'+suite+'/'+(mobile?'mobile-':'')+pass:retail?'../shop-views/'+(mobile?'mobile-':'')+pass:(wide?'../city-views/':'../pilot-views/')+pass
 mkdirSync(folder,{recursive:true})
 globalThis.batch={
  current:()=>31,failed(){process.exitCode=1},
@@ -48,13 +50,14 @@ globalThis.batch={
   const rows=JSON.parse(readFileSync('road-photos/index.json'))
   if(wide||lighting)rows.push(...regionalPhotos)
   const stats=[]
-  for(const [i,row] of views.entries()){
+  const frames=audit?routeFrames(batch.net,audit,Number(process.env.FRAMES||5)):views
+  for(const [i,row] of frames.entries()){
    if(process.argv.length>3&&!process.argv.slice(3).includes(String(row.id)))continue
    const ref=(row.ref??row.id)-1,reference=rows[ref]
-   const pose=reference?stops[ref]:batch.net.nearest(row.x,row.z,row.heading*Math.PI/180,e=>!e.r.tunnel&&(row.way?row.way===e.r.id:!e.r.deck))
+   const pose=row.pose??(reference?stops[ref]:batch.net.nearest(row.x,row.z,row.heading*Math.PI/180,e=>!e.r.tunnel&&(row.way?row.way===e.r.id:!e.r.deck)))
    const stop=reference?pose:{...pose,profile:{id:'pilot-'+row.id,heading:row.heading}}
-   const width=lighting?(mobile?720:960):reference?Math.round(800*Math.min(1,reference.width/reference.height)):retail?mobile?780:1120:880
-   const height=lighting?(mobile?405:540):reference?Math.round(800*Math.min(1,reference.height/reference.width)):retail?mobile?440:630:504
+   const width=audit?576:lighting?(mobile?720:960):reference?Math.round(800*Math.min(1,reference.width/reference.height)):retail?mobile?780:1120:880
+   const height=audit?324:lighting?(mobile?405:540):reference?Math.round(800*Math.min(1,reference.height/reference.width)):retail?mobile?440:630:504
    const view=reference?cameraFor(reference,stop.profile):{heading:row.heading,pitch:row.pitch??1,rain:!!row.rain,elevation:lighting?2.25:retail?1.65:3.4,fov:row.fov??59,time:row.time??'day'}
    if(batch.survey){
     batch.survey.update(pose.x,pose.z)
@@ -65,8 +68,9 @@ globalThis.batch={
     await batch.stream.settled(pose.x,pose.z)
     console.log('Local survey models',batch.stream.stats)
    }
-   if(lighting||retail){batch.city.update(pose.x,pose.z,Infinity);await batch.city.shopReady?.()}
-   take(stop,view,{width,height})
+   if(audit||lighting||retail){batch.city.update(pose.x,pose.z,Infinity);await batch.city.shopReady?.()}
+   if(audit)batch.chase(pose,{width,height})
+   else take(stop,view,{width,height})
    const info=batch.stats()
    const rec={id:row.id,x:pose.x,z:pose.z,way:pose.e.r.id,road:pose.e.r.en,...info}
    if(street){
@@ -98,6 +102,7 @@ globalThis.batch={
    writeFileSync(folder+'/'+row.id+'.webp',bytes)
    console.log(i+1,row.id,width,height,bytes.length,Math.round(process.memoryUsage().rss/1e6))
   }
+  if(audit)await writeReport(audit,frames,folder)
  }
 }
 // Replace only the interactive controls and gallery sink. main.js drives
@@ -105,7 +110,12 @@ globalThis.batch={
 registerHooks({load(url,context,next){
  if(url.endsWith('/main.js')){
   const loaded=next(url,context)
-  return {...loaded,source:String(loaded.source).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const streamed=','const streamed=globalThis.batch.stream=').replace('const trafficSim=traffic(','const trafficSim=globalThis.batch.traffic=traffic(').replace('const city=buildCity','const city=globalThis.batch.city=buildCity').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.redraw=()=>renderCrossing(renderer,scene,camera,world);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
+  return {...loaded,source:String(loaded.source).replace('return (await gallery).connect',`
+   globalThis.batch.chase=(p,size)=>{
+    streets(p.x,p.z,0,Infinity);paint?.(p.x,p.z,Infinity)
+    capture(p,size)
+   }
+   return (await gallery).connect`).replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const streamed=','const streamed=globalThis.batch.stream=').replace('const trafficSim=traffic(','const trafficSim=globalThis.batch.traffic=traffic(').replace('const city=buildCity','const city=globalThis.batch.city=buildCity').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.redraw=()=>renderCrossing(renderer,scene,camera,world);globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
  }
  const mock=url.endsWith('/road-review.js')?'export const startReview=()=>globalThis.batch':
  url.endsWith('/ui.js')?'export const $=id=>document.getElementById(id),soundIcon=()=>{},tell=()=>{},createUI=()=>({showPhoto(){},update(){}})':

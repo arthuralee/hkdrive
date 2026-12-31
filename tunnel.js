@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {boreHeight} from './bore.js'
-import {aberdeenTubes} from './aberdeen-render.js'
+import {aberdeenTubes,tubeSteps} from './aberdeen-render.js'
 import {tuenMunCutting} from './tuen-mun-portal.js'
 
 // The road's XZ survey stays in the navigation network. Hide the surface layer
@@ -17,39 +17,62 @@ function regionalTubes(scene,data,net,hillside){
   ways.push(road)
   for(const p of road.portals)ends.push(road.p.at(p.end?-1:0))
  }
- let x=Infinity,z=Infinity
- return (player,active)=>{
+ // Build connected bores off-scene. Keep the same completed geometry for
+ // gameplay, warps and audits, even when preparation spans many frames.
+ function* prepare(id,ways){
+  const roads=new Set(ways)
+  let n=0
+  for(const r of ways)for(const [a,b] of r.p){
+   for(const e of net.around(a,b))if(!e.r.tunnel)roads.add(e.r)
+   if(++n%8===0)yield
+  }
+  const built=yield* tubeSteps(new T.Group(),{roads:[...roads]})
+  const bore=built.get(id)
+  bore.cuttingMouths=cutting&&new Set(bore.portals.filter(end=>cutting.hasMouth(end)))
+  for(const mouth of bore.mouths.children){
+   if(cutting?.hasMouth(mouth.position))mouth.visible=false
+  }
+  scene.add(bore.tube,bore.mouths)
+  hillside.set(id,bore)
+  loaded.add(id)
+ }
+ const pending=new Map()
+ let x=Infinity,z=Infinity,queue=[]
+ return (player,active,ms)=>{
   cutting?.update(scene,player)
-  if(Math.hypot(x-player.x,z-player.z)<30&&(!active||hillside.has(active)))return
-  x=player.x;z=player.z
-  for(const [id,{ways,ends}] of groups){
-   const range=loaded.has(id)?610:340
-   if(active===id||ends.some(([u,v])=>(x-u)**2+(z-v)**2<range*range)){
-    if(hillside.has(id))continue
-    const roads=new Set(ways)
-    for(const r of ways)for(const [a,b] of r.p){
-     for(const e of net.around(a,b))if(!e.r.tunnel)roads.add(e.r)
+  const deadline=performance.now()+ms
+  if(Math.hypot(x-player.x,z-player.z)>=30||active&&!hillside.has(active)){
+   x=player.x;z=player.z;queue=[]
+   for(const [id,{ways,ends}] of groups){
+    let distance=active===id?0:Infinity
+    for(const [u,v] of ends)distance=Math.min(distance,Math.hypot(x-u,z-v))
+    if(distance<(loaded.has(id)?650:480)){
+     if(!hillside.has(id))queue.push({id,ways,distance})
+     continue
     }
-    const built=aberdeenTubes(scene,{roads:[...roads]})
-    const bore=built.get(id)
-    bore.cuttingMouths=cutting&&new Set(bore.portals.filter(end=>cutting.hasMouth(end)))
-    for(const mouth of bore.mouths.children){
-     if(cutting?.hasMouth(mouth.position))mouth.visible=false
+    pending.get(id)?.return();pending.delete(id)
+    if(loaded.delete(id)){
+     const {tube,mouths}=hillside.get(id)
+     for(const obj of [tube,mouths]){
+      obj.removeFromParent()
+      obj.traverse(m=>{
+       m.geometry?.dispose()
+       m.material?.map?.dispose()
+       m.material?.dispose()
+      })
+     }
+     hillside.delete(id)
     }
-    hillside.set(id,bore)
-    loaded.add(id)
-   }else if(loaded.delete(id)){
-    const {tube,mouths}=hillside.get(id)
-    for(const obj of [tube,mouths]){
-     obj.removeFromParent()
-     obj.traverse(m=>{
-      m.geometry?.dispose()
-      m.material?.map?.dispose()
-      m.material?.dispose()
-     })
-    }
-    hillside.delete(id)
    }
+   queue.sort((a,b)=>b.distance-a.distance)
+  }
+  while(queue.length){
+   const {id,ways,distance}=queue.at(-1)
+   // Complete before the 170 m visibility range, allowing for the 30 m scan interval.
+   if(distance>205&&performance.now()>=deadline)break
+   const job=pending.get(id)??prepare(id,ways)
+   if(job.next().done){pending.delete(id);queue.pop()}
+   else pending.set(id,job)
   }
  }
 }
@@ -211,10 +234,10 @@ export function buildCrossing(scene,data,net){
   }
  }
  const harbourEnds=[{x:1092,z:1119,dx:0,dz:1},{x:1344,z:2891,dx:0,dz:-1}]
- function update(p,n,world,traffic){
+ function update(p,n,world,traffic,ms=Infinity){
   const under=!!n?.e.r.tunnel
   const active=n?.e.r.bore
-  stream?.(p,active)
+  stream?.(p,active,ms)
   const selected=hillside.get(active)
   const core=selected?.restored||under&&!active&&p.z>1119&&p.z<2891
   let nearest=null,range=Infinity

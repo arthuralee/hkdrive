@@ -44,13 +44,19 @@ export const regionalJourneys=[
 ]
 
 export function regionalItinerary(net,index){
- const [from,to]=regionalJourneys[index]
+ const trip=namedItinerary(net,...regionalJourneys[index])
+ if(!trip)throw Error("Unroutable regional journey "+regionalJourneys[index].join(" → "))
+ return trip
+}
+
+export function namedItinerary(net,from,to){
  const find=name=>name==='Cheung Tsing Tunnel'
   ?tunnelStarts(net).find(s=>s.key==='tunnel-23358342')
   :locate(net,regionStarts.find(p=>p[0]===name)??places.find(p=>p[0]===name))
  const start=find(from),end=find(to)
+ if(!start||!end)return null
  const route=net.route(start,end)
- if(!route)throw Error('Unroutable regional journey '+from+' → '+to)
+ if(!route)return null
  let distance=0
  const spans=[]
  for(const [i,e] of route.path.entries()){

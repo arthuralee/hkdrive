@@ -1,3 +1,4 @@
+import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
 import {surveyStream} from './survey-stream.js'
 import {pilotModels} from './pilot-models.js'
@@ -267,7 +268,11 @@ async function main(){
  const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:pilot})
  const streamed=pilot&&!fullSurvey?surveyStream({world,city,net,clearance,buildings:data.buildings,compact:mobile,
   live:!query.has('review')&&query.get('stream')!=='0',
-  changed(){renderer.shadowMap.needsUpdate=true;refreshContact=true}
+  changed(a){
+   renderer.shadowMap.needsUpdate=true
+   // A distant facade swap cannot affect the 35 m contact neighbourhood.
+   if(Math.hypot(Math.max(a.l-player.x,0,player.x-a.r),Math.max(a.f-player.z,0,player.z-a.g))<50)refreshContact=true
+  }
  }):null
  streamed?.update(spawn.x,spawn.z)
  const models=new Map()
@@ -446,7 +451,16 @@ async function main(){
   if(landing>1.6){lastCrash=sim;jolt=Math.max(jolt,Math.min(.13,landing*.015))}
  }
  const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
- function render(dt){
+ const meter=query.get('perf')==='1'?frameMeter():null
+ const stream=sceneryQueue([
+  (x,z,t,ms)=>streets(x,z,t,ms),
+  (x,z,t,ms)=>ground(x,z,1,ms),
+  (x,z,t,ms)=>city.update(x,z,1,ms),
+  (x,z,t,ms)=>viaducts(x,z,ms),
+  (x,z,t,ms)=>regionalSpans(x,z,ms),
+  (x,z,t,ms)=>paint?.(x,z,1,ms)
+ ])
+ function render(dt,frameStart=performance.now()){
   let p=player,speed=Math.abs(p.v)
   stepDebris(dt)
   const spec=p.spec,large=spec.len>6
@@ -454,7 +468,7 @@ async function main(){
   if($('reference').hidden)photoAngle=null
   if(photoAngle!==null)orbit=photoAngle
   else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
-  const under=tunnel(p,near,world,trafficSim)
+  const under=tunnel(p,near,world,trafficSim,dt?1.1:Infinity)
   for(const update of streetscapes)update(p.x,p.z)
   const floor=contactFloor(p.e,p.x,p.z,p.flight)
   p.altitude=seat(hero,p,under)
@@ -504,11 +518,19 @@ async function main(){
    jolt*=Math.exp(-dt*10)
   }
   surveyModels?.update(p.x,p.z)
-  walk(p.x,p.z,sim);streets(p.x,p.z,sim,1.7);const rail=tram(p.x,p.z,sim,trafficSim.density);streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);sky(camera,p,renderer,p.night,under);ground(p.x,p.z,1);green(p.x,p.z);city.update(p.x,p.z,1,1.65)
-  paint?.(p.x,p.z);streamed?.update(p.x,p.z)
+  walk(p.x,p.z,sim)
+  const rail=tram(p.x,p.z,sim,trafficSim.density)
+  streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z)
+  sky(camera,p,renderer,p.night,under);green(p.x,p.z)
+  meter?.mark()
+  ui.stepNavigation?.(near,sim)
+  stream(p.x,p.z,sim,dt,frameStart)
+  streamed?.update(p.x,p.z)
+  meter?.mark()
   if(!scenic||!query.has('review')){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
+  meter?.mark()
   if(!scenic&&!cab&&photoAngle===null){
    eye.set(p.x,p.altitude+Math.max(1.19,spec.height*.71)+p.lift,p.z)
    direction.subVectors(camera.position,eye)
@@ -546,10 +568,13 @@ async function main(){
    const center=g.boundingSphere.center
    m.visible=Math.hypot(center.x+m.position.x-p.x,center.z+m.position.z-p.z)<g.boundingSphere.radius+(group===city?((quality?465:340)+Math.min(500,Math.max(0,(p.altitude-20)*3))):(quality?198:140))
   }
-  if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}renderCrossing(renderer,scene,camera,world)
+  if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}
+  meter?.mark()
+  renderCrossing(renderer,scene,camera,world)
  }
  function frame(now){
-  let dt=clamp((now-previous)*.001,0,.22);previous=now
+  const interval=(now-previous)*.001
+  let dt=clamp(interval,0,.22);previous=now
   if(lost||document.hidden){requestAnimationFrame(frame);return}
   if(sceneMode==='garage')showroom.draw()
   if(!sceneMode){
@@ -557,9 +582,13 @@ async function main(){
     if(++slow>19){autoScale=Math.max(.67,autoScale*.87);slow=-90;resize()}
    }else if(slow>0)slow--
    else if(slow<0)slow++
+   const start=performance.now()
+   meter?.begin(start)
    sim+=dt;let n=Math.ceil(dt*75)
    for(let j=0;j<n;j++)physics(dt/n)
-   render(dt)
+   meter?.mark()
+   render(dt,start)
+   meter?.end(interval,player)
   }
   requestAnimationFrame(frame)
  }

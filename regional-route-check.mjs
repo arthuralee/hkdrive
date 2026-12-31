@@ -7,6 +7,7 @@ import {floorFor,atLevel} from './decks.js'
 import {routePortals} from './regional-portal-check.mjs'
 import {routeCollisionTrace,routeDeckGeometry} from './regional-route-geometry.mjs'
 import {medianSurface} from './medians.js'
+import {randomTrips} from './route-sampler.mjs'
 import {regionalJourneys,regionalItinerary} from './regional-journeys.js'
 
 const read=name=>readFileSync(new URL('dist/'+name,import.meta.url))
@@ -23,7 +24,10 @@ const net=network(data),surface=medianSurface(net,data)
 const selected=process.argv.find(arg=>arg.startsWith('--routes='))?.slice(9).split(',').map(Number)
 if(selected?.some(number=>!regionalJourneys[number-1]))throw Error('Unknown journey number')
 const indices=selected?[...new Set(selected)].map(number=>number-1):regionalJourneys.map((_,index)=>index)
-const trips=indices.map(index=>regionalItinerary(net,index))
+const random=process.argv.includes('--random')
+const arg=(key,fallback)=>Number(process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=')[1]??fallback)
+const settings=random?{seed:arg('seed',41),count:arg('count',5),minKm:arg('min-km',5)}:null
+const trips=random?randomTrips(net,settings):indices.map(index=>regionalItinerary(net,index))
 const stateOnly=process.argv.includes('--state-only')
 const deckAt=stateOnly?null:routeDeckGeometry(data,net,trips)
 const touchPath=deckAt&&!process.argv.includes('--raw-collision-trace')?routeCollisionTrace(net):null
@@ -33,7 +37,7 @@ const round=(number,places=0)=>Number.isFinite(number)?+number.toFixed(places):n
 
 for(const [i,trip] of trips.entries()){
  const {from,to,distance,spans}=trip
- const row={number:indices[i]+1,from,to,metres:round(distance),poses:0,decks:0,tunnel:0,road:0,portals:0,failures:0,links:[],checks:{}}
+ const row={number:random?i+1:indices[i]+1,from,to,metres:round(distance),poses:0,decks:0,tunnel:0,road:0,portals:0,failures:0,links:[],checks:{}}
  report.push(row)
  const links=new Map(),recent=new Map()
  function issue(why,p,actual,err){
@@ -109,5 +113,5 @@ for(const row of report){
  for(const [why,count] of Object.entries(row.checks))totals.checks[why]=(totals.checks[why]||0)+count
 }
 console.log(totals)
-writeFileSync(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||'../regional-routes25.json',JSON.stringify({report,observations,totals,scope:{sampleSpacingMetres:1,seamToleranceMetres:.16,selectedFloorToleranceMetres:1.1,deckPavingToleranceMetres:.24,staticDeckCollisionVehicles:stateOnly?[]:['taxi','bus'],staticDeckCollisionTrace:stateOnly?null:touchPath?'deck lane and eased heading':'GPS lane and span heading'}},null,2)+'\n')
+writeFileSync(process.argv.slice(2).find(arg=>!arg.startsWith('--'))||'../regional-routes25.json',JSON.stringify({report,observations,totals,settings,scope:{sampleSpacingMetres:1,seamToleranceMetres:.16,selectedFloorToleranceMetres:1.1,deckPavingToleranceMetres:.24,staticDeckCollisionVehicles:stateOnly?[]:['taxi','bus'],staticDeckCollisionTrace:stateOnly?null:touchPath?'deck lane and eased heading':'GPS lane and span heading'}},null,2)+'\n')
 if(observations.length)process.exitCode=1

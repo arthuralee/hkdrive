@@ -1,3 +1,4 @@
+import {sceneryQueue} from './stream-budget.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {fleet} from './fleet.js'
 import {keepSouthBuilding} from './match-south.js'
@@ -90,6 +91,11 @@ if(process.argv.includes('--stream')){
   fn()
   ;(stats[k]??=[]).push(performance.now()-before)
  }
+ const stream=sceneryQueue([
+  (x,z,t,ms)=>measure('streets',()=>streets(x,z,0,ms)),
+  (x,z,t,ms)=>measure('buildings',()=>city.update(x,z,1,ms)),
+  (x,z,t,ms)=>measure('ground',()=>ground(x,z,1,ms))
+ ])
  const samples=[]
  for(const [x1,z1,x2,z2] of [[1510,3310,750,3340],[-1300,3110,-1860,3130],[32,-405,-70,-1140]]){
   const length=Math.hypot(x2-x1,z2-z1)
@@ -98,9 +104,8 @@ if(process.argv.includes('--stream')){
    const e=net.nearest(x,z,0,e=>!e.r.tunnel&&!e.r.deck,net.around(x,z))?.e
    if(!e)continue
    const before=performance.now()
-   measure('streets',()=>streets(x,z,0,1.7))
-   measure('buildings',()=>city.update(x,z,1,1.65))
-   measure('other',()=>{ground(x,z,1);green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)})
+   stream(x,z,0,1/60,before)
+   measure('other',()=>{green(x,z);walk(x,z);tram(x,z,0);signs(x,z);viaducts(x,z)})
    measure('contacts',()=>collisions.refresh(x,z,false,false,e,1.25))
    if(t>=50)samples.push(performance.now()-before)
    else for(const k in stats)stats[k].pop()

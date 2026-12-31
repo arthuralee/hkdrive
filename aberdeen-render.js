@@ -7,6 +7,13 @@ import {ConvexHull} from 'three/addons/math/ConvexHull.js'
 
 const portalLabels=new Map(),laneLamps=new Map()
 export function aberdeenTubes(scene,data){
+ const job=tubeSteps(scene,data)
+ let step
+ do{step=job.next()}while(!step.done)
+ return step.value
+}
+export function* tubeSteps(scene,data){
+ let work=0
  const roots=new Map(),material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
  const color=new T.Color(),surface=new Map()
  // Keep tunnel structure clear of street and viaduct travel envelopes.
@@ -15,6 +22,7 @@ export function aberdeenTubes(scene,data){
  for(const r of data.roads){
   if(r.tunnel)continue
   for(let i=1;i<r.p.length;i++){
+   if(++work%128===0)yield
    const [x,z]=r.p[i-1],[ax,az]=r.p[i],length=Math.hypot(ax-x,az-z)
    if(!length)continue
    const dx=(ax-x)/length,dz=(az-z)/length,half=r.w/2+.2
@@ -127,6 +135,7 @@ export function aberdeenTubes(scene,data){
    nearby.get(key).push({road,e,alignment})
    section.volumes=[]
    for(let j=0;j<n;j++){
+    if(++work%6===0)yield
     const a=j*e.len/n,b=(j+1)*e.len/n
     const ring=t=>profile.map(([x,y])=>pt(t,x,y))
     const rings=[ring(a),ring(b)]
@@ -258,6 +267,7 @@ export function aberdeenTubes(scene,data){
   for(const [i,{e,pt,n,volumes}] of sections.entries()){
    const paint=painted[i].pt
    for(let j=0;j<n;j++){
+    if(++work%6===0)yield
     const a=j*e.len/n,b=(j+1)*e.len/n,station=e.s+a,tile=Math.floor(station/96)
     const volume=volumes?.[j]
     function band(u,w,v,y,shade,left=a,right=b,solid=true){
@@ -376,6 +386,7 @@ export function aberdeenTubes(scene,data){
    mesh.userData.exterior=exterior
    mesh.name=String(road.id)
    tube.add(mesh)
+   yield
   }
   for(const portal of portals){
    const nearby=ways.filter(r=>r!==road&&r.bore===road.bore)

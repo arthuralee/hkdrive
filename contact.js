@@ -93,9 +93,16 @@ function* localScene(scene,x,z,y,r,under,exterior){
    sphere.copy(g.boundingSphere).applyMatrix4(o.matrixWorld)
    if(Math.abs(sphere.center.y-y)<=sphere.radius+r&&nearby())meshes.push(o)
   }
-  for(const child of o.children)visit(child)
+  // Snapshot child references before yielding. Streaming can detach or
+  // append siblings during a refresh, so a live child index can skip walls.
+  for(let i=o.children.length-1;i>=0;i--)stack.push(o.children[i])
  }
- visit(scene)
+ const stack=[scene]
+ let scanned=0
+ while(stack.length){
+  visit(stack.pop())
+  if(++scanned%192===0)yield
+ }
  yield
  for(const o of meshes){
   if(!live(o,scene))continue
@@ -181,8 +188,12 @@ export function contactWorld(scene,hero,surface,{onContact,onStrike,exterior}={}
   const distance=Math.hypot(x-lastX,z-lastZ)
   // A warp or a layer change cannot use the previous set for even one tick.
   if(force||tube!==lastTube||distance>18){
-   pending?.job.return()
-   pending=null
+   // An overdue incremental rebuild is still useful when its centre is
+   // nearby. Finish it instead of throwing its work away and starting over.
+   if(force||tube!==lastTube||!pending||Math.hypot(x-pending.x,z-pending.z)>10){
+    pending?.job.return()
+    pending=null
+   }
    budget=Infinity
   }else if(!pending&&distance<10)return
   const deadline=performance.now()+budget

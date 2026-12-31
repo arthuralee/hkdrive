@@ -1361,7 +1361,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
         addresses.set(b,key)
         spans.set(b,{start,end:batch.indices.length})
       }
-      if(++count%3===0) yield;
+      if(++count%2===0) yield;
     }
     const record=active.get(key)||{x:t.x,z:t.z};
     if(batch.tiles.length){
@@ -1407,20 +1407,21 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
       for(const {job} of jobs.values())job.return()
       queue.sort((a,b)=>a.d-b.d)
     }
+    const uninterruptibleDistance=compact?82:105
+    if(ms<=0&&(!queue.length||queue[0].detail||queue[0].d>uninterruptibleDistance))return
     const deadline=performance.now()+ms;
-    const uninterruptibleDistance=compact?100:180
     while(queue.length && (budget-->0 || queue[0].d<immediateDistance)){
       const tile=queue[0];
       do {
         tile.job??=prepareTile(tile,tile.detail);
         while(!tile.job.next().done) {
-          if(tile.d>uninterruptibleDistance && performance.now()>=deadline) return;
+          if((tile.detail||tile.d>uninterruptibleDistance) && performance.now()>=deadline) return;
         }
         tile.job=null;
         tile.detail=true;
       } while(tile.d<detailDistance && !active.get(tile.key).detailed);
       queue.shift();
-      if(queue[0]?.d>uninterruptibleDistance && performance.now()>=deadline) return;
+      if(performance.now()>=deadline) return;
     }
   }
   scene.add(group);group.update(options.x||0,options.z||0,compact?2:22);return group

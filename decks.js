@@ -306,7 +306,7 @@ function deckMaterials(world){
 
 const regionalTileSize=260
 
-function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit,geometryAudit){
+function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=false,slabAudit,geometryAudit){
  const streamed=Boolean(spanGroups)
  const abutments=regional?null:deckAbutments(data,net,joints,roadY,deckFloor)
  const tiles=new Map(),C=new T.Color(),size=regional?regionalTileSize:185
@@ -529,6 +529,7 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
    complete=true
    if(slabAudit)slabAudit(r,i,parts[0],topStart,parts[6],slabStart)
    audit?.span?.(r,i,parts[2],beamStart)
+   if(streamed)yield
   }
  }
  abutments?.finish()
@@ -548,9 +549,19 @@ function bakeDecks(world,data,net,joints,materials,spanGroups,audit,regional=fal
   m.name=['Surface','Soffit','Beam','Abutment','Deck paint',null,'Slab'][i]
   m.userData.solid=i===1||i===2||i===3
   m.userData.deck=true;m.visible=streamed
-  world.add(m);meshes.push(m)
+  meshes.push(m)
+  if(streamed)yield
  }
+ // Never display an asphalt sheet before its supporting walls and rails.
+ for(const m of meshes)world.add(m)
  return meshes
+}
+
+function bakeDecks(...args){
+ const job=deckSteps(...args)
+ let step
+ do{step=job.next()}while(!step.done)
+ return step.value
 }
 
 export function carriageways(world,data,net,audit){
@@ -592,13 +603,25 @@ export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=
   }
   active.delete(owner)
  }
- function build(owner){
+ let current
+ function build(owner,deadline=Infinity){
+  if(current&&current.owner!==owner){current.job.return();current=null}
   materials??=deckMaterials(world)
   joints??=deckJoints(net)
-  active.set(owner,bakeDecks(world,data,net,joints,materials,tiles.get(owner),audit,regional,slabAudit,geometryAudit))
+  current??={owner,job:deckSteps(world,data,net,joints,materials,tiles.get(owner),audit,regional,slabAudit,geometryAudit)}
+  do{
+   const step=current.job.next()
+   if(step.done){
+    active.set(owner,step.value)
+    current=null
+    return true
+   }
+  }while(performance.now()<deadline)
+  return false
  }
- function update(x,z){
+ function update(x,z,ms=Infinity){
   if(!tiles.size)return
+  const deadline=performance.now()+ms
   if(Math.hypot(x-lastX,z-lastZ)>=40){
    lastX=x;lastZ=z
    const nearby=new Map(),retained=new Set()
@@ -614,10 +637,15 @@ export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=
     }
    for(const [owner,meshes] of active)if(!retained.has(owner))remove(owner,meshes)
    pending=[...nearby].sort((a,b)=>b[1]-a[1])
+   if(current){
+    const i=pending.findIndex(([owner])=>owner===current.owner)
+    if(i<0){current.job.return();current=null}
+    else if(pending.at(-1)[1]>=65)pending.push(...pending.splice(i,1))
+   }
    while(pending.length&&pending.at(-1)[1]<65)build(pending.pop()[0])
   }
   // Build distant scenery incrementally while the closest road is already usable.
-  if(pending.length)build(pending.pop()[0])
+  if(pending.length&&performance.now()<deadline&&build(pending.at(-1)[0],deadline))pending.pop()
  }
  // Audit the actual streamed partition, including any spans that cross
  // tile boundaries, once per owner and without retaining the entire city.
@@ -631,6 +659,7 @@ export function regionalDecks(world,data,net,regional=true,audit=null,slabAudit=
   for(const [owner,meshes] of active)remove(owner,meshes)
   if(materials)for(const material of Object.values(materials))material.dispose()
   materials=joints=null
+  current?.job.return();current=null
   pending=[]
   lastX=lastZ=Infinity
  }

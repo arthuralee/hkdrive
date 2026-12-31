@@ -117,7 +117,7 @@ function outsidePortal(polygon, {planes}, emit) {
   }
 }
 
-function tileGeometry(tile, tileX, tileZ, templates, openings, portals, net, photoDetails) {
+function* tileGeometry(tile, tileX, tileZ, templates, openings, portals, net, photoDetails) {
   const [arrows = [], symbols = [], boxes = [], clippedBoxes = []] = tile || [];
   const positions = [], colors = [];
 
@@ -162,10 +162,12 @@ function tileGeometry(tile, tileX, tileZ, templates, openings, portals, net, pho
   }
 
   for (const row of arrows) {
+    yield;
     const points = unpack(row, tileX, tileZ);
     if (supported(points)) drawShape(points, earcut(row), white);
   }
   for (const [id, x, z, bearing] of symbols) {
+    yield;
     const yaw = bearing * Math.PI / 18000;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     const template = templates[id];
@@ -176,11 +178,13 @@ function tileGeometry(tile, tileX, tileZ, templates, openings, portals, net, pho
     if (supported(points)) drawShape(points, template.indices, white);
   }
   for (const row of boxes) {
+    yield;
     const points = unpack(row, tileX, tileZ);
     if (!supported(points)) continue;
     for (let i = 1; i < points.length; i++) stripe(points[i - 1], points[i], p => drape(p, yellow));
   }
   for (const rings of clippedBoxes) {
+    yield;
     const row = [], holes = [];
     for (const ring of rings) {
       if (row.length) holes.push(row.length / 2);
@@ -238,7 +242,9 @@ export function trafficPilot(world, data, net, photoDetails, {compact = false, e
     tiles.delete(key);
   }
 
-  function update(x, z, budget = 1) {
+  let pending;
+  function update(x, z, budget = 1, ms = Infinity) {
+    const deadline = performance.now() + ms;
     if (disposed || !enabled) return;
     if (!archive) {
       load();
@@ -263,15 +269,32 @@ export function trafficPilot(world, data, net, photoDetails, {compact = false, e
         }
       }
       queue.sort((a, b) => a.d - b.d);
+      if (pending) {
+        const index = queue.findIndex(t => t.key === pending.key);
+        if (index < 0) { pending.job.return(); pending = null; }
+        else queue.unshift(...queue.splice(index, 1));
+      }
     }
     for (let built = 0; built < budget && queue.length; built++) {
-      const tile = queue.shift();
-      const openings = rampOpenings(data);
-      const clip = openings?.intersects(tile.x - 8, tile.z - 8, TILE + 16) ? openings : null;
-      portals ??= portalCuts(data);
-      const nearby = portals.filter(portal => portal.minX < tile.x + TILE + 8 && portal.maxX > tile.x - 8 &&
-        portal.minZ < tile.z + TILE + 8 && portal.maxZ > tile.z - 8);
-      const geometry = tileGeometry(archive.read(tile.key), tile.x, tile.z, archive.templates, clip, nearby, net, photoDetails);
+      if (performance.now() >= deadline) return;
+      const tile = queue[0];
+      if (!pending) {
+        const openings = rampOpenings(data);
+        const clip = openings?.intersects(tile.x - 8, tile.z - 8, TILE + 16) ? openings : null;
+        portals ??= portalCuts(data);
+        const nearby = portals.filter(portal => portal.minX < tile.x + TILE + 8 && portal.maxX > tile.x - 8 &&
+          portal.minZ < tile.z + TILE + 8 && portal.maxZ > tile.z - 8);
+        const job = tileGeometry(archive.read(tile.key), tile.x, tile.z, archive.templates, clip, nearby, net, photoDetails);
+        pending = {key: tile.key, job};
+      }
+      let step;
+      do {
+        step = pending.job.next();
+        if (!step.done && performance.now() >= deadline) return;
+      } while (!step.done);
+      const geometry = step.value;
+      pending = null;
+      queue.shift();
       if (geometry) {
         if (!material) {
           material = new MeshLambertMaterial({
@@ -294,6 +317,7 @@ export function trafficPilot(world, data, net, photoDetails, {compact = false, e
   update.settled = load;
   update.dispose = () => {
     disposed = true;
+    pending?.job.return(); pending = null;
     world.remove(group);
     queue.length = 0;
     for (const [key, tile] of tiles) release(key, tile);
