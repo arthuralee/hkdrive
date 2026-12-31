@@ -26,6 +26,7 @@ for(const row of roadManifest.filter(publishable))fs.copyFileSync('references/ro
 fs.writeFileSync('dist/road-photos/index.json',JSON.stringify(roadIndex))
 fs.copyFileSync('road-review.css','dist/road-review.css')
 await build({entryPoints:['road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',format:'esm',outfile:'dist/road-review.js'})
+fs.cpSync('materials','dist/materials',{recursive:true})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
 fs.cpSync('shop-eco','dist/shop-eco',{recursive:true})
 fs.cpSync('shop-photos','dist/shop-photos',{recursive:true})
@@ -59,6 +60,7 @@ notices+='\nStorefront photography via Wikimedia Commons. Images converted to We
 notices+='\nTerrain adapted from 5 m grid DTM © Lands Department, Government of the Hong Kong Special Administrative Region.\nhttps://www.landsd.gov.hk/en/spatial-data/open-data/kf_dtm.html\nThe smoothed game grid is available as terrain.bin, gzip-compressed under ODbL 1.0.\n'
 notices+='\nSelected bridge heights adapted from the 3D Visualisation Map (Non-textured models) © Lands Department, Government of the Hong Kong Special Administrative Region, via CSDI Portal. The matched samples in landsd.csv are derived from model geometry. The game interpolates between samples and estimates other profiles.\nhttps://portal.csdi.gov.hk/geoportal/?datasetId=landsd_rcd_1742809441342_98380&lang=en\n'
 notices+=`
+The sky, reflection panorama and asphalt use original generated textures.
 Generic shop interiors (windows.webp) are generated illustrations. Storefront lettering and trade dress are approximations.\nNamed shops and taxi stands © OpenStreetMap contributors via Geofabrik, ODbL 1.0. The shop extract is available as shop-records.js. Retail placement is approximate and unassigned units use fictional trade names.
 Walking routes and places adapted from OpenStreetMap contributors. Destination points are nearby driveable approaches.
 Traffic estimates use the Transport Department's Annual Traffic Census and journey time survey.

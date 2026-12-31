@@ -175,10 +175,10 @@ export function createPilotLighting(buildings,retail,roads) {
   const cityMaterials = new WeakSet()
   const skyFill = new T.Color(0xf1f6ff)
   const groundFill = new T.Color(0xc8c1bc)
-  const pilotSky = new T.Color(0xc0ddff)
-  const pilotGround = new T.Color(0xa7a5a2)
-  const sunlight = new T.Color(0xffecd2)
-  const haze = new T.Color(0xc1d8e9)
+  const pilotSky = new T.Color(0xd3e6ff)
+  const pilotGround = new T.Color(0x969290)
+  const sunlight = new T.Color(0xfff0dd)
+  const haze = new T.Color(0xc4d5e2)
   const sunDirection = pilotSunOffset.clone().normalize()
   let wideShadows = false
 
@@ -280,10 +280,18 @@ export function createPilotLighting(buildings,retail,roads) {
               vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
               float fresnel = facadeFresnel(normal, eye);
               ray = normalize(ray + vec3(.018, .009, -.013) * (variation - .5));
-              vec3 reflected = facadeReflection(ray, 1.55 + variation * 1.2);
-              float amount = (.19 + .46 * fresnel) * (.75 + .25 * variation);
+              vec3 reflected = facadeReflection(ray, .65 + variation * 1.05);
+              float amount = (.38 + .48 * fresnel) * (.75 + .25 * variation);
               outgoingLight = mix(outgoingLight, reflected, amount * glassMask * pilotDaylight);
             }
+          }
+          if (pilotDaylight > 0. && (shopDisplay || (cell >= 64. && cell < 82.))) {
+            vec3 eye=normalize(vViewPosition);
+            vec3 ray=inverseTransformDirection(reflect(-eye, normal),viewMatrix);
+            vec2 edgeUV=abs(fract(localUv)-.5);
+            float glazing=1.-smoothstep(.43,.498,max(edgeUV.x,edgeUV.y));
+            float shine=.105+.36*facadeFresnel(normal,eye);
+            outgoingLight=mix(outgoingLight,facadeReflection(ray,1.4),shine*glazing);
           }
           #include <opaque_fragment>
         `)
@@ -305,7 +313,17 @@ export function createPilotLighting(buildings,retail,roads) {
         float glare = max(0.0, dot(d, pilotSunDirection));
         clearSky += vec3(1.0, .86, .66) * (.065 * pow(glare, 8.0) + .22 * pow(glare, 60.0)
                      + 1.6 * smoothstep(.99991, .99997, glare));
-        color = mix(color, clearSky, pilotDaylight);
+        // Restrict the panorama to the cloud band, keeping the actual
+        // city silhouette, sun and skyline in their geographic positions.
+        float azimuth=atan(d.z,d.x)*.159154943+.5;
+        // Mirror at the azimuth seam. Collapse longitudes into a
+        // uniform zenith, avoiding a pinched texture at the pole.
+        vec2 cloudUv=vec2(1.-abs(2.*azimuth-1.),.04+1.42*asin(alt));
+        vec3 clouds=texture2D(firmament,cloudUv).rgb;
+        clouds=mix(clouds,vec3(.074,.205,.426),smoothstep(.74,1.22,cloudUv.y));
+        vec3 daylightSky=mix(vec3(.75,.82,.90),clouds,smoothstep(.0,.14,alt));
+        daylightSky+=vec3(1.,.88,.68)*(.16*pow(glare,12.)+.46*pow(glare,110.));
+        color=mix(color,mix(clearSky,daylightSky,hasSky?.92:0.),pilotDaylight);
       }
       vec3 dusk=`)
   }
@@ -321,7 +339,7 @@ export function createPilotLighting(buildings,retail,roads) {
     hemi.groundColor.copy(groundFill).lerp(pilotGround, blend)
     hemi.intensity *= 1 - .24 * blend
     sun.color.lerp(sunlight, blend)
-    sun.intensity *= 1 + .31 * blend
+    sun.intensity *= 1 + .40 * blend
     scene.environmentIntensity *= 1 - .16 * blend
     scene.fog.color.lerp(haze, blend)
 

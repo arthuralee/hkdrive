@@ -40,11 +40,14 @@ function bridge(m, a, b, bottom, depth, type = 'open') {
 function shopfront(m, x, d, step, color, sign, glow = false) {
   const y = m.ground(x,d) + .13, inward = Math.sign(-x), yaw = inward * Math.PI / 2
   m.box(x,y+1.51,d,.16,2.96,step,color)
-  for (let k=-1;k<=1;k++) {
-    m.pane(x+inward*.1,y+1.44,d+k*step*.305,.08,2.47,step*.287,0x56645c)
-    m.box(x+inward*.12,y+1.45,d+k*step*.305,.11,.065,step*.27,bronze)
-    if (glow) m.light(x+inward*.15,y+.79,d+k*step*.305,.026,.33,step*.18,k === -1 ? 0xd68d51 : 0xe6be87)
-  }
+  const slots = {PARKnSHOP:0,NOODLES:7,PHARMACY:8,CAFE:1,GROCERY:12,BAKERY:6,HERBS:14,
+    'TEA SHOP':13,'DRIED SEAFOOD':12,'ROAST MEATS':6,RESTAURANT:13,'CHINESE MEDICINE':8}
+  const slot=slots[sign[1]] ?? [0,1,3,6,7,9,12,13,14,15][Math.round(Math.abs(d*2.3+x))%10]
+  m.display(x+inward*.1,y+1.44,d,2.47,step*.93,slot)
+  for (const k of [-3,-1,1,3])
+    m.box(x+inward*.14,y+1.44,d+k*step*.155,.08,2.52,.055,bronze)
+  m.box(x+inward*.14,y+2.32,d,.09,.055,step*.93,bronze)
+  if(glow)m.light(x+inward*.17,y+2.7,d,.04,.055,step*.89,0xf4d7a0)
   m.box(x+inward*.48,y+2.97,d,1.13,.18,step+.1,color)
   m.sign(x+inward*.25,y+3.33,d,step*.9,.74,sign,glow?'#334b63':'#345549','#fff2d1',yaw)
 }

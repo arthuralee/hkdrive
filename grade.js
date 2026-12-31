@@ -36,6 +36,7 @@ export function roadPose(p,under){
 }
 export function seat(model,p,under){
  const f=p.flight
+ if(model.userData?.contactShade)model.userData.contactShade.visible=!f?.air
  if(f){
   const y=f.air?f.y:roadPose(p,under).y
   model.position.set(p.x,y+.017+(f.air?0:p.lift||0)-f.compression,p.z)

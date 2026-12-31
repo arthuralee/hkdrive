@@ -1,3 +1,4 @@
+import {streetCamera} from './optics.js'
 import {autopilot} from './autopilot.js'
 import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
@@ -46,7 +47,7 @@ import {allPlaces as places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
 import {landmarks} from './landmarks.js'
-import {crossing,renderCrossing} from './tunnel.js'
+import {crossing} from './tunnel.js'
 import {pedestrians} from './people.js'
 import * as T from 'three'
 import {gunzipSync,strFromU8} from 'fflate'
@@ -62,6 +63,7 @@ import {surface,foliage,environment} from './world.js'
 import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
+import {loadStreetMaterials} from './street-materials.js'
 const roadMode=['roads','regional'].includes(new URLSearchParams(location.search).get('review'))
 const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
 async function main(){
@@ -70,7 +72,7 @@ async function main(){
  const retry=!roadMode&&beginBoot()
  const safe=retry||query.get('safe')==='1'
  if(mobile)addEventListener('pagehide',endBoot)
- let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:!mobile&&!safe,powerPreference:mobile?'default':'high-performance',alpha:false})
+ let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:mobile?'default':'high-performance',alpha:false})
  let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.16,6300),quality=!mobile&&!safe,slow=0,autoScale=safe?.75:1
  renderer.shadowMap.enabled=!safe;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false
  const player={x:0,z:0,ang:0,v:0,steer:0,trip:0,slip:0},keys=new Set
@@ -155,6 +157,7 @@ async function main(){
   $('cover').onclick=null
   if(ready){$('cover').hidden=true;endBoot();syncAudio()}
  })
+ const materialsReady=safe?null:loadStreetMaterials(mobile)
  let data,core,areas
  if(roadMode){
   // Comparison cameras jump between districts synchronously.
@@ -235,6 +238,7 @@ async function main(){
  const localGround=areas?.prime(spawn.x,spawn.z)
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data,net)
+ const photograph=streetCamera(renderer,scene,camera,world)
  await step('Mapping Hong Kong…')
  const fullSurvey=query.get('pilot')==='survey'
  const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')))
@@ -262,6 +266,7 @@ async function main(){
   surveyModels.update(spawn.x,spawn.z)
  }
  const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null,data.roads):null
+ await materialsReady
  const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy,net)
  await localGround
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
@@ -619,7 +624,7 @@ async function main(){
   }
   if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}
   meter?.mark()
-  renderCrossing(renderer,scene,camera,world)
+  photograph(quality&&!safe,player,under)
  }
  function frame(){
   // A queued RAF timestamp can predate the end of boot or a menu change.

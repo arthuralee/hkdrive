@@ -100,7 +100,7 @@ export function packMap(){
 }
 export function assetVersions(){
  const files=['traffic-paint.bin','regional-land.bin','regional-paths.bin']
- for(const dir of ['stream','sfx','pilot-data','shop-eco','shop-photos']){
+ for(const dir of ['stream','materials','sfx','pilot-data','shop-eco','shop-photos']){
   for(const path of fs.readdirSync('dist/'+dir,{recursive:true}).sort()){
    if(/\.(bin|wav|webp)$/.test(path))files.push(dir+'/'+path)
   }

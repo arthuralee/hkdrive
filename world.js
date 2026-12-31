@@ -1,3 +1,5 @@
+import {harbour} from './harbour.js'
+import {cloudMap,streetProbe,probeStrength} from './street-materials.js'
 import {streetLighting} from './street-lighting.js'
 import {pilotSunOffset,placeSun} from './pilot-lighting.js'
 import {compact} from './mobile-profile.js'
@@ -24,7 +26,7 @@ function paint(w,h,fn){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
 }
 export function environment(scene,world,data,pilotLighting){
- const env=paint(1024,512,(c,w,h)=>{
+ const env=streetProbe.value||paint(1024,512,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5997c7');g.addColorStop(.44,'#fcf9f4');g.addColorStop(.52,'#aaa69b');g.addColorStop(1,'#48454a');c.fillStyle=g;c.fillRect(0,0,w,h)
   for(let x=0;x<w;){
    let a=18+rand()*44,y=50+rand()*130;c.fillStyle=['#687787','#a7b1be','#353e46','#777477','#495256'][Math.floor(rand()*5)];c.fillRect(x,y,a,281-y)
@@ -34,12 +36,12 @@ export function environment(scene,world,data,pilotLighting){
   const mist=c.createLinearGradient(0,0,0,280)
   mist.addColorStop(0,'#86b7df88');mist.addColorStop(.67,'#aec7d721');mist.addColorStop(1,'#10223661')
   c.fillStyle=mist;c.fillRect(0,0,w,280)
- });env.mapping=T.EquirectangularReflectionMapping;scene.environment=skylineMap.value=env;scene.environmentIntensity=1.12;
+ });env.mapping=T.EquirectangularReflectionMapping;streetProbe.value=scene.environment=skylineMap.value=env;scene.environmentIntensity=1.12;
  scene.background=new T.Color(0xcbe2ee);scene.fog=new T.FogExp2(0xb7cbd6,.00048)
  const sky=new T.Mesh(new T.SphereGeometry(5900,48,32),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,
- uniforms:{night:nightFactor,sunset,wetness},
+ uniforms:{night:nightFactor,sunset,wetness,firmament:cloudMap,hasSky:{value:!!cloudMap.value}},
  vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`uniform float night,sunset,wetness;varying vec3 v;
+ fragmentShader:`uniform sampler2D firmament; uniform bool hasSky; uniform float night,sunset,wetness;varying vec3 v;
  float hash(vec2 p){return fract(sin(dot(mod(p,330.),vec2(52.31,92.21)))*4225.8);}
  float n(vec2 p){vec2 f=fract(p);f=f*f*(3.-2.*f);vec2 i=floor(p);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
  void main(){
@@ -69,8 +71,7 @@ export function environment(scene,world,data,pilotLighting){
  const updateHorizon=horizon(world,data)
  bridge(world,data.roads)
  regionalBridges(world,data.roads)
- const sea=new T.Mesh(new T.PlaneGeometry(90000,90000),new T.MeshPhongMaterial({color:0x398897,shininess:36,specular:0xaee5ed}))
- sea.rotation.x=-Math.PI/2;sea.position.y=-.1;world.add(sea)
+ world.add(harbour(skylineMap,nightFactor,wetness,sunset))
  let anchor=new T.Vector3(9999,9999,9999)
  return (camera,player,renderer,night=false,under=false)=>{
   const dusk=!!player.sunset,rain=!!player.rain
@@ -81,6 +82,7 @@ export function environment(scene,world,data,pilotLighting){
   scene.fog.color.setHex(night?0x27374f:rain?0xa0b3c4:dusk?0xffc296:0xbfccda)
   scene.fog.density=rain?.00185:night?.00122:dusk?.00132:.00110
   const daylight=pilotLighting?.updateEnvironment(scene,sun,hemi,renderer,player,night)??0
+  probeStrength.value=under?.055:night?.09:dusk?.46:rain?.72:1.03
   updateLamps(player,night,dusk,under)
   updateHorizon(camera.position.x,camera.position.z)
   sky.position.copy(camera.position)

@@ -1,3 +1,4 @@
+import {lacquer} from './street-materials.js';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,10 +15,10 @@ const chrome = material(0xc8ccd0, 0.23, 0.75);
 const machined = material(0x9aa1a7, 0.33, 0.72);
 const rotor = material(0x68696a, 0.54, 0.67);
 const coasterSteel = material(0xd3c8a8, 0.59, 0.33);
-const glass = new THREE.MeshPhysicalMaterial({
+const glass = lacquer(new THREE.MeshPhysicalMaterial({
   color: 0x18262e, roughness: 0.17, metalness: 0.43,
   clearcoat: 0.85, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
-});
+}), true);
 const glassEdge = material(0x080d12, 0.29, 0.31);
 const amber = material(0xef7c16, 0.29, 0.23, { emissive: 0xab3200, emissiveIntensity: 0.24 });
 const whiteLamp = material(0xdcede9, 0.18, 0.32, { emissive: 0x9dbbce, emissiveIntensity: 0.38 });
@@ -27,17 +28,17 @@ export function vehicleLights(dark, cloudy) {
 }
 const darkRed = material(0x510913, 0.24, 0.36, { emissive: 0x50060b, emissiveIntensity: 0.28 });
 const trafficSolid = material(0xffffff, 0.44, 0.26, { vertexColors: true });
-const trafficPaint = new THREE.MeshPhysicalMaterial({
+const trafficPaint = lacquer(new THREE.MeshPhysicalMaterial({
   color: 0xffffff, vertexColors: true, roughness: 0.27, metalness: 0.29,
   clearcoat: 0.7, clearcoatRoughness: 0.19, side: THREE.DoubleSide,
-});
+}));
 const textureCache = new Map();
 
 function paint(color) {
-  return new THREE.MeshPhysicalMaterial({
-    color, roughness: 0.22, metalness: 0.36, clearcoat: 0.94,
+  return lacquer(new THREE.MeshPhysicalMaterial({
+    color, roughness: 0.19, metalness: 0.36, clearcoat: 0.94,
     clearcoatRoughness: 0.13, side: THREE.DoubleSide,
-  });
+  }));
 }
 
 function mesh(parent, geometry, mat, x = 0, y = 0, z = 0) {
@@ -172,14 +173,14 @@ function contactShadow(parent, length, width, axles) {
       for (let u = 0; u < count; u++) {
         const x = (u / (count - 1) - 0.5) * shadeWidth;
         const z = (v / (count - 1) - 0.5) * shadeLength;
-        const body = Math.exp(-Math.pow(x / (width * 0.59), 6) - Math.pow(z / (length * 0.51), 8));
+        const body = Math.exp(-Math.pow(x / (width * 0.62), 6) - Math.pow(z / (length * 0.54), 8));
         let wheels = 0;
         for (const axle of axles) {
           wheels = Math.max(wheels, Math.exp(-Math.pow((Math.abs(x) - width * 0.43) / 0.19, 2)
             - Math.pow((z - axle) / 0.37, 2)));
         }
         const i = (v * count + u) * 4;
-        data.set([9, 9, 12, Math.round((body * 0.71 + wheels * 0.28) * 255)], i);
+        data.set([0, 0, 1, Math.round(Math.min(.97, body * .83 + wheels * .35) * 255)], i);
       }
     }
     const texture = new THREE.DataTexture(data, count, count);
@@ -192,7 +193,8 @@ function contactShadow(parent, length, width, axles) {
   const [geo, mat] = contactMap.get(key);
   const object = new THREE.Mesh(geo, mat);
   object.rotation.x = -Math.PI / 2;
-  object.position.y = 0.014;
+  object.position.y = 0.023;
+  parent.userData.contactShade = object;
   object.renderOrder = 1;
   parent.add(object);
 }

@@ -1,5 +1,6 @@
 import {compact} from './mobile-profile.js'
 import * as T from 'three'
+import {roadStone} from './street-materials.js'
 import {height} from './elevation.js'
 
 const meshes = {
@@ -8,6 +9,26 @@ const meshes = {
   crown: new T.IcosahedronGeometry(1, 1),
 }
 const material = new T.MeshLambertMaterial()
+const granite = new T.MeshLambertMaterial({flatShading:true})
+granite.onBeforeCompile = shader => {
+  shader.uniforms.grain = roadStone
+  shader.vertexShader = 'varying vec3 cliffPoint;\n' + shader.vertexShader
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\ncliffPoint=(instanceMatrix*vec4(transformed,1.)).xyz;')
+  shader.fragmentShader = 'varying vec3 cliffPoint; uniform sampler2D grain;\n' + shader.fragmentShader
+    .replace('#include <color_fragment>', `
+      #include <color_fragment>
+      // Blend three projections so oblique faces do not stretch the stone grain.
+      vec3 weights=abs(normalize(cross(dFdx(cliffPoint),dFdy(cliffPoint))));
+      weights*=weights;
+      vec3 q=cliffPoint;
+      q.y+=.32*q.z-.18*q.x;
+      float bands=dot(weights,vec3(texture2D(grain,q.zy*vec2(.065,.21)).r,
+        texture2D(grain,q.xz*.10).r,texture2D(grain,q.xy*vec2(.065,.21)).r));
+      float chips=dot(weights,vec3(texture2D(grain,q.zy*.52).r,
+        texture2D(grain,q.xz*.52).r,texture2D(grain,q.xy*.52).r));
+      diffuseColor.rgb*=clamp(.86+(bands-.45)*2.1+(chips-.45)*1.55,.31,1.64);
+    `)
+}
 const axis = new T.Vector3(0, 1, 0)
 const rotation = new T.Quaternion()
 const tile = new T.Object3D()
@@ -42,6 +63,15 @@ export function southSite(stop, net) {
     batches.get(kind).push([tile.matrix.clone(), tint])
   }
   function form(kind, x, y, z, w, h, d, tint, turn = 0) {
+    if (kind === 'rock') {
+      // Icosahedra have unit radius. Keep the full rotated footprint off the shoulder.
+      const available = clearance(x, z) - 1.5
+      if (available < 1) return
+      const scale = Math.min(1, available / Math.max(w, d))
+      w *= scale
+      d *= scale
+      h *= Math.sqrt(scale)
+    }
     tile.position.copy(local(x, y, z))
     tile.rotation.set(0, -angle + turn, 0)
     tile.scale.set(w, h, d)
@@ -74,7 +104,7 @@ export function southSite(stop, net) {
   }
   function finish() {
     for (const [kind, parts] of batches) {
-      const mesh = new T.InstancedMesh(meshes[kind], material, parts.length)
+      const mesh = new T.InstancedMesh(meshes[kind], kind === 'rock' && roadStone.value ? granite : material, parts.length)
       const color = new T.Color()
       parts.forEach(([matrix,tint],i) => {
         mesh.setMatrixAt(i,matrix)

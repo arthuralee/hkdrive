@@ -135,13 +135,13 @@ function pokFuLam(s,data) {
 function shekO(s) {
   const random=seeded(3507)
   for(let z=-3;z<84;z+=2.4){
-    let edge=-7-z*.22
+    const edge=-10-z*.22
     for(let j=0;j<4;j++){
       const x=edge-j*2.8-random()
       if(s.clearance(x,z)<2)continue
       const base=s.ground(x,z), h=2+j*1.42+random()*2.4
-      s.form('rock',x,base+h*.16,z,3.4+random(),h,3.5+random()*2,[0xa47b65,0x875e50,0xae8972,0x775f50][j],random()*1.9)
-      s.form('rock',x-2,base+.6,z+.4,3.05,1.7,2.4,0xa28067,random()*2.5)
+      s.form('rock',x,base+h*.16,z,3.4+random(),h,3.5+random()*2,[0x96897d,0x76675b,0xa0917e,0x73685f][j],random()*1.9)
+      s.form('rock',x-2,base+.6,z+.4,3.05,1.7,2.4,0x897969,random()*2.5)
     }
   }
   stones(s,[[15,14],[8,30],[2,45],[-5,58],[-23,94]],.80,.51,stone)

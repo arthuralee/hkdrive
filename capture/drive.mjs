@@ -5,8 +5,6 @@ import {registerHooks} from 'node:module'
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {createCanvas,Image,ImageData} from '@napi-rs/canvas'
 import {surface} from './mesa.mjs'
-import {namedItinerary} from '../regional-journeys.js'
-import {routeFrames,writeReport} from './routes.mjs'
 const regional=process.argv[2]==='--regional'
 const audit=process.env.ROUTES&&JSON.parse(readFileSync(process.env.ROUTES))
 const baseline=process.env.BASELINE&&{...JSON.parse(readFileSync(resolve(process.env.BASELINE,'routes.json'))),dir:resolve(process.env.BASELINE)}
@@ -16,6 +14,16 @@ const folder=resolve(process.env.OUTPUT||(regional?'../regional-captures':'../ro
 if(baseline?.dir===folder)throw Error('Use a separate output folder for the comparison')
 const ids=process.env.IDS&&new Set(readFileSync(process.env.IDS,'utf8').trim().split(/\s+/))
 const mobile=process.env.MOBILE==='1'
+
+// Route helpers transitively import mobile-profile, which computes the
+// profile once at module evaluation. Install the device first.
+globalThis.location={search:(regional?'?review=regional':'?review=roads')+(mobile?'&mobile=1':'')}
+globalThis.matchMedia=query=>({matches:mobile&&query==='(pointer:coarse)'})
+const {namedItinerary}=await import('../regional-journeys.js')
+const {routeFrames,writeReport}=await import('./routes.mjs')
+const {compact}=await import('../mobile-profile.js')
+if(compact!==mobile)throw Error('Capture graphics profile mismatch')
+console.log('Capture profile',compact?'mobile':'desktop')
 
 function stations(net){
  if(!Array.isArray(audit))return routeFrames(net,audit,Number(process.env.FRAMES||5),baseline)
@@ -58,7 +66,7 @@ const document={
 process.chdir('dist')
 Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
- location:{search:(regional?'?review=regional':'?review=roads')+(mobile?'&mobile=1':'')},matchMedia:()=>({matches:false}),addEventListener(){},removeEventListener(){},
+ addEventListener(){},removeEventListener(){},
  fetch:async url=>new Response(readFileSync(url))})
 mkdirSync(folder,{recursive:true})
 globalThis.batch={

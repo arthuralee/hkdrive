@@ -132,7 +132,24 @@ function crownGeometry(detail,fringe=false){
 
 let clusterMaterial,clusterGeometry
 function leafMaterial(){
- return clusterMaterial??=new T.MeshLambertMaterial({map:foliageMap(),vertexColors:true})
+ if(clusterMaterial)return clusterMaterial
+ clusterMaterial=new T.MeshLambertMaterial({map:foliageMap(),vertexColors:true})
+ clusterMaterial.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+   #include <map_fragment>
+   // Break the hard outline of low-poly crowns into overlapping clumps.
+   // Mips average the cutouts away in the distance.
+   vec2 uv=vMapUv*1.85;
+   vec3 clump=texture2D(map,uv).rgb;
+   float detail=1.-smoothstep(.009,.083,length(fwidth(uv)));
+   vec3 face=normalize(vNormal);
+   float fringe=1.-abs(dot(face,normalize(vViewPosition)));
+   if((clump.g-.085)<fringe*fringe*.40*detail)discard;
+   diffuseColor.rgb*=mix(vec3(.78,.85,.92),vec3(1.34,1.30,.98),clump.g)
+      *clamp(.27+clump.g*1.68,.48,1.86);
+  `)
+ }
+ return clusterMaterial
 }
 
 // Roadside detail batches use the same opaque canopy and texture as the

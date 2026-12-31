@@ -1,5 +1,7 @@
 import {signContext} from './mobile-profile.js'
 import * as T from 'three'
+import {shopTexture} from './photo-fronts.js'
+import {streetProbe,probeStrength} from './street-materials.js'
 import {height} from './elevation.js'
 
 const box = new T.BoxGeometry()
@@ -9,6 +11,42 @@ const object = new T.Object3D()
 const tint = new T.Color()
 const wall = new T.MeshLambertMaterial()
 const glass = new T.MeshStandardMaterial({roughness: .36, metalness: .39})
+// One instanced display per shop. Reuse the city interior atlas, including
+// its compact version and loading fallback. The frame stays on the pavement
+// while the display behind it shifts with the viewing angle.
+const display = new T.MeshLambertMaterial()
+display.onBeforeCompile = shader => {
+  shader.uniforms.interiors = {value: shopTexture('windows')}
+  shader.uniforms.shopStreet = streetProbe
+  shader.uniforms.shopSun = probeStrength
+  shader.vertexShader = 'varying vec3 displayUV;\n' + shader.vertexShader
+    .replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      displayUV=vec3(uv.x,1.-uv.y,floor(instanceColor.r*255.+.5));
+    `)
+  shader.fragmentShader = `
+    uniform sampler2D interiors, shopStreet;
+    uniform float shopSun;
+    varying vec3 displayUV;
+  ` + shader.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 eye=normalize(vViewPosition);
+    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    vec3 reflected=textureLod(shopStreet,equirectUv(ray),.95).rgb;
+    float graze=1.-clamp(abs(dot(eye,normal)),0.,1.);
+    const float cuts[7]=float[7](0.,181.,353.,520.,685.,850.,1024.);
+    int slot=clamp(int(displayUV.z+.5),0,17), row=slot/3;
+    vec2 span=vec2(502.,cuts[row+1]-cuts[row]-10.)/vec2(1536.,1024.);
+    vec2 start=vec2(512.*float(slot%3)+5.,cuts[row]+5.)/vec2(1536.,1024.);
+    vec2 scroll=vec2(dot(cross(normal,viewMatrix[1].xyz),eye),dot(viewMatrix[1].xyz,eye));
+    vec2 inside=displayUV.xy*.78+.11+vec2(.099,.073)*scroll;
+    vec3 goods=texture2D(interiors,start+inside*span).rgb;
+    vec2 frame=min(displayUV.xy,1.-displayUV.xy);
+    float shade=.53+.47*smoothstep(.0,.145,min(frame.x,frame.y));
+    outgoingLight=goods*shade*mix(1.16,.65,shopSun)
+      +reflected*(.13+.46*graze*graze)*shopSun;
+    #include <opaque_fragment>
+  `)
+}
 const glow = new T.MeshBasicMaterial()
 const wet = new T.MeshStandardMaterial({roughness: .2, metalness: .48, transparent: true, opacity: .47, depthWrite: false, side: T.DoubleSide, vertexColors: true})
 const textures = new Map()
@@ -89,6 +127,9 @@ export class IslandModel {
   }
   pane(x, y, d, w, h, l, color, yaw = 0) {
     this.add(box, x, y, d, w, h, l, color, yaw, glass)
+  }
+  display(x, y, d, h, length, slot) {
+    this.add(box, x, y, d, .08, h, length, new T.Color(slot / 255, 0, 0), 0, display)
   }
   light(x, y, d, w, h, l, color, yaw = 0) {
     this.add(box, x, y, d, w, h, l, color, yaw, glow)
@@ -181,7 +222,7 @@ export class IslandModel {
       const mesh = new T.InstancedMesh(geometry, material, instances.length)
       for (const [i, [matrix, color]] of instances.entries()) {
         mesh.setMatrixAt(i, matrix)
-        mesh.setColorAt(i, tint.setHex(color))
+        mesh.setColorAt(i, tint.set(color))
       }
       mesh.userData.solid = solid
       mesh.receiveShadow = material !== glow

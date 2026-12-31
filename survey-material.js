@@ -9,7 +9,9 @@ export const facadeReflectionShader = /* glsl */ `
     vec2 uv = equirectUv(ray);
     vec3 skyline = textureLod(facadeEnvironment, uv, softness).rgb;
     vec3 sky = mix(vec3(.62, .73, .80), vec3(.24, .43, .63), smoothstep(.10, .90, ray.y));
-    return mix(skyline * vec3(.87, .94, 1.0), sky, smoothstep(.34, .83, ray.y));
+    // Bow the reflected street upward only through the curved
+    // microfacet normals supplied by the panel, not by camera pitch.
+    return mix(skyline * vec3(.81, .91, 1.0), sky, smoothstep(.63, .97, ray.y));
   }
 
   float facadeFresnel(vec3 normal, vec3 eye) {
@@ -75,8 +77,8 @@ export function surveyMaterial(map) {
             vec3 eye = normalize(vViewPosition);
             vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
             float fresnel = facadeFresnel(normal, eye);
-            vec3 reflected = facadeReflection(ray, 2.6);
-            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.085 + .34 * fresnel));
+            vec3 reflected = facadeReflection(ray, 1.15);
+            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.22 + .39 * fresnel));
           }
         }
         #include <opaque_fragment>

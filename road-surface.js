@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {roadStone} from './street-materials.js'
 import {wetness} from './weather.js'
 import {nightFactor,skylineMap} from './world.js'
 import {roadLayoutSamples,roadLayoutStep} from './road-layout.js'
@@ -78,6 +79,10 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   fragment:'uniform sampler2D roadLayout; uniform vec2 roadOrigin;\n'+layoutFunctions,
   uniforms:{roadLayout:{value:layout},roadOrigin:{value:new T.Vector2(x,z)}}
  }:{fragment:layoutFunctions}
+ if(roadStone.value){
+  options.fragment+='uniform sampler2D crushedStone;\n'
+  options.uniforms={...options.uniforms,crushedStone:roadStone}
+ }
  options.fragment+='uniform sampler2D roadSkyline;\n'
  options.uniforms={...options.uniforms,roadSkyline:skylineMap}
  install(material,deck?'deck-surface':layout?'surveyed-road':'unmapped-road',`
@@ -201,11 +206,17 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   streetColor*=mottling;
   roadColor=mix(streetColor,roadColor,smoothstep(.0,1.,roadLocal.w-2.*streetType));
   `:''}
+  ${roadStone.value?`
+  vec2 stoneUV=mat2(.283,.107,-.107,.283)*pos;
+  float grit=texture2D(crushedStone,stoneUV).r;
+  float binder=texture2D(crushedStone,stoneUV.yx*.224+vec2(.057,.36)).r;
+  roadColor*=clamp(.99+1.48*(grit-.335)+.76*(binder-.335),.48,1.76);
+  `:''}
   vec3 eye=normalize(cameraPosition-roadPosition);
   float horizon=1.-abs(eye.y);
   float grazing=horizon*horizon;
   // Dry mineral aggregate and polished wheel paths catch a little sky at low angles.
-  roadColor*=1.+grazing*grazing*(.038+.12*wheelWear+.14*aggregate)*(1.-roadWetness);
+  roadColor*=1.+grazing*grazing*(.082+.19*wheelWear+.14*aggregate)*(1.-roadWetness);
   diffuseColor.rgb*=roadColor;
   if(roadWetness>.001){
    float waterFilm=smoothstep(.37,.68,.68*weathering+.32*age+.11*wheelWear);
