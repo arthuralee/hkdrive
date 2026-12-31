@@ -572,8 +572,9 @@ async function main(){
   meter?.mark()
   renderCrossing(renderer,scene,camera,world)
  }
- function frame(now){
-  const interval=(now-previous)*.001
+ function frame(){
+  // A queued RAF timestamp can predate the end of boot or a menu change.
+  const now=performance.now(),interval=(now-previous)*.001
   let dt=clamp(interval,0,.22);previous=now
   if(lost||document.hidden){requestAnimationFrame(frame);return}
   if(sceneMode==='garage')showroom.draw()
@@ -582,7 +583,7 @@ async function main(){
     if(++slow>19){autoScale=Math.max(.67,autoScale*.87);slow=-90;resize()}
    }else if(slow>0)slow--
    else if(slow<0)slow++
-   const start=performance.now()
+   const start=now
    meter?.begin(start)
    sim+=dt;let n=Math.ceil(dt*75)
    for(let j=0;j<n;j++)physics(dt/n)
