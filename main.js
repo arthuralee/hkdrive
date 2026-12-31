@@ -11,6 +11,7 @@ import {regionalCanopy} from './regional-canopy.js'
 import {regionalItinerary,regionalJourneys} from './regional-journeys.js'
 import {regionalStops,surveyEye,approach} from './regional-cameras.js'
 import {buildingClearance} from './building-clearance.js'
+import {touchDrive} from './touch-drive.js'
 import {verticalStep} from './flight.js'
 import {roadPose} from './grade.js'
 import {regionalMap} from './regions.js'
@@ -79,6 +80,11 @@ async function main(){
   const saved=localStorage.getItem('hk-level')
   if(saved!==null&&Number.isFinite(+saved))level=clamp(+saved,.01,1)
  }catch{}
+ const touch=touchDrive($('steerPad'),$('steerKnob'),document.querySelectorAll('[data-key]'),()=>{
+  if(!sound||ctx?.state!=='running')startAudio()
+ })
+ function clearInput(){keys.clear();pointer=null;touch.reset()}
+ addEventListener('resize',touch.reset)
  function syncAudio(){
   const active=sound&&!sceneMode&&!document.hidden
   stage?.volume(active?level:0)
@@ -129,7 +135,7 @@ async function main(){
  // Pause physics until Three has rebuilt its state, preserving the route.
  $('view').addEventListener('webglcontextlost',event=>{
   event.preventDefault()
-  lost=true;keys.clear();pointer=null
+  lost=true;clearInput()
   stage?.honk(false);stage?.volume(0)
   $('cover').hidden=false
   $('load').textContent='Graphics paused · tap to reload if needed'
@@ -336,7 +342,7 @@ async function main(){
  const showroom=garage(renderer,getModel,player,chooseVehicle,restore)
  function change(mode){
   if(sceneMode==='pauseScreen')applyTraffic()
-  sceneMode=mode;keys.clear();pointer=null;document.querySelectorAll('.down').forEach(n=>n.classList.remove('down'))
+  sceneMode=mode;clearInput()
   $('garage').hidden=mode!=='garage'
   if(mode==='garage')showroom.open()
   $('atlas').hidden=mode!=='atlas';$('pauseScreen').hidden=mode!=='pauseScreen';$('hud').hidden=!!mode
@@ -393,22 +399,15 @@ async function main(){
   if(!e.repeat)({KeyC:cam,KeyR:reset,KeyF:()=>audio(),KeyH:()=>{startAudio();if(sound)stage?.honk(true)}})[k]?.()
  })
  addEventListener('keyup',e=>{keys.delete(remap[e.code]||e.code);if(e.code==='KeyH')stage?.honk(false)})
- addEventListener('blur',()=>{stage?.honk(false);keys.clear();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
+ addEventListener('blur',()=>{stage?.honk(false);clearInput();if(!sceneMode&&Math.abs(player.v)>1)change('pauseScreen')})
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!sceneMode)change('pauseScreen')})
- for(let b of document.querySelectorAll('[data-key]')){
-  b.onpointerdown=e=>{e.preventDefault();if(!sound||ctx?.state!=='running')startAudio();b.setPointerCapture(e.pointerId);b.classList.add('down');keys.add(b.dataset.key)}
-  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>{
-   b.classList.remove('down');keys.delete(b.dataset.key)
-   if(e.type==='pointerup'&&!muted&&ctx?.state!=='running')startAudio()
-  }
- }
  $('view').onpointerdown=e=>{scenic=null;photoAngle=null;pointer=[e.clientX,e.clientY,orbit,look];$('view').setPointerCapture(e.pointerId)}
  $('view').onpointermove=e=>{if(pointer){orbit=pointer[2]-(e.clientX-pointer[0])*.006;look=clamp(pointer[3]+(e.clientY-pointer[1])*.006,-.25,.61)}}
  $('view').onpointerup=$('view').onpointercancel=()=>pointer=null
- const down=k=>+keys.has(k)
+ const down=k=>+(keys.has(k)||touch.pressed(k))
  function physics(dt){
   const p=player,w=down('KeyW'),s=down('KeyS'),hand=down('Space')
-  const steer=down('KeyD')-down('KeyA')
+  const steer=down('KeyD')-down('KeyA')||touch.steer
   if(w||s){scenic=null;photoAngle=null}
   if(!wasMoving&&(w||s)){wasMoving=true;$('hint').style.opacity='0'}
   const prev=advance(p,dt,steer,w,s,hand)

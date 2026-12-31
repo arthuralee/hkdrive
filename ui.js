@@ -10,7 +10,8 @@ const svg=p=>'<svg viewBox="0 0 24 24"><path d="'+p+'"/></svg>'
 const icons={cam:'M4 6h3l2-3h6l2 3h3q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V8q0-2 2-2 M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',map:'M2 6l7-3 6 3 7-3v15l-7 3-6-3-7 3z M9 3v15M15 6v15',pause:'M6 5h3v14H6zM15 5h3v14h-3z',center:'M12 2v4m0 12v4M2 12h4m12 0h4M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M13 12a1 1 0 1 1-2 0 1 1 0 1 1 2 0'}
 for(let k in icons)$(k).innerHTML=svg(icons[k])
 for(let b of document.querySelectorAll('.close'))b.innerHTML=svg('M6 6l12 12M6 18L18 6')
-document.querySelectorAll('.touch button').forEach((b,i)=>b.innerHTML=svg(['M15 5l-7 7 7 7','M9 5l7 7-7 7','M5 11l7 7 7-7M5 5h14','M5 16l7-7 7 7M5 10l7-7 7 7'][i]))
+$('brake').innerHTML=svg('M5 11l7 7 7-7M5 5h14')
+$('go').innerHTML=svg('M5 16l7-7 7 7M5 10l7-7 7 7')
 export const soundIcon=on=>$('audio').innerHTML=svg('M3 9h4l5-4v14l-5-4H3z '+(on?'M16 9q3 3 0 6M19 5q6 7 0 14':'M16 10l5 5m-5 0 5-5'))
 let timeout
 export function tell(s){$('message').textContent=s;$('message').hidden=false;clearTimeout(timeout);timeout=setTimeout(()=>$('message').hidden=true,1900)}

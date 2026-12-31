@@ -2,7 +2,7 @@
 :root{color-scheme:dark;--y:#ffcd38;--pane:#101922db;--inset:clamp(18px,2.9vw,52px);--pad:max(var(--inset),env(safe-area-inset-left));font-family:Arial,"PingFang HK",sans-serif}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 body{background:#101922;margin:0;overscroll-behavior:none;touch-action:none;color:#fff;overflow:hidden}
-[hidden]{display:none!important}button,input{font:inherit;color:inherit}button{border:0;cursor:pointer}button:hover{filter:brightness(1.23)}button:active,.down{transform:scale(.94)}button:focus-visible{outline:2px solid var(--y)}
+[hidden]{display:none!important}button,input{font:inherit;color:inherit}button{border:0;cursor:pointer}button:hover{filter:brightness(1.23)}button:active,button.held{transform:scale(.94)}button:focus-visible{outline:2px solid var(--y)}
 #view,#hud,#cover{position:fixed;inset:0;width:100%;height:100%}#view{display:block}
 #hud{pointer-events:none;background:linear-gradient(#0c141d77,transparent 20%,transparent 70%,#09121e70);overflow:hidden}
 button,a,input{pointer-events:auto}
@@ -52,9 +52,9 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 #cover{display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;background:radial-gradient(ellipse at top,#203545,#0e171f);gap:16px}#cover h1{font-size:clamp(36px,6vw,88px);font-weight:850;letter-spacing:-.065em}#load{color:#c6d5df;font-size:15px}
 #bar{width:min(330px,72vw);height:3px;background:#fff2;border-radius:2px;overflow:hidden}#bar i{display:block;width:38%;height:100%;background:var(--y);animation:loading 1.1s infinite alternate ease-in-out}@keyframes loading{to{transform:translateX(165%)}}
 @media(pointer:coarse),(max-width:760px){
- #hint{display:none}.touch{display:flex;gap:12px;position:absolute;bottom:max(21px,env(safe-area-inset-bottom))}.touch button{height:68px;width:68px;background:#111a24b3}.touch button.down{background:#ffcd38bb;color:#131b25}.touch svg{width:32px;height:32px}
- #left{left:var(--pad)}#right{right:var(--pad);align-items:end}#right button{border-radius:18px;width:61px}#right #go{height:89px;color:var(--y)}#right #go.down{color:#161c21}
- #mini{bottom:115px;width:124px}#drive{width:138px;bottom:121px}#speed{font-size:43px}#read label{font-size:10px}#trip{font-size:11px}#license{font-size:9px;bottom:4px}
+ #hint{display:none}.touch{display:flex;gap:12px;position:absolute;bottom:max(21px,env(safe-area-inset-bottom))}.touch button{height:68px;width:68px;background:#111a24b3}.touch button.held{background:#ffcd38bb;color:#131b25}.touch svg{width:32px;height:32px}
+ #right{right:var(--pad);align-items:end}#right button{border-radius:18px;width:61px}#right #go{height:89px;color:var(--y)}#right #go.held{color:#161c21}
+ #mini{width:124px}#drive{width:138px;bottom:121px}#speed{font-size:43px}#read label{font-size:10px}#trip{font-size:11px}#license{font-size:9px;bottom:4px}
  #area{font-size:11px}#street{font-size:22px}#street small{font-size:14px}#tools{gap:6px}.ic{height:39px;width:39px}.ic svg{width:19px;height:19px}#guide{top:80px;font-size:12px}
 }
 @media(max-width:650px){
@@ -112,6 +112,20 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 }
 @media(max-width:650px){#tools{gap:4px}#tools .ic{width:clamp(29px,8.5vw,39px);height:clamp(29px,8.5vw,39px)}#where{max-width:42%}#street{font-size:18px}#carName{font-size:27px}}
 @media(max-height:540px){.selection{padding:9px;margin-top:23px;max-height:calc(100% - 23px)}#fleetList{gap:3px}#fleetList button{padding:7px;font-size:13px}.fix{margin:5px 0}#garage .close{top:5px;right:8px;width:30px;height:30px}#takeCar{padding:10px}#garage{grid-template-columns:1fr 285px}.garageTitle p{font-size:12px}#condition{font-size:10px;top:-13px;padding:3px 5px}}
+@media(pointer:coarse),(max-width:760px){
+ :root{--stick:clamp(108px,min(39vw,32vh),142px);--base:max(22px,env(safe-area-inset-bottom))}
+ #mini{bottom:calc(var(--base) + var(--stick) + 15px)}
+ #steerPad{position:absolute;left:var(--pad);bottom:var(--base);width:var(--stick);height:var(--stick);align-items:center;justify-content:center;pointer-events:auto;touch-action:none;-webkit-touch-callout:none;cursor:grab;border-radius:50%;background:radial-gradient(circle,#09111dc9,#111a24a6 69%,#263745aa);border:1px solid #ffffff54;box-shadow:inset 0 0 0 5px #111a244d,0 3px 14px #0003;backdrop-filter:blur(6px)}
+ #steerPad:focus-visible{outline:2px solid var(--y);outline-offset:3px}
+ #steerPad *{pointer-events:none}
+ #steerPad .travel{position:absolute;width:100%;height:100%;color:#fff9;stroke-width:2.3}
+ #steerKnob{display:grid;place-items:center;width:43%;aspect-ratio:1;border-radius:50%;background:linear-gradient(#40505f,#17212d);border:1px solid #ffffff75;box-shadow:0 3px 9px #0008,inset 0 1px 0 #fff3;transition:transform 145ms ease-out}
+ #steerKnob svg{width:62%;height:62%;stroke-width:2.1}
+ #steerPad.held{cursor:grabbing;border-color:#ffcd3899}
+ #steerPad.held #steerKnob{transition:none;border-color:var(--y);box-shadow:0 0 0 3px #ffcd382a,0 4px 9px #0008}
+ #steerPad.held .travel{color:var(--y)}
+}
+@media(prefers-reduced-motion:reduce){#steerKnob{transition:none}}
 </style></head><body>
 <canvas id="view"></canvas>
 <div id="hud"><div id="where"><div id="area"></div><div id="street"></div><div id="grade" title="Elevation above Hong Kong Principal Datum and road grade"></div></div>
@@ -120,8 +134,11 @@ h1,h2,p{margin:0}h1{font-size:36px;letter-spacing:-.045em}h2{font-size:24px;lett
 <a id="license" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors · ODbL</a>
 <div id="drive"><canvas id="dial" width="500" height="500"></canvas><div id="read"><div id="speed">0</div><label><span id="gear">N</span>KM/H</label></div><button id="condition" hidden title="Repair in garage"></button><div id="trip">0.00 KM</div></div>
 <div id="hint"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Drive</span><span><kbd>Space</kbd> Handbrake</span><span><kbd>M</kbd> Map</span></div>
-<div id="left" class="touch"><button data-key="KeyA" aria-label="Steer left"></button><button data-key="KeyD" aria-label="Steer right"></button></div>
-<div id="right" class="touch"><button data-key="KeyS" aria-label="Brake or reverse"></button><button id="go" data-key="KeyW" aria-label="Accelerate"></button></div>
+<div id="steerPad" class="touch" role="slider" aria-label="Steering" aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+ <svg class="travel" viewBox="0 0 120 120" aria-hidden="true"><path d="M20 54l-6 6 6 6M100 54l6 6-6 6"/><path opacity=".42" d="M60 10v6m0 88v6M28 60h8m48 0h8"/></svg>
+ <span id="steerKnob"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13"/><path d="M3 14q13-4 26 0M4 15q9 1 10 13m14-13q-9 1-10 13"/><circle cx="16" cy="16" r="2" fill="currentColor" stroke="none"/><path d="M16 2.5V6" stroke="var(--y)" stroke-width="3"/></svg></span>
+</div>
+<div id="right" class="touch"><button id="brake" data-key="KeyS" aria-label="Brake or reverse"></button><button id="go" data-key="KeyW" aria-label="Accelerate"></button></div>
 <section id="reference" hidden aria-label="Photographed roads">
 <div class="refNav"><button id="prevPhoto" aria-label="Previous road">‹</button><span id="refIndex"></span><button id="nextPhoto" aria-label="Next road">›</button><button id="closePhoto" aria-label="Close photo guide">×</button></div>
 <strong id="refSpot"></strong><div id="refNote"></div>
