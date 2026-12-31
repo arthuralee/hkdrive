@@ -523,6 +523,7 @@ async function main(){
   if(photoAngle!==null)orbit=photoAngle
   else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim,dt?1.1:Infinity)
+  const covered=under&&!world.userData.inCut
   for(const update of streetscapes)update(p.x,p.z)
   const floor=contactFloor(p.e,p.x,p.z,p.flight)
   p.altitude=seat(hero,p,under)
@@ -575,7 +576,7 @@ async function main(){
   walk(p.x,p.z,sim)
   const rail=tram(p.x,p.z,sim,trafficSim.density)
   streetLife(p.x,p.z,sim);detailedRoads(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z)
-  sky(camera,p,renderer,p.night,under);green(p.x,p.z)
+  sky(camera,p,renderer,p.night,covered);green(p.x,p.z)
   meter?.mark()
   ui.stepNavigation?.(near,sim)
   stream(p.x,p.z,sim,dt,frameStart)
@@ -614,7 +615,7 @@ async function main(){
    target.set(p.x+Math.sin(theta)*15,camera.position.y+Math.tan(scenic.pitch*Math.PI/180)*15,p.z-Math.cos(theta)*15)
   }
   camera.lookAt(target)
-  weather(camera,p,renderer,under,dt,sim)
+  weather(camera,p,renderer,covered,dt,sim)
   if(sound)stage?.update(p,drive,trafficSim.cars,rail,a,under,view,p.v>0?down('KeyS'):down('KeyW'),down('Space'),dt,signals,sim)
   for(let group of [city])for(let m of group.children){
    let g=m.geometry;if(!g)continue
@@ -624,7 +625,8 @@ async function main(){
   }
   if(sim-lastHUD>1/30||sim===0){ui.update(near,sim);lastHUD=sim}
   meter?.mark()
-  photograph(quality&&!safe,player,under)
+  world.userData.driver=hero
+  photograph(quality&&!safe,player,covered)
  }
  function frame(){
   // A queued RAF timestamp can predate the end of boot or a menu change.

@@ -1,3 +1,4 @@
+import {openCut} from './cuttings.js'
 import {harbour} from './harbour.js'
 import {cloudMap,streetProbe,probeStrength} from './street-materials.js'
 import {streetLighting} from './street-lighting.js'
@@ -102,13 +103,13 @@ function grassTexture(){return terrainGrass()}
 function portalOpenings(materials,portals){
  if(!portals.length)return materials
  const num=x=>x.toFixed(5)
- const openings=portals.map(({p,half,length})=>`
+ const openings=portals.map(({p,half,length,cut})=>`
   {
    vec2 offset=portalPosition.xz-vec2(${num(p.x)},${num(p.z)});
    vec2 inward=vec2(${num(p.dx)},${num(p.dz)});
    float t=dot(offset,inward);
    if(t>-.13&&t<${num(length)}&&abs(dot(offset,vec2(inward.y,-inward.x)))<${num(half+.025)}&&
-      portalPosition.y>${num(p.y-.24)}+t*${num(p.slope)}&&
+      portalPosition.y>${num(p.y-(cut?3:.24))}+t*${num(p.slope)}&&
       portalPosition.y<${num(p.y+5.45)}+t*${num(p.slope)}) discard;
   }
  `).join('')
@@ -146,7 +147,13 @@ export function surface(scene,data,net,pilotLighting){
  const crossings=net&&footwayIndex({roads:[],paint:data.paint}).crossingsAt
  // The projected portals draw their own depth-tested aperture. Cutting
  // the terrain as well removes unrelated roads above and beside the bore.
- const portals=data.roads.filter(r=>r.bore&&!r.restoredTunnel).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
+ const portals=data.roads.filter(r=>r.bore&&(!r.restoredTunnel||r.en==='Pedder Street Underpass')).flatMap(road=>{
+  const alignment=aberdeenAlignment(road)
+  return alignment.portals.map(p=>{
+   const cut=openCut(road,alignment,p)
+   return {p,half:road.w/2+.63,length:cut?cut.run+.3:52,cut}
+  })
+ })
  const built=new Map();let lastX=1e8,lastZ=1e8
  const visible=compact?435:535,retain=compact?565:850
  function* build(chunk){

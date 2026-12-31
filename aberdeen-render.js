@@ -1,3 +1,4 @@
+import {openCut,buildCut,portalShell} from './cuttings.js'
 import {mergePaint} from './lane-drops.js'
 import {signContext} from './mobile-profile.js'
 import {laneAxis,widening,extraDividers} from './lane-transitions.js'
@@ -16,6 +17,27 @@ export function aberdeenTubes(scene,data){
 export function* tubeSteps(scene,data){
  let work=0
  const roots=new Map(),material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+ // The lining is unlit geometry. Simulate diffuse strips and lower wall
+ // bounce in linear light, using the same material in the preview and bore.
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 tubePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntubePoint=position;')
+  shader.fragmentShader='varying vec3 tubePoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 v=tubePoint-cameraPosition;
+   float d=length(v);
+   vec3 surface=abs(normalize(cross(dFdx(v),dFdy(v))));
+   float wall=1.-smoothstep(.3,.85,surface.y);
+   vec2 uv=vec2(dot(tubePoint.xz,vec2(surface.z,surface.x)),tubePoint.y);
+   float joints=abs(fract(uv.x*.52)-.5);
+   float panel=1.-smoothstep(.003,.012+fwidth(uv.x),joints);
+   float lamps=smoothstep(.83,.94,outgoingLight.r);
+   float ceramic=smoothstep(.22,.53,outgoingLight.r)*wall;
+   float sway=.5+.5*sin(uv.x*1.17);
+   vec3 tint=mix(vec3(.51,.54,.58),vec3(.25,.33,.37),ceramic);
+   vec3 base=outgoingLight*tint*(.89+.11*sway-.14*panel*wall);
+   base*=1.-.38*smoothstep(3.,55.,d);
+   outgoingLight=mix(base,outgoingLight,lamps);
+   #include <opaque_fragment>`)
+ }
  const color=new T.Color(),surface=new Map()
  // Keep tunnel structure clear of street and viaduct travel envelopes.
  // Conflicting panels remain visible and solid from the tunnel side.
@@ -37,9 +59,10 @@ export function* tubeSteps(scene,data){
    }
   }
  }
- function crossesStreet([x,y,z]){
+ function crossesStreet([x,y,z],approach){
   let ground
   for(const e of surface.get(streetKey(Math.floor(x/tileSize),Math.floor(z/tileSize)))||[]){
+   if(e.r.id===approach)continue
    const t=(x-e.x)*e.dx+(z-e.z)*e.dz
    // A car's front and rear extend beyond the final road vertex.
    // Give a turning vehicle room on the street side of a portal.
@@ -238,11 +261,14 @@ export function* tubeSteps(scene,data){
    roots.set(road.bore,{tube,mouths,portals:[],restored:road.restoredTunnel})
   }
   const {tube,mouths,portals:allPortals}=roots.get(road.bore)
-  allPortals.push(...portals)
+  const cuts=portals.map(p=>openCut(road,alignment,p)).filter(Boolean)
+  if(cuts.length)roots.get(road.bore).cuts=cuts
+  const gates=portals.map(p=>cuts.find(c=>c.end===p)?.gate??p)
+  allPortals.push(...gates)
   const tiles=new Map()
   const skirt="exterior"
   function polygon(tile,vertices,shade,solid){
-   const concealed=road.restoredTunnel&&(vertices.some(crossesStreet)||
+   const concealed=road.restoredTunnel&&(vertices.some(v=>crossesStreet(v))||
     crossesStreet(vertices[0].map((_,i)=>vertices.reduce((sum,v)=>sum+v[i],0)/vertices.length)))
    const key=tile+':'+solid+':'+concealed
    if(!tiles.has(key))tiles.set(key,{coords:[],indices:[],solid,concealed,exterior:tile===skirt})
@@ -266,6 +292,8 @@ export function* tubeSteps(scene,data){
   }
   const extra=extraDividers(road)
   for(const [i,{e,pt,n,volumes}] of sections.entries()){
+   // Open approaches use the actual ground cut, with no overhead lining.
+   if(cuts.some(c=>c.end.entry?e.s+e.len<=c.station+.001:e.s>=c.station-.001))continue
    const paint=painted[i].pt
    for(let j=0;j<n;j++){
     if(++work%6===0)yield
@@ -402,26 +430,28 @@ export function* tubeSteps(scene,data){
    tube.add(mesh)
    yield
   }
-  for(const portal of portals){
+  for(const portal of gates){
    const nearby=ways.filter(r=>r!==road&&r.bore===road.bore)
     .flatMap(r=>aberdeenAlignment(r).portals.map(p=>({...p,half:width(r)})))
     .filter(p=>Math.hypot(p.x-portal.x,p.z-portal.z)<22)
    const outer=wideApproach?Math.max(half,apron(portal)):half
    portal.half=outer
-   portalFront(mouths,portal,outer,road,nearby,road.restoredTunnel?crossesStreet:()=>false)
+   const cut=cuts.find(c=>c.gate===portal)
+   portalFront(mouths,portal,outer,road,nearby,road.restoredTunnel?crossesStreet:()=>false,cut)
+   if(cut)buildCut(mouths,cut,road,alignment,outer)
   }
  }
  return roots
 }
 
-function portalFront(group,p,half,road,nearby,crossesStreet){
+function portalFront(group,p,half,road,nearby,crossesStreet,cut){
  const portal=new T.Group()
  portal.position.set(p.x,p.y,p.z)
  portal.rotation.y=Math.atan2(-p.dx,-p.dz)
  group.add(portal)
  portal.name=road.en+' portal'
  function obscured(u,y,v){
-  return crossesStreet([p.x-u*p.dz-v*p.dx,p.y+y,p.z+u*p.dx-v*p.dz])
+  return crossesStreet([p.x-u*p.dz-v*p.dx,p.y+y,p.z+u*p.dx-v*p.dz],p.approach)
  }
  function slab(x,y,z,w,h,d,color){
   const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.92}))
@@ -446,13 +476,16 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
  for(const side of [-1,1]){
   const x=p.x-side*p.dz*(half+.8),z=p.z+side*p.dx*(half+.8)
   if(nearby.some(q=>Math.abs((x-q.x)*q.dz-(z-q.z)*q.dx)<q.half+1&&Math.abs(p.y-q.y)<3))continue
-  slab(side*(half+.41),2.97,.02,.84,5.95,1.24,0x9e9a88)
+  slab(side*(half+.41),2.72,.02,.84,5.45,1.24,0x9e9a88)
   slab(side*(half+1.02),1.7,-1.14,.78,3.4,3.42,0x898675)
+  const reveal=slab(side*(half+.18),2.55,.72,.36,5.1,.26,0x706f66)
+  reveal.userData.solid=false
  }
  // If the lintel runs through a road on the level above, do not leave
  // disconnected columns, lane arrows or signs in the street view.
- portal.userData.recessed=slab(0,5.92,.03,2*half+1.67,1.6,1.24,0xb5ad98).userData.concealed
- slab(0,6.77,.08,2*half+1.94,.17,1.36,0x837c70)
+ const crown=cut?5.92:6.72
+ portal.userData.recessed=slab(0,(crown+5.12)/2,.03,2*half+1.67,crown-5.12,1.24,cut?0x918878:0xb5ad98).userData.concealed
+ slab(0,crown+.05,.08,2*half+1.94,.17,1.36,0x837c70)
  // Close the spandrels between the rectangular header and the chamfered
  // lining. The entry projection uses the same shoulder profile.
  for(const side of [-1,1]){
@@ -480,6 +513,8 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   for(const side of [-1,1])slab(side*(half+1),3.12,-.96,1.96,7.48,2.53,0x928e7f)
   slab(0,-.93,-.96,2*half+3.6,1.72,2.53,0x777568)
  }
+ if(road.restoredTunnel)portalShell(portal,obscured,half,crown,p.slope,cut)
+ if(cut)return
  const label=(road.en||'Road underpass')+'|'+(road.zh||'')
  let map=portalLabels.get(label)
  if(!map){

@@ -25,15 +25,28 @@ const {update,hillside}=buildCrossing(scene,data,net)
 const entry=net.links.find(e=>e.r.id===888702297)
 const distant={...net.pose(entry,entry.len-120),e:entry}
 update(distant,distant,world,{cars:[]})
-assert(hillside.get('region-54').tube.visible&&hillside.get('region-59').tube.visible)
+// Only the projected openings belong in the outdoor view. Drawing the
+// full linings here would put the bore above intersecting surface roads.
+function assertPairedView(){
+ const windows=world.userData.tunnelWindows
+ assert.deepEqual(windows.map(w=>w.id).sort(),['region-54','region-59'])
+ for(const w of windows){
+  const bore=hillside.get(w.id)
+  assert.equal(w.tube,bore.tube)
+  assert(bore.portals.includes(w.end))
+  assert(!w.tube.visible)
+ }
+}
+assertPairedView()
 const visit={...net.pose(entry,entry.len-5),e:entry}
 update(visit,visit,world,{cars:[]})
 const cutting=scene.getObjectByName('Tuen Mun paired portal and retaining walls')
 assert(cutting?.visible)
 assert.equal(world.userData.entrance?.id,'region-54')
+assertPairedView()
 for(const id of ['region-54','region-59']){
   const {tube,mouths}=hillside.get(id)
-  assert(tube.visible)
+  assert(!tube.visible)
   assert.equal(mouths.children.length,1)
   assert.equal(mouths.children[0].visible,false)
 }

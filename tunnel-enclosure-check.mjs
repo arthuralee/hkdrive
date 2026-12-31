@@ -51,13 +51,14 @@ for(const road of data.roads.filter(r=>r.tunnel)){
  roadsByBore.get(id).push(road)
 }
 const harbourOpenings=meshIndex(openings)
-const summary={meters:0,bores:0,roads:0,stations:0,rays:0,openingRays:0,failures:[],portals:0}
+const summary={openStations:0,meters:0,bores:0,roads:0,stations:0,rays:0,openingRays:0,failures:[],portals:0}
 const ray=new Ray()
 for(const [id,roads] of roadsByBore){
  const harbour=id==='cross-harbour-tunnel'
  const root=harbour?group:hillside.get(id).tube
  const bvh=meshIndex(root)
  const portals=harbour?[]:hillside.get(id).portals
+ const cuts=(hillside.get(id)?.cuts??[]).map(c=>({...c,index:meshIndex(c.mesh)}))
  summary.bores++
  summary.portals+=portals.length
  for(const road of roads){
@@ -76,6 +77,31 @@ for(const [id,roads] of roadsByBore){
     const y=harbour?boreHeight(x,z):alignment.elevation(e.s+t,e)
     const missing=[]
     summary.stations++
+    // Map nodes at the grade break precede the physical headwall. In
+    // the open cut check the paved floor, both retaining walls and sky.
+    const ramp=cuts.find(c=>c.end.entry?e.s+t<c.station:e.s+t>c.station)
+    if(ramp){
+     summary.openStations++
+     for(const side of [-1,1]){
+      summary.rays++
+      ray.origin.set(x,y+.28,z)
+      ray.direction.set(side*e.dz,0,-side*e.dx)
+      const hit=ramp.index.raycastFirst(ray,DoubleSide,0,road.w/2+1)
+      if(!hit||hit.distance<road.w/2)missing.push('retaining wall '+side)
+     }
+     for(let lane=0;lane<road.lanes;lane++){
+      const offset=((lane+.5)/road.lanes-.5)*road.w
+      ray.origin.set(x+e.dz*offset,y+1,z-e.dx*offset)
+      ray.direction.set(0,-1,0)
+      summary.rays+=2
+      const hit=ramp.index.raycastFirst(ray,DoubleSide,.001,1.09)
+      if(!hit||hit.distance<.91)missing.push('approach surface '+lane)
+      ray.direction.set(0,1,0)
+      if(bvh.raycastFirst(ray,DoubleSide,0,10)||ramp.index.raycastFirst(ray,DoubleSide,0,10))missing.push('open sky '+lane)
+     }
+     if(missing.length)summary.failures.push({id,road:road.id,x,z,missing})
+     continue
+    }
     function cast(label,offset,eye,a,b,far=500){
      summary.rays++
      ray.origin.set(x+e.dz*offset,y+eye,z-e.dx*offset)

@@ -1,3 +1,4 @@
+import {inCut} from './cuttings.js'
 import * as T from 'three'
 import {boreHeight} from './bore.js'
 import {aberdeenTubes,tubeSteps} from './aberdeen-render.js'
@@ -239,22 +240,25 @@ export function buildCrossing(scene,data,net){
   const active=n?.e.r.bore
   stream?.(p,active,ms)
   const selected=hillside.get(active)
-  const core=selected?.restored||under&&!active&&p.z>1119&&p.z<2891
+  const outside=!under||!!inCut(selected?.cuts,p)
+  world.userData.inCut=under&&outside
+  world.userData.exitThroat=null
+  const core=(selected?.restored&&!outside)||(under&&!active&&p.z>1119&&p.z<2891)
   let nearest=null,range=Infinity
   if(core)for(const end of selected?.portals??harbourEnds){
    const d=Math.hypot(p.x-end.x,p.z-end.z)
    // In a short bore both mouths can be in range. Prioritise daylight
    // ahead, rather than projecting the entrance into the exit.
    const ahead=(end.x-p.x)*Math.sin(p.ang)-(end.z-p.z)*Math.cos(p.ang)
-   const score=d+(ahead<0?400:0)
+   const score=d+(ahead<0&&d>25?400:0)
    if(d<360&&score<range){range=score;nearest=end}
   }
-  world.userData.entrance=!under&&entries.find(({end})=>{
+  world.userData.entrance=outside&&entries.find(({end})=>{
    const x=end.x-p.x,z=end.z-p.z,along=x*end.dx+z*end.dz
    return along>=0&&along<80&&Math.abs(x*end.dz-z*end.dx)<12&&
     Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz>.55
   })
-  if(!under&&!world.userData.entrance&&stream){
+  if(outside&&!world.userData.entrance&&stream){
    let best=Infinity
    for(const [id,{tube,portals}] of hillside)for(const end of portals){
     const matches=end.approach===n?.e.r.id
@@ -280,17 +284,25 @@ export function buildCrossing(scene,data,net){
   const entrance=world.userData.entrance
   if(entrance)windows.push(entrance)
   world.userData.portal=nearest
+  world.userData.entryThroat=selected?.restored&&nearest&&range<26?
+   {end:nearest,tube:selected.tube,id:active,width:2*nearest.half}:null
   world.visible=!core
-  group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
-  for(const [id,{tube,mouths,portals,restored,cuttingMouths}] of hillside){
-   const inside=id===active
+  group.visible=under&&!outside||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
+  for(const [id,{tube,mouths,portals,restored,cuttingMouths,cuts}] of hillside){
+   const inside=id===active&&!outside
    const close=!core&&portals.some(end=>Math.hypot(p.x-end.x,p.z-end.z)<(restored&&!cuttingMouths?.has(end)?125:170))
    tube.visible=inside||!restored&&close
-   mouths.visible=inside||close
-   if(restored&&close&&!under){
+   mouths.visible=inside||close||!!cuts&&!core&&portals.some(end=>Math.hypot(p.x-end.x,p.z-end.z)<570)
+   if(restored&&close&&outside){
     for(const end of portals){
-     if(entrance?.end===end)continue
      const x=end.x-p.x,z=end.z-p.z,d=x*end.dx+z*end.dz
+     // An exiting bus can be outdoors with the chase camera still in
+     // the bore. Keep that throat available until the boom has cleared.
+     if(d>=0&&d<26&&Math.abs(x*end.dz-z*end.dx)<end.half&&
+       (active===id||end.approach===n?.e.r.id)&&
+       Math.sin(p.ang)*end.dx-Math.cos(p.ang)*end.dz<-.45)
+      world.userData.exitThroat={end,tube,mouths}
+     if(entrance?.end===end)continue
      if(d< -5||d>122||Math.abs(x*end.dz-z*end.dx)>Math.max(20,d*1.25))continue
      if(Math.sin(p.ang)*x-Math.cos(p.ang)*z< -12)continue
      windows.push({end,tube,id,width:2*end.half,distance:x*x+z*z})
@@ -304,7 +316,10 @@ export function buildCrossing(scene,data,net){
    }
    if(mouths.visible)for(const portal of mouths.children){
     if(portal.userData.recessed)portal.visible=inside&&!cuttingMouths?.has(portals[mouths.children.indexOf(portal)])
-    if(portal.visible)for(const mesh of portal.children)if(mesh.userData.concealed)mesh.visible=inside
+    if(portal.visible)for(const mesh of portal.children){
+     if(mesh.userData.backfill)mesh.visible=!inside&&!mesh.userData.concealed
+     else if(mesh.userData.concealed)mesh.visible=inside
+    }
    }
   }
   if(windows.length>2){
@@ -315,12 +330,17 @@ export function buildCrossing(scene,data,net){
   throughGlass.length=0
   for(const q of traffic.cars){
    const {model,e:{r}}=q
+   model.userData.projected=false
    model.userData.trafficBore=r.bore
    model.userData.streetCar=!r.tunnel
    if(r.bore){
-    model.visible=!!hillside.get(r.bore)?.tube.visible
+    const bore=hillside.get(r.bore)
+    const open=inCut(bore?.cuts,q)
+    if(open)model.userData.streetCar=true
+    model.visible=!!bore?.tube.visible||!!(outside&&open)
     if(!model.visible&&windows.some(w=>w.id===r.bore)){
      // Seat the vehicle normally, but only draw it through its own mouth.
+     model.userData.projected=true
      throughGlass.push(model)
      model.visible=true
     }
@@ -370,7 +390,56 @@ function clipExterior(camera,{x,z,dx,dz}){
 }
 
 export function renderCrossing(renderer,scene,camera,world){
- const end=world.userData.portal
+ // The driver's front axle and the camera can be on different sides
+ // of the gate. Keep the full skyline beside the opening until the
+ // camera actually crosses it. Only project the pixels inside the rim.
+ const entry=world.userData.entryThroat
+ if(entry){
+  const {x,z,dx,dz}=entry.end
+  if((camera.position.x-x)*dx+(camera.position.z-z)*dz<-.01){
+   const hidden=[]
+   const old=world.visible,visible=entry.tube.visible
+   try{
+    for(const obj of scene.children){
+     if(!obj.visible||obj.userData.trafficBore!==entry.id||obj.userData.streetCar)continue
+     obj.visible=false
+     hidden.push(obj)
+    }
+    entry.tube.visible=false
+    world.visible=true
+    renderer.render(scene,camera)
+    for(const obj of hidden)obj.visible=true
+    drawEntrance(renderer,scene,camera,entry,world.userData.driver)
+    return
+   }finally{
+    for(const obj of hidden)obj.visible=true
+    entry.tube.visible=visible
+    world.visible=old
+   }
+  }
+ }
+ const exit=world.userData.exitThroat
+ if(exit){
+  const {x,y,z,dx,dz,half}=exit.end
+  const a=camera.position.x-x,b=camera.position.z-z
+  if(a*dx+b*dz>0&&Math.abs(a*dz-b*dx)<half&&Math.abs(camera.position.y-y)<6){
+   const hidden=[]
+   exit.mouths.traverseVisible(obj=>{if(obj.userData.backfill)hidden.push(obj)})
+   for(const obj of hidden)obj.visible=false
+   exit.tube.visible=true
+   world.visible=false
+   try{return renderLayers(renderer,scene,camera,world,exit.end)}
+   finally{
+    exit.tube.visible=false
+    world.visible=true
+    for(const obj of hidden)obj.visible=true
+   }
+  }
+ }
+ return renderLayers(renderer,scene,camera,world,world.userData.portal)
+}
+
+function renderLayers(renderer,scene,camera,world,end){
  if(!end||!seesOutside(camera,end)){
   const traffic=world.userData.portalTraffic
   if(!traffic?.length)renderer.render(scene,camera)
@@ -424,8 +493,9 @@ export function renderCrossing(renderer,scene,camera,world){
 // entrance. Project the lined interior onto the opening, depth-tested
 // against the exterior, so the player and traffic in front still occlude it.
 let target,windowMesh
+const distantOpening=new T.Color(0x8b999f)
 const projected=new T.Vector3()
-function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
+function drawEntrance(renderer,scene,camera,{end,tube,id,width},driver){
  const {dx,dz,x,y,z}=end
  width=end.half?2*end.half:width
  if((x-camera.position.x)*dx+(z-camera.position.z)*dz<=0)return
@@ -453,25 +523,31 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
     float inset=max(0.,min(0.48,(h-3.95)*0.48/0.99))+max(0.,(h-4.94)*0.77/0.51);
     if(min(aperture.x,1.-aperture.x)*span<inset)discard;
     gl_FragColor=texture2D(interior,screen.xy/screen.w*.5+.5);
+    float jamb=min(aperture.x,1.-aperture.x)*span-inset;
+    float clearance=min(jamb,min(h,5.1-h));
+    gl_FragColor.rgb*=.57+.43*smoothstep(.0,.58,clearance);
     #include <colorspace_fragment>
    }`})
   windowMesh=new T.Mesh(new T.PlaneGeometry(),mat)
  }
- const tubeVisible=tube.visible
+ const tubeVisible=tube.visible,background=scene.background
  const hidden=[],revealed=[],prior=renderer.getRenderTarget(),clear=renderer.autoClear
  try{
   tube.visible=true
   for(const obj of scene.children){
-   if(!obj.visible||obj===tube||obj.isLight||obj.userData.trafficBore===id)continue
+   if(!obj.visible||obj===tube||obj===driver||obj.isLight)continue
+   if(obj.userData.trafficBore===id&&(obj.userData.projected||driver&&!obj.userData.streetCar))continue
    hidden.push(obj);obj.visible=false
   }
   for(const mesh of tube.children)if(!mesh.visible&&!mesh.userData.exterior){mesh.visible=true;revealed.push(mesh)}
-  target.setSize(Math.min(768,Math.round(768*camera.aspect)),Math.min(768,Math.round(768/camera.aspect)))
+  const limit=Math.min(1440,Math.max(renderer.domElement?.width||768,renderer.domElement?.height||432))
+  target.setSize(Math.min(limit,Math.round(limit*camera.aspect)),Math.min(limit,Math.round(limit/camera.aspect)))
   const w=target.width,h=target.height
   const l=Math.max(0,Math.floor(left*w)-2),b=Math.max(0,Math.floor(bottom*h)-2)
   target.scissor.set(l,b,Math.min(w,Math.ceil(right*w)+2)-l,Math.min(h,Math.ceil(top*h)+2)-b)
   target.scissorTest=true
   renderer.setRenderTarget(target)
+  scene.background=distantOpening
   renderer.render(scene,camera)
   renderer.setRenderTarget(prior)
   renderer.autoClear=false
@@ -484,6 +560,7 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
   renderer.setRenderTarget(prior)
   renderer.autoClear=clear
   for(const obj of hidden)obj.visible=true
+  scene.background=background
   tube.visible=tubeVisible
   for(const mesh of revealed)mesh.visible=false
  }
