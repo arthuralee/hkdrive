@@ -62,7 +62,7 @@ function draw(profile){
   const url='./?underpass='+[way,x,z].join(',')+'&time='+(time||'day')+(rain?'&weather=rain':'')
   const metric=k=>stats.map(s=>s[k].toLocaleString('en')).join(' → ')
   return `<section id="${id}" class="${photo?'paired':''}"><div class="top"><div><small>${district}</small><h2>${road}</h2></div><a class="drive" href="${url}">Drive here</a></div>
-  <div class="images">${photo?`<figure class="reference"><a href="${photo.image}"><img loading="lazy" src="${photo.image}" alt="Street photograph of ${road}"></a><figcaption>Reference</figcaption></figure>`:''}${['Before','After'].map(label=>{
+  <div class="images">${photo?`<figure class="reference">${photo.image?`<a href="${photo.image}"><img loading="lazy" src="${photo.image}" alt="Street photograph of ${road}"></a>`:`<p><a href="${photo.source}" target="_blank" rel="noopener">Open reference at source</a></p>`}<figcaption>Reference</figcaption></figure>`:''}${['Before','After'].map(label=>{
     const stage=label.toLowerCase(),src=dir+stage+'/'+id+'.webp'
     return `<figure class="${stage}"><a href="${src}"><img src="${src}" alt="${district}, ${road} ${stage} the lighting update"></a><figcaption>${label}</figcaption></figure>`
   }).join('')}</div>

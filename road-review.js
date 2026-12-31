@@ -115,7 +115,7 @@ export async function startReview(){
    <div class="heading"><div><h2><b>${number(row.id)}</b> <span></span><small lang="zh-HK"></small></h2><p></p></div>
    <a class="drive" href="${row.drive??('?road='+encodeURIComponent(row.road))}">${car} Drive here ${arrow}</a></div>
    <div class="images">
-    <figure class="real"><img loading="lazy" decoding="async" width="${row.width}" height="${row.height}" src="${row.image??('road-photos/'+row.id+'.webp')}"><figcaption>Reference photo</figcaption></figure>
+    <figure class="real">${row.hasPhoto===false?'<div class="source-only">Reference image not hosted.<br>See the credited source below.</div>':`<img loading="lazy" decoding="async" width="${row.width}" height="${row.height}" src="${row.image??('road-photos/'+row.id+'.webp')}">`}<figcaption>${row.hasPhoto===false?'Source link only':'Reference photo'}</figcaption></figure>
     <figure class="sim"><div class="status">Loading game…</div><img hidden><figcaption>In game</figcaption></figure>
     <input type="range" min="0" max="100" value="50" aria-label="Reveal reference photo">
     <div class="divider">‹ ›</div>
@@ -131,9 +131,9 @@ export async function startReview(){
    get('details').append(note)
    get('.sim figcaption').textContent='In game · Reframed'
   }
-  get('.real img').alt='Reference photo of '+row.road
+  if(get('.real img'))get('.real img').alt='Reference photo of '+row.road
   get('.sim img').alt='Hong Kong Drive rendering of '+row.road
-  get('.real img').onerror=()=>{get('.real img').alt='Photo unavailable. Open the source below.'}
+  if(get('.real img'))get('.real img').onerror=()=>{get('.real img').alt='Photo unavailable. Open the source below.'}
   const credit=get('.credit')
   anchor(credit,row.source,row.credit+' ↗')
   for(const l of row.licenses){credit.append(' · ');anchor(credit,l.url,l.name)}
@@ -154,7 +154,7 @@ export async function startReview(){
   if(!cards[i])return
   indicate(i)
   root.scrollTop+=cards[i].article.getBoundingClientRect().top-head.offsetHeight
-  cards[i].photo.loading='eager'
+  if(cards[i].photo)cards[i].photo.loading='eager'
   schedule()
  }
  function schedule(){

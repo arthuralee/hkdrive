@@ -16,6 +16,10 @@ for(const path of parts){
 const ids=catalog.map(r=>r.id)
 assert(ids.every(id=>links.has(id)&&cards.has(id)),'One or more views missing')
 const lines=[header.replace(/\d+ roads<\/h1>/,ids.length+' roads</h1>'),...ids.map(id=>links.get(id)),'</nav></details></header>']
+for(const id of ids){
+ const ref=catalog.find(p=>p.id===id)
+ if(!ref.hasPhoto)assert(!cards.get(id).includes('data:image/webp;base64,'),'Legacy export contains withheld reference '+id)
+}
 for(const id of ids)lines.push(cards.get(id),'<a href="#top">Road index ↑</a>',id<ids.length?'<a href="#road-'+(id+1)+'">Next road →</a>':'','</footer></article>')
 writeFileSync(target,lines.join('')+tail,{flag:'wx'})
 console.log('Merged',cards.size,'road comparisons')

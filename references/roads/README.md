@@ -1,12 +1,12 @@
 # Hong Kong road photographs
 
-Open the road link for the local photograph. Each entry matches the numbered camera profile in [photo-roads.js](../../photo-roads.js). The first 48 are the original set. Entries 49–83 come from the later geotagged survey.
+Open the road link for the licensed local photograph or the original source. Each entry matches the numbered camera profile in [photo-roads.js](../../photo-roads.js). The first 48 are the original set. Entries 49–83 come from the later geotagged survey.
 
 For visual changes, compare the photographed block with its in-game view. Check the camera direction and landmarks first. The playable lane can differ from the photographer’s position. The pictures span different years, so check dates before treating a detail as current.
 
-[manifest.json](manifest.json) records source pages, image URLs, attribution, available licence information, view coordinates, visual notes, dimensions and SHA-256 checksums. The 70 Commons files are original JPEGs. For the other 13 entries the archive uses the published view that matches the location notes, including the front view of the Chater Road panorama. Site credits identify the publisher where a photographer was unavailable.
+[manifest.json](manifest.json) records source pages, image URLs, attribution, available licence information, view coordinates, visual notes, dimensions and SHA-256 checksums. The 70 licensed reference images are retained. The remaining 13 entries are source links and camera metadata only; the image files and previews are not included.
 
-These files are private study references. Keep originals outside the deployed build. The private comparison page at `/?review=roads` and its offline report use reduced WebP copies. Regenerate the previews after archive changes with `node references/roads/prepare.mjs` (ImageMagick 7), then run `node build.mjs`. Check individual terms before publishing or using them as textures. A missing licence field grants no reuse rights.
+Public previews and offline exports contain only reference images with documented reusable licenses. Regenerate previews after archive changes with `node references/roads/prepare.mjs` (ImageMagick 7), then run `node build.mjs`. A missing licence field grants no reuse rights.
 
 Run `node references/roads/check.mjs` from the project root to verify the archive offline.
 
@@ -17,33 +17,33 @@ Run `node references/roads/check.mjs` from the project root to verify the archiv
 | 03 | [Hung Hom Bypass](images/03-hung-hom-bypass.jpg) | Tsim Sha Tsui East footway | [Mk2010](<https://commons.wikimedia.org/wiki/File:Hung_Hom_Bypass_pedestrian_walkway_(Hong_Kong).jpg>) |
 | 04 | [Argyle Street](images/04-argyle-street.jpg) | Mong Kok Commercial Centre at Nathan Road | [Dosmzim0018](<https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Argyle_Street_near_Nathan_Road_November_2020_SS2_05.jpg>) |
 | 05 | [Princess Margaret Road](images/05-princess-margaret-road.jpg) | Hong Kong Metropolitan University | [ThirdThink](<https://commons.wikimedia.org/wiki/File:Princess_Margaret_Road_2023.jpg>) |
-| 06 | [Prince Edward Road West](images/06-prince-edward-road-west.jpg) | Flower Market shophouses at Yuen Ngai Street | [Hong Kong Tourism Board](<https://www.discoverhongkong.com/ru/interactive-map/prince-edward-road-west.html>) |
+| 06 | Prince Edward Road West (source only) | Flower Market shophouses at Yuen Ngai Street | [Hong Kong Tourism Board](<https://www.discoverhongkong.com/ru/interactive-map/prince-edward-road-west.html>) |
 | 07 | [Cross-Harbour Tunnel](images/07-cross-harbour-tunnel.jpg) | Hung Hom portal | [Foaukmaod](<https://commons.wikimedia.org/wiki/File:HK_Hung_Hom_%E5%BA%B7%E8%8E%8A%E9%81%93_Hong_Chong_Road_tunnel_bus_view_%E9%A6%99%E6%B8%AF%E6%B5%B7%E5%BA%95%E9%9A%A7%E9%81%93_Cross-Harbour_Tunnel_name_sign_Mar-2013.JPG>) |
 | 08 | [Ferry Street](images/08-ferry-street.jpg) | Ferry Point near Austin Road | [Tweme Rum Lnsolwi](<https://commons.wikimedia.org/wiki/File:HK_%E4%BD%90%E6%95%A6_Jordan_%E6%B8%A1%E8%88%B9%E8%A1%97_Ferry_Street_near_%E6%9F%AF%E5%A3%AB%E7%94%B8%E9%81%93_Austin_Road_March_2020_SS2_02.jpg>) |
 | 09 | [Salisbury Road](images/09-salisbury-road.jpg) | The Peninsula opposite the Cultural Centre | [Uafechusi](<https://commons.wikimedia.org/wiki/File:HK_TST_Salisbury_Road_Peninsula_Hotel_facade_KMB_bus_stop_sign_HKCC_%E9%A6%99%E6%B8%AF%E6%96%87%E5%8C%96%E4%B8%AD%E5%BF%83_Cultural_Centre.JPG>) |
 | 10 | [Lin Cheung Road](images/10-lin-cheung-road.jpg) | West Kowloon Station west entrance | [Qwer132477](<https://commons.wikimedia.org/wiki/File:Hong_Kong_West_Kowloon_Station_exterior%EF%BC%88West%EF%BC%892021_08_part2.jpg>) |
 | 11 | [Canton Road](images/11-canton-road.jpg) | Harbour City near Haiphong Road | [Daivewoi Huongs](<https://commons.wikimedia.org/wiki/File:HK_TST_%E5%B0%96%E6%B2%99%E5%92%80_Tsim_Sha_Tsui_%E5%BB%A3%E6%9D%B1%E9%81%93_Canton_Road_bus_stop_signs_near_%E6%B5%B7%E6%B8%AF%E5%9F%8E_Harbour_City_%E4%B8%AD%E5%BF%83_Centre_March_2020_SS2_08.jpg>) |
-| 12 | [Boundary Street](images/12-boundary-street.jpg) | Western terminus near Tung Chau Street | [Christopher DeWolf / Zolima CityMag](<https://zolimacitymag.com/boundary-street-hong-kongs-invisible-frontier/>) |
-| 13 | [Jordan Road](images/13-jordan-road.jpg) | Nathan Road at New Lucky House | [James Clark / Nomadic Notes](<https://www.nomadicnotes.com/daxiong-hotel-hong-kong/>) |
+| 12 | Boundary Street (source only) | Western terminus near Tung Chau Street | [Christopher DeWolf / Zolima CityMag](<https://zolimacitymag.com/boundary-street-hong-kongs-invisible-frontier/>) |
+| 13 | Jordan Road (source only) | Nathan Road at New Lucky House | [James Clark / Nomadic Notes](<https://www.nomadicnotes.com/daxiong-hotel-hong-kong/>) |
 | 14 | [Ma Tau Wai Road](images/14-ma-tau-wai-road.jpg) | To Kwa Wan Station Exit A at Lok Shan Road | [SAMYUELau Tze Meam](<https://commons.wikimedia.org/wiki/File:HK_TKW_To_Kwa_Wan_MTR_Station_A_exit_and_entrance_Ma_Tau_Wai_Road_n_Lok_Shan_Road_March_2025_R12S.jpg>) |
 | 15 | [Chatham Road South](images/15-chatham-road-south.jpg) | Granville Road near the former Ramada | [Ceeseven](<https://commons.wikimedia.org/wiki/File:Chatham_Road_South_near_Ramada_Hotel_Kowloon.jpg>) |
-| 16 | [Chatham Road North](images/16-chatham-road-north.jpg) | Below Fat Kwong Street bridge at Chatham Gate | [@irwinsychan / Explorest](<https://www.explorest.com/places/hong-kong/hung-hom/fat-kwong-st-view-of-chatham-rd-north-chatham-gate>) |
+| 16 | Chatham Road North (source only) | Below Fat Kwong Street bridge at Chatham Gate | [@irwinsychan / Explorest](<https://www.explorest.com/places/hong-kong/hung-hom/fat-kwong-st-view-of-chatham-rd-north-chatham-gate>) |
 | 17 | [King's Road](images/17-kings-road.jpg) | Fortress Hill tram stop | [Hotimyelaoams](<https://commons.wikimedia.org/wiki/File:HK_North_Point_King%27s_Road_night_tram_stop_visitors_May-2014.JPG>) |
-| 18 | [Chai Wan Road](images/18-chai-wan-road.jpg) | Yee Tai Street footbridge | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1295>) |
-| 19 | [Gloucester Road](images/19-gloucester-road.jpg) | Wan Chai office corridor near Fleming Road | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=110>) |
-| 20 | [Connaught Road West](images/20-connaught-road-west.jpg) | Queen Street bus island | [The Sun / on.cc](<https://the-sun.on.cc/cnt/news/20130805/00410_030.html>) |
-| 21 | [Hennessy Road](images/21-hennessy-road.jpg) | Canal Road Flyover at Bowrington | [羅定明 / 旅拍網](<https://www.travphotos.cn/travel/detail.jsp?id=52269233&kind=1964>) |
-| 22 | [Des Voeux Road West](images/22-des-voeux-road-west.jpg) | Eco Tree Hotel and Eastern Street tram stop | [Eco Tree Hotel / Dayuse](<https://en.dayuse.com.hk/hotels/hong-kong/eco-tree-hotel>) |
+| 18 | Chai Wan Road (source only) | Yee Tai Street footbridge | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1295>) |
+| 19 | Gloucester Road (source only) | Wan Chai office corridor near Fleming Road | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=110>) |
+| 20 | Connaught Road West (source only) | Queen Street bus island | [The Sun / on.cc](<https://the-sun.on.cc/cnt/news/20130805/00410_030.html>) |
+| 21 | Hennessy Road (source only) | Canal Road Flyover at Bowrington | [羅定明 / 旅拍網](<https://www.travphotos.cn/travel/detail.jsp?id=52269233&kind=1964>) |
+| 22 | Des Voeux Road West (source only) | Eco Tree Hotel and Eastern Street tram stop | [Eco Tree Hotel / Dayuse](<https://en.dayuse.com.hk/hotels/hong-kong/eco-tree-hotel>) |
 | 23 | [Connaught Road Central](images/23-connaught-road-central.jpg) | Central underpass near Pedder Street | [Edwin Leong](<https://commons.wikimedia.org/wiki/File:Connaught_Road_C_-_Central_(7318769180).jpg>) |
-| 24 | [Lung Wo Road](images/24-lung-wo-road.jpg) | West approach to the Tamar Park underpass | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1902>) |
+| 24 | Lung Wo Road (source only) | West approach to the Tamar Park underpass | [Film Promotion and Facilitation Section, Hong Kong](<https://fpf.ccidahk.gov.hk/en/location/detail.php?id=1902>) |
 | 25 | [Shau Kei Wan Road](images/25-shau-kei-wan-road.jpg) | Bend at Nam On Lane | [Ceeseven](<https://commons.wikimedia.org/wiki/File:Shau_Kei_Wan_Road_towards_Nam_On_Lane.jpg>) |
-| 26 | [Harcourt Road](images/26-harcourt-road.jpg) | Admiralty footbridges near Tim Mei Avenue | [David Clarke / Hong Kong in Transition, HKU](<https://arthistory.hku.hk/HKinTransition/image_detail.php?id=17926>) |
+| 26 | Harcourt Road (source only) | Admiralty footbridges near Tim Mei Avenue | [David Clarke / Hong Kong in Transition, HKU](<https://arthistory.hku.hk/HKinTransition/image_detail.php?id=17926>) |
 | 27 | [Des Voeux Road Central](images/27-des-voeux-road-central.jpg) | Morrison Street and Western Market terminus | [Mk2010](<https://commons.wikimedia.org/wiki/File:Des_Voeux_Road_Central_at_Morrison_Street_(Hong_Kong).jpg>) |
 | 28 | [Johnston Road](images/28-johnston-road.jpg) | O'Brien Road tram stop | [Fongs Gomyeal 260](<https://commons.wikimedia.org/wiki/File:HK_%E7%81%A3%E4%BB%94_Wan_Chai_%E8%8E%8A%E5%A3%AB%E6%95%A6%E9%81%93_Johnston_Road_56W_%E6%9F%AF%E5%B8%83%E9%80%A3%E9%81%93_O%27Brien_Road_tram_stop_sign_Dec-2013_black_78_tram_body_ads_No18_On_Lan_Street.JPG>) |
 | 29 | [Queensway](images/29-queensway.jpg) | Admiralty tram stop at United Centre | [WiNG](<https://commons.wikimedia.org/wiki/File:Queensway_200908.jpg>) |
-| 30 | [Queen's Road Central](images/30-queens-road-central.jpg) | Sheung Wan near number 290 | [Pic2Map, cynozz](<https://www.pic2map.com/cynozz.html>) |
+| 30 | Queen's Road Central (source only) | Sheung Wan near number 290 | [Pic2Map, cynozz](<https://www.pic2map.com/cynozz.html>) |
 | 31 | [Queen's Road East](images/31-queens-road-east.jpg) | Wu Chung House frontage | [姒姓賢寧](<https://commons.wikimedia.org/wiki/File:Queen%27s_Road_East_near_Wu_Chung_House_in_June_2025.jpg>) |
-| 32 | [Chater Road](images/32-chater-road.jpg) | Pedder Street crossing at Chater House | [Wolfgang Lin / 360Cities](<https://www.360cities.net/image/chater-road-pedestrian-precinct-central-hong-kong>) |
+| 32 | Chater Road (source only) | Pedder Street crossing at Chater House | [Wolfgang Lin / 360Cities](<https://www.360cities.net/image/chater-road-pedestrian-precinct-central-hong-kong>) |
 | 33 | [Tai Tam Road](images/33-tai-tam-road.jpg) | Tai Tam Tuk dam approach | [Prosperity Horizons](<https://commons.wikimedia.org/wiki/File:Tai_Tam_Road_near_Tai_Tam_Tuk_Reservoir.jpg>) |
 | 34 | [Pok Fu Lam Road](images/34-pok-fu-lam-road.jpg) | Below Chi Fu Fa Yuen | [Tonyhoi Tsai](<https://commons.wikimedia.org/wiki/File:HK_Pokfulam_Road_%E8%96%84%E6%89%B6%E6%9E%97%E9%81%93_Pok_Fu_Lam_Road_view_Chi_Fu_Fa_Yuen_March-2012.jpg>) |
 | 35 | [Shek O Road](images/35-shek-o-road.jpg) | Cape D’Aguilar Road turnoff | [Nesnad](<https://commons.wikimedia.org/wiki/File:Shek_O_Road_driving_-_Jan_31_2006.jpg>) |

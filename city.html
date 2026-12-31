@@ -25,7 +25,7 @@ for(const r of rows){
  card.innerHTML=`<div class="line"><div><small>${r.district}</small><h2>${r.road}</h2></div><a class="drive" href="./?pilot=1&underpass=${r.start}">Drive</a></div>
  <div class="images">${[r.image,'city-views/before/'+r.id+'.webp','city-views/after/'+r.id+'.webp'].map((url,i)=>{
  const label=['Street photo','Street detail off','Street detail on'][i]
- return `<figure class="${i===2?'chosen':''}"><figcaption class="${i===2?'gold':''}">${label}</figcaption><a target="_blank" rel="noopener" href="${url}"><img loading="lazy" src="${url}" alt="${r.road} · ${label}"></a></figure>`
+ return `<figure class="${i===2?'chosen':''}"><figcaption class="${i===2?'gold':''}">${label}</figcaption>${url?`<a target="_blank" rel="noopener" href="${url}"><img loading="lazy" src="${url}" alt="${r.road} · ${label}"></a>`:`<p><a href="${r.source}" target="_blank" rel="noopener">Open reference at source</a></p>`}</figure>`
  }).join('')}</div>
  <footer>Photo by <a href="${r.source}">${r.credit}</a> · ${r.licenses.map(l=>`<a href="${l.url}">${l.name}</a>`).join(' · ')}</footer>`
  main.append(card)

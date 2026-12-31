@@ -28,7 +28,8 @@ export async function report(cards,progress,signal){
  <details open><summary>Road index</summary><nav>${cards.map(({row:r})=>'<a href="#road-'+r.id+'">'+r.id+' · '+html(r.road)+'</a>').join('')}</nav></details></header>`]
  for(const [i,{row:r,result}] of cards.entries()){
   signal.throwIfAborted()
-  const [photo,frame]=await Promise.all([r.image??('road-photos/'+r.id+'.webp'),result.src].map(async url=>{
+  const [photo,frame]=await Promise.all([r.hasPhoto===false?null:r.image??('road-photos/'+r.id+'.webp'),result.src].map(async url=>{
+   if(!url)return null
    const res=await fetch(url,{signal})
    if(!res.ok)throw Error('Photo unavailable for '+r.road)
    const blob=await res.blob()
@@ -36,7 +37,7 @@ export async function report(cards,progress,signal){
    return dataURL(blob)
   }))
   content.push(`<article id="road-${r.id}"><h2><b>${r.id}</b> · ${html(r.road)}</h2><p>${html(r.spot)}</p>
-   <section style="--ratio:${r.width/r.height}"><figure>Reference photo<img loading="lazy" width="${r.width}" height="${r.height}" src="${photo}" alt="Reference photo"></figure>
+   <section style="--ratio:${r.width/r.height}"><figure>${photo?`Reference photo<img loading="lazy" width="${r.width}" height="${r.height}" src="${photo}" alt="Reference photo">`:`Reference image not hosted. <a href="${html(r.source)}">Open source</a>.`}</figure>
    <figure>In game<img loading="lazy" width="${r.width}" height="${r.height}" src="${frame}" alt="In-game rendering"></figure></section>
    <p>${html(r.note)}</p>${tripod(r.id)?'<p><b>Reframed</b> · '+html(tripod(r.id).framing)+'</p>':''}<small>Photo · <a href="${html(r.source)}">${html(r.credit)}</a>${r.licenses.map(l=>' · <a href="'+html(l.url)+'">'+html(l.name)+'</a>').join('')} · Resized for comparison</small>
    <footer><a href="#top">Road index ↑</a>${i+1<cards.length?'<a href="#road-'+cards[i+1].row.id+'">Next road →</a>':''}</footer></article>`)

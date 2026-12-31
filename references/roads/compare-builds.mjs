@@ -2,6 +2,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
+const catalog=JSON.parse(readFileSync(new URL('previews/index.json',import.meta.url)))
 const [before,after,target]=process.argv.slice(2)
 assert(target,'Usage: node references/roads/compare-builds.mjs before.html after.html comparison.html')
 const articles=path=>readFileSync(path,'utf8').split('<article id="road-')
@@ -39,7 +40,11 @@ const image=(s,type)=>{
 for(const [i,r] of rows.entries()){
  const prev=old[i]
  assert.equal(r.split('<section')[0],prev.split('<section')[0])
- assert.equal(image(r,'webp'),image(prev,'webp'))
+ const id=parseInt(r)
+ const record=catalog.find(p=>p.id===id)
+ assert(record,'Unknown reference '+id)
+ if(record.hasPhoto)assert.equal(image(r,'webp'),image(prev,'webp'))
+ else assert(![r,prev].some(s=>s.includes('data:image/webp;base64,')),'Legacy export contains withheld reference '+id)
  const shot=image(prev,'jpeg').replace('alt="In-game rendering"','alt="Previous game view"')
  assert(r.includes('<figure>In game<img'))
  // Keep the current capture second in the document for verification.

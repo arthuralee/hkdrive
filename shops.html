@@ -28,13 +28,13 @@ const descriptions=[
 ]
 function draw(mobile){
  document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mobile)))
- document.getElementById('rows').innerHTML=data.map(({id,ref,road,way,x,z,source,credit,spot,stats},i)=>{
+ document.getElementById('rows').innerHTML=data.map(({id,ref,road,way,x,z,source,credit,spot,hasPhoto,stats},i)=>{
   const [district,caption]=descriptions[i],dir='shop-views/'+(mobile?'mobile-':'')
   const [before,after]=stats[mobile]
   const url='./?underpass='+[way,x,z].join(',')+(i===3?'&time=night':'')
   return `<section id="${id}"><div class="top"><div><small>0${i+1} &nbsp; / &nbsp; ${district}</small><h2>${road}${i===3?' after dark':''}</h2></div><a class="drive" href="${url}">Drive here ↗</a></div>
   <p>${caption}</p><div class="images">${['before','after'].map((pass,j)=>`<figure><a href="${dir+pass}/${id}.webp"><img src="${dir+pass}/${id}.webp" alt="${road} ${pass} the storefront update"></a><figcaption><b>${j?'After':'Before'}</b> ${mobile?'Compact':'Full'} graphics</figcaption></figure>`).join('')}</div>
-  <div class="reference"><a href="road-photos/${ref}.webp"><img src="road-photos/${ref}.webp" alt="${spot}"></a><div><span class="label">Street reference</span><br>${spot}<br><a href="${source}">${credit} ↗</a></div></div>
+  <div class="reference">${hasPhoto?`<a href="road-photos/${ref}.webp"><img src="road-photos/${ref}.webp" alt="${spot}"></a>`:`<a href="${source}" target="_blank" rel="noopener">Open reference at source</a>`}<div><span class="label">Street reference</span><br>${spot}<br><a href="${source}">${credit} ↗</a></div></div>
   <div class="stat">Draw calls &nbsp;${before.calls} → ${after.calls} &nbsp; · &nbsp; Textures &nbsp;${before.textures} → ${after.textures} &nbsp; · &nbsp; Triangles &nbsp;${before.triangles.toLocaleString()} → ${after.triangles.toLocaleString()}</div></section>`
  }).join('')
 }

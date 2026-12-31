@@ -4,6 +4,7 @@ import {setTerrain} from './elevation.js'
 import {planRetail,packRetail} from './retail-data.mjs'
 import {profiles} from './photo-roads.js'
 import fs from 'node:fs'
+import {publishable} from './references/roads/public-policy.mjs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
 fs.mkdirSync('dist',{recursive:true})
@@ -17,7 +18,19 @@ if(fs.existsSync('lane-results.json')){
 }
 fs.cpSync('references/regional/renders','dist/region-renders',{recursive:true})
 fs.cpSync('references/regional/previews','dist/region-photos',{recursive:true})
-fs.cpSync('references/roads/previews','dist/road-photos',{recursive:true})
+// Never copy stale or unreviewed image files from the reference archive.
+const roadManifest=JSON.parse(fs.readFileSync('references/roads/manifest.json','utf8'))
+const roadIndex=JSON.parse(fs.readFileSync('references/roads/previews/index.json','utf8'))
+if(roadIndex.length!==roadManifest.length)throw Error('Road reference index mismatch')
+for(const [i,row] of roadManifest.entries()){
+ const indexed=roadIndex[i], allowed=publishable(row)
+ if(indexed.id!==row.id||indexed.hasPhoto!==allowed||indexed.credit!==row.credit||indexed.source!==row.source||JSON.stringify(indexed.licenses)!==JSON.stringify(row.licenses))throw Error('Road reference policy mismatch '+row.id)
+ if(!allowed&&(row.file!==null||fs.existsSync('references/roads/previews/'+row.id+'.webp')))throw Error('Uncleared road image '+row.id)
+}
+fs.rmSync('dist/road-photos',{recursive:true,force:true})
+fs.mkdirSync('dist/road-photos')
+for(const row of roadManifest.filter(publishable))fs.copyFileSync('references/roads/previews/'+row.id+'.webp','dist/road-photos/'+row.id+'.webp')
+fs.writeFileSync('dist/road-photos/index.json',JSON.stringify(roadIndex))
 fs.copyFileSync('road-review.css','dist/road-review.css')
 await build({entryPoints:['road-review.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',format:'esm',outfile:'dist/road-review.js'})
 fs.cpSync('sfx','dist/sfx',{recursive:true})
@@ -176,15 +189,15 @@ const comparisons=readPilot('city-views.json').map(({id,district},i)=>{
  if(a.id!==id||b.id!==id||a.x!==b.x||a.z!==b.z||a.way!==b.way)throw Error('City camera mismatch '+id)
  for(const stage of ['before','after'])fs.accessSync('city-views/'+stage+'/'+id+'.webp')
  const p=id<=83?legacyPhotos[id-1]:regionalPhotos[id-84]
- const image=id<=83?'road-photos/'+id+'.webp':p.image
- fs.accessSync('dist/'+image)
+ const image=id<=83?(p.hasPhoto?'road-photos/'+id+'.webp':null):p.image
+ if(image)fs.accessSync('dist/'+image)
  return {id,district,image,road:b.road,start:[b.way,b.x,b.z].join(','),credit:p.credit||p.creator,source:p.source||p.sourceUrl,licenses:p.licenses||[{name:p.license,url:p.licenseUrl}]}
 })
 fs.cpSync('city-views','dist/city-views',{recursive:true})
 fs.writeFileSync('dist/city.html',fs.readFileSync('city.html','utf8').replace('/*ROWS*/[]',()=>JSON.stringify(comparisons).replaceAll('<','\\u003c')))
 
 const shopComparisons=readPilot('shop-views.json').map(({id,ref},i)=>{
- const {road,source,credit,spot}=legacyPhotos[ref-1]
+ const {road,source,credit,spot,hasPhoto}=legacyPhotos[ref-1]
  const stats=['','mobile-'].map(prefix=>['before','after'].map(stage=>{
   const dir='shop-views/'+prefix+stage
   fs.accessSync(dir+'/'+id+'.webp')
@@ -192,7 +205,7 @@ const shopComparisons=readPilot('shop-views.json').map(({id,ref},i)=>{
  }))
  const {way,x,z}=stats[0][0]
  if(!stats.flat().every(s=>s.id===id&&s.x===x&&s.z===z&&s.way===way&&s.road===road))throw Error('Shop camera mismatch '+id)
- return {id,ref,road,way,x,z,source,credit,spot,stats}
+ return {id,ref,road,way,x,z,source,credit,spot,hasPhoto,stats}
 })
 fs.cpSync('shop-views','dist/shop-views',{recursive:true})
 fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/shopfront-credits.txt','utf8'))
@@ -211,8 +224,8 @@ function compareScenes(name,folder,title,update){
    let photo
    if(ref&&folder==='street-views'){
     const p=ref<=83?legacyPhotos[ref-1]:regionalPhotos[ref-84]
-    const image=ref<=83?'road-photos/'+ref+'.webp':p.image
-    fs.accessSync('dist/'+image)
+    const image=ref<=83?(p.hasPhoto?'road-photos/'+ref+'.webp':null):p.image
+    if(image)fs.accessSync('dist/'+image)
     photo={image,source:p.source||p.sourceUrl,credit:p.credit||p.creator,licenses:p.licenses||[{name:p.license,url:p.licenseUrl}]}
    }
    return {view,stats:[a,b],photo}

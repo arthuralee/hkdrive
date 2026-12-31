@@ -1,8 +1,9 @@
 // Run after building. Optionally supply the HTML downloaded from ?review=roads.
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {cameraFor} from '../../road-review.js'
+import {publishable} from './public-policy.mjs'
 import {profiles} from '../../photo-roads.js'
 
 const read=name=>readFileSync(new URL(name,import.meta.url))
@@ -11,6 +12,7 @@ const catalog=JSON.parse(read('manifest.json'))
 const previews=JSON.parse(packed('index.json'))
 assert.deepEqual(previews,JSON.parse(read('previews/index.json')))
 assert.equal(previews.length,profiles.length)
+assert.deepEqual(readdirSync(new URL('../../dist/road-photos/',import.meta.url)).sort(),['index.json',...catalog.filter(publishable).map(r=>r.id+'.webp')].sort())
 const file=process.argv[2]
 const articles=file?readFileSync(file,'utf8').split('<article id="road-').slice(1):null
 if(articles)assert.equal(articles.length,previews.length)
@@ -30,6 +32,13 @@ for(const [i,row] of previews.entries()){
   assert(Math.hypot(view.east,view.south)>0&&Math.hypot(view.east,view.south)<80,road)
   assert(view.framing?.length&&Math.abs(view.pitch)<90&&view.fov<=100,road)
  }else assert.equal(view.east,undefined,road)
+ assert.equal(row.hasPhoto,publishable(catalog[i]),road)
+ if(!row.hasPhoto){
+  assert.throws(()=>packed(id+'.webp'),{code:'ENOENT'})
+  assert.throws(()=>read('previews/'+id+'.webp'),{code:'ENOENT'})
+  if(articles)assert(!articles[i].includes('data:image/webp;base64,'),road)
+  continue
+ }
  const photo=packed(id+'.webp')
  assert(photo.equals(read('previews/'+id+'.webp')),road)
  assert.equal(photo.toString('ascii',8,16),'WEBPVP8 ',road)

@@ -46,7 +46,7 @@ function display(){
   const {district,name}=view,ref=data.photos.find(r=>r.id===id)
   const [a,b]=[data[base],data.after].map(list=>list.find(r=>r.id===id))
   const start='underpass='+[a.way,a.x.toFixed(2),a.z.toFixed(2)].join(',')
-  const items=[...(ref?[['Street photo','road-photos/'+id+'.webp']]:[]),[full.selectedOptions[0].textContent,'pilot-views/'+base+'/'+id+'.webp'],['Updated','pilot-views/after/'+id+'.webp']]
+  const items=[...(ref?.hasPhoto?[['Street photo','road-photos/'+id+'.webp']]:[]),[full.selectedOptions[0].textContent,'pilot-views/'+base+'/'+id+'.webp'],['Updated','pilot-views/after/'+id+'.webp']]
   const card=document.createElement('article')
   card.id='view-'+id
   card.innerHTML=`<div class="heading"><div><small>${district}</small><h2>${name}</h2></div><div class="links"><a href="./?pilot=0&${start}">Base map</a>${base==='survey'?'<a href="./?pilot=survey&'+start+'">Survey</a>':''}<a class="primary" href="./?pilot=1&${start}">Drive this road</a></div></div>
