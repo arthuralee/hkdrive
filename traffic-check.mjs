@@ -135,8 +135,12 @@ assert.ok(car.lift<.001)
   e:route,t:start,lane:0,len:10.8,width:2.5,v:8,cruise:8,free:0,stuck:0}
  sim.cars.push(bus)
  let dwell=0, pulledIn=false
- for(let i=0;i<17/dt;i++){
+ // A bus leaving the stop at 1.35 m/s² needs about four seconds to
+ // cover the first ten metres. Keep the original dwell and position checks.
+ for(let i=0;i<20/dt;i++){
+  const before=bus.v
   sim.update(dt,i*dt,route)
+  assert(bus.v-before<=1.35*dt+1e-6)
   if(bus.e===route&&Math.abs(bus.t-target)<.4&&bus.v<.2){
    dwell+=dt
    const offset=(bus.x-route.a.x)*route.dz-(bus.z-route.a.z)*route.dx

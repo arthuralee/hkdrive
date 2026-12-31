@@ -1,3 +1,4 @@
+import {posted} from './speed.js'
 // Representative two-way daily counts, Hong Kong Transport Department,
 // Annual Traffic Census 2025, Appendix C. These are corridor proxies.
 const daily=new Map([
@@ -13,7 +14,9 @@ const daily=new Map([
 // hour at 6.6% of AADT (Central cordon weekday outbound 16650/251790).
 export function vehiclesPerKm(r){
  const express=r.tunnel||/^(motorway|trunk)/.test(r.kind)
- const speed=express?49:r.p[0][1]>2300?24.9:23.3
+ // A fixed 49 km/h assumed journey speed overcrowds 100–110 km/h
+ // routes. Retain the congested tunnel estimate for counted crossings.
+ const speed=express?(daily.has(r.en)?49:Math.max(49,posted(r)*.72)):r.p[0][1]>2300?24.9:23.3
  const count=daily.get(r.en)
  const perLane=express?17400:({primary:11600,secondary:7450,tertiary:4100,residential:1750})[r.kind]||2200
  const volume=count?(r.one?count*.5:count):perLane*r.lanes

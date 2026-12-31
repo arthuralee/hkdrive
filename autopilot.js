@@ -2,8 +2,7 @@ import {clamp,wrap} from './net.js'
 import {phase} from './signals.js'
 import {roadY} from './decks.js'
 
-const speedLimit=r=>r.kind==='motorway'?22.2:r.kind==='trunk'?19.4:
- r.kind?.endsWith('_link')?11.1:/^(service|residential|living_street)$/.test(r.kind)?7.5:13.9
+import {freeSpeed as speedLimit} from './speed.js'
 const along=(p,e)=>(p.x-e.a.x)*e.dx+(p.z-e.a.z)*e.dz
 const sameLevel=(a,b)=>{
  if(a.e.r===b.e.r)return true
@@ -60,7 +59,7 @@ function course(net,route){
   // Brake in advance of changes in heading, even when the bend consists
   // of many very short segments. Read the same signal clock as NPCs.
   let firstLight=true
-  for(let i=index;i<path.length&&s[i]-pos<100;i++){
+  for(let i=index;i<path.length&&s[i]-pos<170;i++){
    const e=path[i],d=s[i+1]-pos
    if(firstLight&&e.b.signal&&i+1<path.length&&d>1.4){
     const light=phase(Math.abs(e.dz)>=Math.abs(e.dx),time)
@@ -77,7 +76,7 @@ function course(net,route){
    limit=Math.min(limit,Math.sqrt(Math.min(corner,speedLimit(next.r))**2+2*decel*Math.max(0,d-6)))
   }
   let a=sample(0,false),b=sample(5,false)
-  for(let d=10;d<Math.min(length-pos+2,100);d+=5){
+  for(let d=10;d<Math.min(length-pos+2,150);d+=5){
    const c=sample(d,false)
    const turn=Math.abs(wrap(Math.atan2(c.x-b.x,b.z-c.z)-Math.atan2(b.x-a.x,a.z-b.z)))
    if(turn>.035)limit=Math.min(limit,Math.sqrt(Math.max(10,(rain?14:19)/turn)+2*decel*Math.max(0,d-12)))
@@ -96,7 +95,7 @@ function trafficLimit(p,cars){
  for(const car of cars){
   const x=car.x-p.x,z=car.z-p.z
   const ahead=x*dx+z*dz,side=x*dz-z*dx
-  if(ahead<.1||ahead>72||Math.abs(side)>9||!sameLevel(p,car))continue
+  if(ahead<.1||ahead>145||Math.abs(side)>9||!sameLevel(p,car))continue
   const turn=car.ang-p.ang,cos=Math.cos(turn),sin=Math.sin(turn)
   const span=(car.width||1.9)/2,half=car.len/2
   if(cos<-.35&&Math.abs(side)>1.7)continue

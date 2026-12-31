@@ -1,3 +1,4 @@
+import {cruiseSpeed,approachSpeed} from './speed.js'
 import {nextLane} from './lane-transitions.js'
 import {trafficKind,trafficPlan} from './traffic-density.js'
 import {parkingBays} from './parking-bays.js'
@@ -139,9 +140,10 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
   // when a road-specific mix swaps a taxi for a sedan.
   const paintSample=(sample===undefined&&kind==='car')||sample>=.42?rand():sample
   const color=kind==='car'?colors[Math.floor(paintSample*colors.length)]:undefined
-  let v=kind==='bus'?8:7.5+rand()*5.2
-  if(e.r.tunnel||/^(trunk|motorway)$/.test(e.r.kind))v+=5.5
-  add({...p,e,t,kind,lane,v,vx:v*e.dx,vz:v*e.dz,cruise:v,len,width:kind==='bus'?2.5:1.88,
+  const style=kind==='bus'?(t*.137)%1:rand()
+  const cruise=cruiseSpeed(e.r,kind,style)
+  const v=approachSpeed(net,{e,t,kind,style,cruise,v:cruise})*(player.rain&&!e.r.tunnel?.86:1)
+  add({...p,e,t,kind,lane,v,vx:v*e.dx,vz:v*e.dz,cruise,style,len,width:kind==='bus'?2.5:1.88,
    mass:kind==='bus'?12900:kind==='taxi'?1540:1410},color)
  }
  function remove(i){
@@ -325,11 +327,27 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
    q.previous={x:q.x,z:q.z,ang:q.ang}
    if(q.free>0){slide(q,dt);continue}
    if(q.parked)continue
+   // Retain the driver's preference, not the speed of the spawn road.
+   // Recheck the route on edge changes and at most every 160 ms otherwise.
+   if(q.style!==undefined&&q.road!==q.e.r){
+    q.road=q.e.r
+    q.cruise=cruiseSpeed(q.road,q.kind,q.style)
+   }
    pass(q,trafficBodies,playerEdge)
+   const wet=player.rain&&!q.e.r.tunnel
+   const sight=Math.max(24,12+q.v*q.v/(wet?8:10))
    let limit=q.cruise,dx=Math.sin(q.ang),dz=-Math.cos(q.ang)
+   if(q.style!==undefined){
+    if(q.e.len-q.t<Math.max(26,12+q.v*q.v/5))junction(q)
+    if(q.checked!==q.e||time>=q.refresh||q.choice!==q.plan){
+     q.approach=approachSpeed(net,q)
+     q.checked=q.e;q.choice=q.plan;q.refresh=time+.16
+    }
+    limit=Math.min(limit,q.approach)*(wet?.86:1)
+   }
    for(let o of trafficBodies){
     const edge=o===player?playerEdge:o.e
-    if(o===q||Math.abs(o.x-q.x)>40||Math.abs(o.z-q.z)>40||separate(q.e,edge)||differentDeck(q,o,q.e,edge))continue
+    if(o===q||Math.abs(o.x-q.x)>sight||Math.abs(o.z-q.z)>sight||separate(q.e,edge)||differentDeck(q,o,q.e,edge))continue
     let x=o.x-q.x,z=o.z-q.z,a=x*dx+z*dz,b=x*dz-z*dx
     if(o===player&&q.e.r!==playerEdge.r&&q.e.r.one&&playerEdge.r.one&&
        Math.abs(b)<12&&a>-16&&a<15&&Math.cos(q.ang-player.ang)>.4&&player.v>1){
@@ -349,13 +367,29 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      limit=Math.min(limit,Math.max(0,gap*1.2))
      continue
     }
-    if(a<=0||a>=24)continue
+    if(a<=0||a>=sight)continue
+    // Distant cross traffic clears the lane before arrival. Only track
+    // leaders in our corridor at extended highway braking distances.
+    if(a>24&&(Math.abs(b)>2.25||Math.cos(o.ang-q.ang)<.85))continue
     // Leave room for the nose of a turning vehicle, including a car
     // converging from the neighbouring lane at a short ramp merge.
     const turn=wrap(o.ang-q.ang)
     // A hairpin puts the returning lane ahead in world space. Cars on
     // opposite legs of that bend are not following one another.
     if(Math.cos(turn)<-.25&&o.e?.r.en===q.e.r.en&&Math.abs(b)>1.65)continue
+    // If crossing vehicles already overlap in the box, both see a
+    // stationary obstacle ahead. Clear one at walking speed on its green.
+    // Never use this tie-break against a player, a parked car or a queue.
+    if(o!==player&&!o.parked&&o.stuck>2&&(q.stuck>2||q.clearing>clock)&&
+       Math.abs(Math.cos(turn))<.55&&a<(q.len+o.width)*.5&&Math.abs(b)<(o.len+q.width)*.5&&
+       -x*Math.sin(o.ang)+z*Math.cos(o.ang)>0){
+     const ns=c=>Math.abs(c.e.dz)>=Math.abs(c.e.dx)
+     if(ns(q)!==ns(o)&&phase(ns(q),clock)===2){
+      q.clearing=clock+1
+      limit=Math.min(limit,1.4)
+      continue
+     }
+    }
     // Two adjacent cars angled toward each other can both have their
     // noses ahead in the other's local frame. Let the straighter car
     // creep clear when they have stopped side by side at a merge.
@@ -375,16 +409,16 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
     if(Math.abs(b)<(Math.cos(turn)>.4?q.width/2+extent+.18+margin:1.94)){
      let room=a-(q.len+(o.len||4.8))*.5
      const leading=Math.max(0,o.v*Math.cos(turn))
-     const headway=Math.max(0,(room-2)*1.1)
-     const safe=Math.sqrt(Math.max(0,leading**2+12*(room-2.2)))
+     const headway=Math.max(0,(room-2)/(wet?1.7:1.05+.3*clamp((q.v-14)/9,0,1)))
+     const safe=Math.sqrt(Math.max(0,leading**2+(wet?8:11)*(room-2.2)))
      limit=Math.min(limit,headway,safe)
     }
    }
    let probe=q.e,remaining=probe.len-q.t;
-   for(let i=0;i<6&&remaining<22;i++){
+   for(let i=0;i<24&&remaining<sight;i++){
     // At a narrow side-road mouth, wait behind the edge of the main
     // carriageway until both the near and the far lanes have a gap.
-    if(!probe.b.signal&&probe.r.one&&probe.r.w<5&&(probe.r.kind==='residential'||probe.r.kind==='tertiary')){
+    if(remaining<22&&!probe.b.signal&&probe.r.one&&probe.r.w<5&&(probe.r.kind==='residential'||probe.r.kind==='tertiary')){
      const main=probe.b.out.find(e=>!e.r.one&&e.r.kind==='secondary')
      if(main){
       // A shallow merge needs more setback than a right-angle turn.
@@ -407,24 +441,10 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      if(light!==2 && gap>-.6 && (light===0||gap>q.v*.8))limit=Math.min(limit,Math.sqrt(Math.max(0,11*gap)),Math.max(0,gap*1.8))
      break
     }
-    let possible=net.options(probe)
-    if(possible.length!==1)break
-    probe=possible[0];remaining+=probe.len
-   }
-   // Brake before tight hillside bends. The turning radius at the next
-   // change of heading limits speed even when there is no traffic ahead.
-   if(q.e.r.en==='Peak Road'||q.e.r.en==='Magazine Gap Road'||q.e.r.en==='Garden Road'){
-    let lane=q.e,ahead=q.e.len-q.t
-    for(let j=0;j<8&&ahead<26;j++){
-     const next=net.options(lane).find(e=>e.r.en===lane.r.en)
-     if(!next)break
-     const turn=Math.abs(wrap(next.ang-lane.ang))
-     if(turn>.07){
-      const radius=.5*(lane.len+next.len)/turn
-      limit=Math.min(limit,Math.sqrt(2.55*radius+6.2*Math.max(0,ahead-3)))
-     }
-     lane=next;ahead+=lane.len
-    }
+    const exits=net.options(probe)
+    probe=i===0&&q.plan?q.plan.next:exits.length===1?exits[0]:null
+    if(!probe)break
+    remaining+=probe.len
    }
    // A long turn can span several short OSM segments. Stay at corner
    // speed until the chassis is pointing down the departure lane.
@@ -477,8 +497,8 @@ export function traffic(scene,net,player,median,contactWorld,busStops=[]){
      laneOffset=lerp(stop.offset,curbLane,departure*departure*(3-2*departure))
     }
    }
-   if(q.e.r.kind==='residential')limit=Math.min(7,limit)
-   q.v=clamp(limit,q.v-dt*9,q.v+dt*2.6)
+   const accel=q.kind==='bus'?1.35:q.kind==='taxi'?2.6:2.25
+   q.v=clamp(limit,q.v-dt*9,q.v+dt*accel)
    q.stuck=q.v<.1?q.stuck+dt:0
    if(q.stuck>27){
     const distance=Math.hypot(q.x-player.x,q.z-player.z)

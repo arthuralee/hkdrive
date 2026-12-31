@@ -18,6 +18,16 @@ Map → Places lists 176 destinations. The same markers appear on the radar. Sea
 
 The pause menu saves the traffic percentage locally. Use `?vehicle=sport&traffic=0` for an empty-road test. The full setting estimates busy-hour vehicle density from the [2025 Annual Traffic Census](https://atc.td.gov.hk/pdf/2025/ATC2025-AppendixC.pdf), [Central cordon weekday pattern](https://atc.td.gov.hk/2024/screenline/HongKongInternalCordon.pdf) and [journey speeds](https://www.td.gov.hk/mini_site/atd/2025/en/section5-17.html). Seven named corridors use representative two-way counts. Other streets use road class and lane count. The estimate uses a fixed 6.6% hour and a local cap of 105 vehicles. Changing the lighting does not change the traffic period.
 
+### Traffic speeds
+
+Traffic and Electric GT Autopilot share a static speed table. It uses the [Hong Kong Transport Department speed-limit layer](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2/resource/a34d679d-bed6-43e7-8e27-c09d30586476), [OpenStreetMap](https://www.openstreetmap.org/copyright) maxspeed tags and the [50 km/h default and 70 km/h bus cap](https://www.td.gov.hk/filemanager/en/content_5055/V6_03_2026.pdf). A driver keeps their preferred fraction of the local limit across a trip. Tighter streets, bends, wet roads, traffic, lights and stops can reduce the actual speed. The game doesn't receive live variable limits or work-zone updates. One dominant speed per way approximates changes within longer ways. Manual driving remains unrestricted.
+
+The bundled speed-zones.json contains only exceptions to 50 km/h. To regenerate after updating the road data, use Python with NumPy, Shapely 2 and osmium. Download [SPEED_LIMIT.kmz](https://static.data.gov.hk/td/road-network-v2/SPEED_LIMIT.kmz) and run `python tools/speed_limits.py SPEED_LIMIT.kmz hk.pbf` against the same OSM extract as the packed roads. Rebuild the game to bundle the result. Speed data is derived from the Transport Department, Government of the Hong Kong SAR and © OpenStreetMap contributors (ODbL).
+
+Run `node --max-old-space-size=5000 traffic-speed-check.mjs` to check speed assignments across the graph, transitions, queue braking and traffic at twelve locations. The reported mean and 85th percentile include stopped traffic and exclude parked vehicles. The test samples local NPCs for 35 seconds after ten seconds of warm-up. These spot samples are sensitive to signals and differ from district-wide journey speeds.
+
+### Pedestrians and street checks
+
 To update pedestrian paths, run `python3 tools/walkways.py hk.pbf > paths.json` then `node tools/walk-paths.mjs paths.json` and rebuild. Only mapped public ground-level paths clipped to pavement are used for ordinary walkers and queues. The marked East Point crossing runs separately on a signal cycle. Coverage is sparse where footpaths are missing from OSM.
 
 Run `node streetscape-check.mjs` after building for destination routing, landmark placement and pedestrian sampling. Run `node wall-slide-check.mjs`, `node steering-check.mjs` and `node traffic-motion-check.mjs` for wall contact, handling and lane changes.
