@@ -36,11 +36,16 @@ function rolling(x,z){
  const i=Math.floor(x/1.5),j=Math.floor(z/1.5)
  return p[(j+width*100)%width*width+(i+width*100)%width]
 }
-const rows=JSON.parse(fs.readFileSync('pilot-data/local.json'))
+const nathan=JSON.parse(fs.readFileSync('pilot-data/nathan.json'))
+const rows=JSON.parse(fs.readFileSync('pilot-data/local.json')).concat(nathan)
+const archives=new Map()
+assert.equal(new Set(nathan.map(r=>r[1])).size,nathan.length)
 let photos=0,tri=0
-for(const [k,id,key] of rows){
+for(const [k,id,,,,,bundle] of rows){
  const b=data.buildings[k],a=footprint(b)
- const file=bytes('pilot-data/local/'+id+'.bin')
+ if(bundle&&!archives.has(bundle))archives.set(bundle,unzipSync(bytes('pilot-data/nathan/'+bundle+'.bin')))
+ const file=bundle?archives.get(bundle)[id+'.bin']:bytes('pilot-data/local/'+id+'.bin')
+ assert(file,'Missing model '+id)
  const unpacked=unzipSync(file)
  const model=parse(new Map(Object.entries(unpacked)),id)
  assert(fit(model,a,net,clearance),id+' intersects a road or misses its footprint')
@@ -66,14 +71,31 @@ const city={nearbyBuildings:()=>near,replaceBuilding(b,off){if(off)hidden.add(b)
 globalThis.createImageBitmap=async()=>({width:448,height:448,close(){dispose++}})
 globalThis.fetch=async f=>new Response(bytes(f))
 const s=surveyStream({world,city,net,clearance,buildings:data.buildings,compact:true,changed(){}})
-for(const [k,id,key,road,x,z] of rows){
+for(const [k,id,key,road,x,z,bundle] of rows){
+ // Exercise each archive entry on a cold approach. At +95 m some
+ // samples are outside the corridor and can lose a full-cache tie.
+ if(bundle){near=[];s.update(19900,-17000,true)}
  near=[data.buildings[k]]
  await s.settled(x+95,z)
- assert(hidden.has(near[0])&&hidden.size===world.children.length&&hidden.size<=3)
+ assert(hidden.has(near[0])&&hidden.size===world.children.length&&hidden.size<=(bundle?1:3),id)
 }
 near=[];s.update(19900,-17000)
 assert.equal(hidden.size,0)
 assert.equal(s.stats.installed,s.stats.evicted)
+assert.equal(s.stats.nathan,nathan.length)
+near=nathan.map(([k])=>data.buildings[k])
+const seen=new Set()
+for(let m=0;m<=500;m+=25){
+ await s.settled(-23-.19*m,-780-.981*m,-.19)
+ assert.equal(hidden.size,world.children.length)
+ assert(hidden.size<=11)
+ for(const b of hidden)seen.add(b)
+}
+assert(seen.size>=30,'Missing compact survey coverage')
+near=[];s.update(19900,-17000,true)
+assert.equal(s.stats.installed,s.stats.evicted)
+assert.equal(s.stats.failed+s.stats.rejected,0)
+console.log(seen.size,'unique models on the northbound compact pass')
 assert(dispose>=rows.length)
 console.log(s.stats,dispose,'texture releases')
 globalThis.fetch=async()=>new Response(null,{status:200})

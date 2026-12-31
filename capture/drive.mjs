@@ -26,6 +26,16 @@ if(compact!==mobile)throw Error('Capture graphics profile mismatch')
 console.log('Capture profile',compact?'mobile':'desktop')
 
 function stations(net){
+ if(audit.corridor==='Nathan Road'){
+  const pairs=audit.cameras.map(({id,metres,view,width,height})=>{
+   const pose=batch.nathanStart(net,metres)
+   if(!pose)throw Error('Missing carriageway at '+metres+' m')
+   return [{id,pose:{...pose,view},width,height},{id:'d'+metres,pose,width:960,height:540}]
+  })
+  const frames=[...pairs.map(p=>p[0]),...pairs.map(p=>p[1])].filter(f=>!ids||ids.has(f.id))
+  if(ids&&frames.length!==ids.size)throw Error('Unknown or duplicate corridor station')
+  return frames
+ }
  if(!Array.isArray(audit))return routeFrames(net,audit,Number(process.env.FRAMES||5),baseline)
  const chosen=[]
  for(const r of audit){
@@ -70,6 +80,7 @@ Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement
  fetch:async url=>new Response(readFileSync(url))})
 mkdirSync(folder,{recursive:true})
 globalThis.batch={
+ corridor:audit?.corridor,
  current:()=>regional?83:31,failed(){process.exitCode=1},
  async connect(stops,take){
   let frames
@@ -95,9 +106,12 @@ globalThis.batch={
    }
    if(batch.stream){
     batch.city.update(pose.x,pose.z,Infinity)
-    await batch.stream.settled(pose.x,pose.z)
+    await batch.stream.settled(pose.x,pose.z,pose.ang)
    }
    batch.city.update(pose.x,pose.z,Infinity)
+   // Driving spreads storefront work over frames. Drain the eight
+   // local tiles for a still image, without changing the driving budget.
+   for(let j=0;j<3;j++)batch.frontage?.(pose.x,pose.z,0)
    await batch.city.shopReady?.()
    if(row.view)take(pose,row.view,{width,height})
    else batch.chase(pose,{width,height})
@@ -113,7 +127,7 @@ globalThis.batch={
    writeFileSync(folder+'/'+row.id+'.webp',bytes)
    console.log(i+1,frames.length,row.id,pose.e.r.id,bytes.length)
   }
-  if(!regional&&!Array.isArray(audit)){
+  if(!regional&&!Array.isArray(audit)&&!audit.corridor){
    writeFileSync(folder+'/routes.json',JSON.stringify(audit))
    await writeReport(audit,frames,folder,baseline)
   }
@@ -129,8 +143,9 @@ registerHooks({load(url,context,next){
   const hook='return (await gallery).connect'
   if(!source.includes(hook))throw Error('Missing capture hook')
   return {...loaded,source:source.replace(hook,`
-   Object.assign(globalThis.batch,{net,city,survey:surveyModels,stream:streamed,
+   Object.assign(globalThis.batch,{net,city,frontage,nathanStart,survey:surveyModels,stream:streamed,
     chase(p,size){
+     if(globalThis.batch.corridor){lighting(p.view?.time||"day");rain(false)}
      streets(p.x,p.z,0,Infinity)
      paint?.(p.x,p.z,Infinity)
      for(let j=0;j<60;j++){viaducts(p.x,p.z);regionalSpans(p.x,p.z)}

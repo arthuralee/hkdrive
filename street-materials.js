@@ -75,6 +75,14 @@ export function lacquer(material,window=false){
     float light=cityExposure;
     ${window?`
      outgoingLight=outgoingLight*.36+sky*vec3(.78,.89,.93)*(.195+.31*graze)*light;
+     // Keep the rear shelf and the pair of head restraints legible
+     // through the reflections without adding another transparent pass.
+     if(cabinPoint.z>.935&&cabinPoint.z<1.44&&abs(cabinPoint.x)<.66){
+       vec2 d=abs(vec2(abs(cabinPoint.x)-.345,cabinPoint.y-1.187))-vec2(.103,.068);
+       float mask=1.-smoothstep(.015,.039,length(max(d,0.)));
+       float parcel=1.-smoothstep(1.10,1.125,cabinPoint.y);
+       outgoingLight=mix(outgoingLight*.74,outgoingLight*.28+vec3(.008,.01,.012),max(mask,parcel));
+     }
      float filament=abs(fract(cabinPoint.y*19.)-.5);
      float w=max(fwidth(cabinPoint.y*19.),.025);
      if(cabinPoint.z>.89&&cabinPoint.z<1.44&&abs(cabinPoint.x)<.58&&cabinPoint.y>1.06&&cabinPoint.y<1.52)

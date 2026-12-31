@@ -4,6 +4,7 @@ import {clipRaisedPaint,crossingClearance,outsidePaintMask,roadHatchMask} from '
 import {rampOpenings} from './ramp-openings.js'
 import {fixture as makeProp,bindRange,unbindRanges} from './breakaway.js'
 import {compact} from './mobile-profile.js'
+import {nathanCrossingPaint} from './nathan-street.js'
 import {phase} from './signals.js'
 import * as THREE from 'three';
 import {height as terrainHeight} from './elevation.js';
@@ -1346,7 +1347,8 @@ function* profileStreetscape(net, art, furniture, clip, railRuns) {
               art.box(post, y, width, width, 1.09 - y, metal, grade, 3);
             }
           });
-          if (hedge && !wall) roadsideRun(net, road, s, next, edge + side * 1.26, .72, (p, span, grade) => {
+          const mongKokNathan = road.en === 'Nathan Road' && center.z >= -1275 && center.z <= -780;
+          if (hedge && !wall && !mongKokNathan) roadsideRun(net, road, s, next, edge + side * 1.26, .72, (p, span, grade) => {
             art.box(p, -.03, span, .70, .59, foliage, grade);
             art.box(p, .55, span - .05, .56, .25, foliage, grade);
           });
@@ -1512,6 +1514,7 @@ export function streetTiles(scene,data,median){
  for(const s of data.busStops || [])include([[s.x,s.z]],'stops',s,40)
  for(const p of priorityNodes)include([p],'controls',p,28)
  for(const p of data.paint)include(p[1],'paint',p,28)
+ for(const p of nathanCrossingPaint(data))include(p[1],'paint',p,28)
  // Neighbouring surface pages may still be in transit at boot. Check
  // each bay when its own street tile is constructed.
  if(median)for(const [,x,z,ang] of parkingBays)include([[x,z]],'parking',{x,z,ang},3)

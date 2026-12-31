@@ -43,6 +43,12 @@ const STATIONS = [
   ['Wong Chuk Hang', '黃竹坑', -256, 6881], ['Lei Tung', '利東', -1450, 7541],
   ['South Horizons', '海怡半島', -2194, 7426],
 ];
+const NATHAN_STOP_NAMES = new Map([
+  ['Shantung Street Mong Kok', '旺角山東街'], ['Nelson Street Mong Kok', '旺角奶路臣街'],
+  ['Grand Plaza', '雅蘭中心'], ['Bank Centre', '銀行中心'], ['Mong Kok Station', '旺角站'],
+  ['Fife Street Mong Kok', '旺角快富街'], ['Fife Street', '快富街'],
+  ['Argyle Centre', '旺角中心'], ['Nelson Street', '奶路臣街'], ['Bute Street Mong Kok', '旺角弼街'],
+]);
 
 function gridKey(x, z, size = CELL) {
   return `${Math.floor(x / size)},${Math.floor(z / size)}`;
@@ -304,10 +310,10 @@ function stationSign(add, en, zh, ref) {
   });
 }
 
-function busSign(add, stop, citybus) {
+function busSign(add, stop, citybus, nathan) {
   const en = stop.name || 'Bus Stop';
   const zh = stop.zh || stop['name:zh'] || '巴士站';
-  const key = `bus:${citybus}:${en}:${zh}`;
+  const key = `bus:${citybus}:${en}:${zh}:${nathan}`;
   return add(key, 96, 128, c => {
     c.fillStyle = citybus ? '#ffd439' : '#b51728';
     c.fillRect(0, 0, 96, 128);
@@ -318,13 +324,45 @@ function busSign(add, stop, citybus) {
     c.fillStyle = '#16202b';
     label(c, zh, 10, 43, 76, 13);
     label(c, en, 10, 54, 76, 9);
-    for (let y = 62; y < 115; y += 11) {
-      c.fillStyle = y === 62 ? (citybus ? '#244b76' : '#a32230') : '#575e62';
+    if (nathan) {
+      c.fillStyle = '#4c5558';
+      label(c, '彌敦道 Nathan Road', 10, 66, 76, 8);
+      c.fillStyle = citybus ? '#e4bb39' : '#ad2734';
+      c.fillRect(9,70,78,2);
+    }
+    const top = nathan ? 76 : 62;
+    for (let y = top; y < 115; y += 11) {
+      c.fillStyle = y === top ? (citybus ? '#244b76' : '#a32230') : '#575e62';
       c.fillRect(10, y, 16, 6);
       c.fillStyle = '#959da0';
       c.fillRect(31, y, 49, 2);
       c.fillRect(31, y + 4, 34, 1);
     }
+  });
+}
+
+function nathanKmbFlag(add, stop, platform) {
+  return add(`nathan-kmb:${stop.name}:${platform}`, 128, 144, c => {
+    c.fillStyle = '#a53049';
+    c.beginPath();
+    c.ellipse(64,72,62,70,0,0,Math.PI*2);
+    c.fill();
+    c.fillStyle = '#f5eeee';
+    label(c, 'KMB', 43, 26, 42, 16, 800);
+    c.fillRect(15, 36, 98, 63);
+    const routes = platform ? ['171','N171'] : [];
+    for (let i = 0; i < 2; i++) {
+      const x=17+i*47;
+      c.fillStyle = i ? '#2b5879' : '#a42d46';
+      c.fillRect(x,39,45,23);
+      c.fillStyle = '#fff9f2';
+      if(routes[i])label(c,routes[i],x+2,57,41,21,800);
+      c.fillStyle = '#cec7c7';
+      c.fillRect(x,65,45,31);
+    }
+    c.fillStyle = '#f5eeee';
+    label(c, stop.zh || '巴士站', 24, 111, 80, 12, 650);
+    label(c, stop.name || 'BUS STOP', 22, 123, 84, 8, 700);
   });
 }
 
@@ -617,17 +655,43 @@ function busStop(art, atlas, map, stop, knownShelters, signs, shelters) {
   const citybus = /ctb|citybus|城巴|nwfb|新巴/i.test(stop.operator || '') ||
     (!stop.operator && stop.z > 2160);
   const color = citybus ? 0xf0c431 : 0xb71d31;
-  const circular = !citybus && stop.name === 'Middle Road Tsim Sha Tsui';
-  const zh = stop.zh || (curb.edge.name && stop.name?.includes(curb.edge.name) ? curb.edge.zh : undefined);
-  const flag = circular ? middleRoadFlag(atlas) : busSign(atlas, {...stop, zh}, citybus);
+  const nathan = curb.edge.name === 'Nathan Road' && p.z >= -1275 && p.z <= -780;
+  const nathanKmb = nathan && !citybus && !/nlb|嶼巴/i.test(stop.operator || '') && !!stop.name;
+  const circular = nathanKmb || !citybus && stop.name === 'Middle Road Tsim Sha Tsui';
+  const zh = stop.zh || (nathan ? NATHAN_STOP_NAMES.get(stop.name) :
+    curb.edge.name && stop.name?.includes(curb.edge.name) ? curb.edge.zh : undefined);
+  const platform = nathanKmb && stop.shelter === 'yes' && Math.abs(stop.z+894.17)<1.5;
+  const flag = nathanKmb ? nathanKmbFlag(atlas,{...stop,zh},platform) : circular ? middleRoadFlag(atlas) :
+    busSign(atlas, {...stop, zh}, citybus,nathan);
   art.mark(fixture("stop",p,grade(p)+SIDEWALK))
   const stopArt = atElevation(art, grade(p));
-  const w = circular ? 0.76 : 0.62, h = circular ? 0.95 : 0.827;
-  stopArt.box(p, SIDEWALK + 1.03, 0.088, 2.06, 0.088, citybus ? 0x24456b : STEEL);
+  const w = nathanKmb ? .66 : circular ? .76 : nathan ? .47 : .62;
+  const h = nathanKmb ? .75 : circular ? .95 : nathan ? .70 : .827;
+  const sideMounted=nathan&&!circular;
+  const plate = sideMounted ? at(p,.29,0) : p;
+  const plateHeight = sideMounted ? 1.94 : 2.17;
+  const poleHeight = sideMounted ? 2.16 : nathanKmb ? 1.75 : 2.06;
+  const poleColor = citybus ? 0x24456b : nathan ? 0xa1ada9 : STEEL;
+  stopArt.box(p, SIDEWALK + poleHeight/2, 0.088, poleHeight, 0.088, poleColor);
   stopArt.box(p, SIDEWALK + 0.075, 0.2, 0.15, 0.18, STEEL);
-  if (!circular) stopArt.box(p, 2.17, w, h, 0.085, color);
-  stopArt.sign(at(p, 0, 0.049), 2.17, w, h, flag);
-  stopArt.sign(at(p, 0, -0.049), 2.17, w, h, flag, true);
+  if (sideMounted) for (const y of [plateHeight-.19,plateHeight+.19]) {
+    stopArt.box(at(p,.056,0),y,.18,.063,.098,0xb4b4aa);
+  }
+  if (!circular) stopArt.box(plate, plateHeight, w, h, 0.085, color);
+  stopArt.sign(at(plate, 0, 0.049), plateHeight, w, h, flag);
+  stopArt.sign(at(plate, 0, -0.049), plateHeight, w, h, flag, true);
+  if (platform) {
+    const platformSign=atlas('nathan-platform-s17',128,88,c=>{
+      c.fillStyle='#292b2d';c.fillRect(0,0,128,88);
+      c.fillStyle='#b42b37';c.fillRect(0,0,128,23);
+      c.fillStyle='#f2efec';
+      label(c,'月台  Platform',11,17,106,13,650);
+      label(c,'S17',14,74,101,55,800);
+    });
+    stopArt.box(p,1.49,.58,.40,.079,0x4f4848);
+    stopArt.sign(at(p,0,.045),1.49,.58,.40,platformSign);
+    stopArt.sign(at(p,0,-.045),1.49,.58,.40,platformSign,true);
+  }
 
   art.mark(null)
   const hasShelter = stop.shelter === 'yes' || stop.shelter === true || nearby(knownShelters, p, 12);

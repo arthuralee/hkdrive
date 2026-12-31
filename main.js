@@ -2,6 +2,8 @@ import {streetCamera} from './optics.js'
 import {autopilot} from './autopilot.js'
 import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
+import {nathanFronts} from './nathan-fronts.js'
+import {nathanStreet} from './nathan-street.js'
 import {surveyStream} from './survey-stream.js'
 import {pilotModels} from './pilot-models.js'
 import {createPilotLighting} from './pilot-lighting.js'
@@ -66,6 +68,20 @@ const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,2
 import {loadStreetMaterials} from './street-materials.js'
 const roadMode=['roads','regional'].includes(new URLSearchParams(location.search).get('review'))
 const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
+// Metres north along the Mong Kok carriageway. Use the live road links so
+// bookmarks follow the driving surface even when its elevation changes.
+function nathanStart(net,metres){
+ if(metres===null||!Number.isFinite(+metres))return
+ const path=net.links.filter(e=>e.r.en==='Nathan Road'&&e.dz<-.7&&e.b.z< -775&&e.a.z> -1320)
+  .sort((a,b)=>b.a.z-a.a.z)
+ if(!path.length)return
+ let t=(-780-path[0].a.z)/path[0].dz+Math.min(500,Math.max(0,+metres))
+ for(const e of path){
+  if(t<=e.len)return {e,t,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2),t))}
+  t-=e.len
+ }
+}
+
 async function main(){
  const mobile=compact
  const query=new URLSearchParams(location.search)
@@ -225,7 +241,7 @@ async function main(){
  const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
  const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
-  findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
+  nathanStart(net,query.get('nathan'))||findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
   (!roadMode&&!query.has('to')&&randomStart(net))||locate(net,places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
   const {name,x,z}=spawn.poi
@@ -286,8 +302,11 @@ async function main(){
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
  const clearance=buildingClearance(data.roads,net)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:pilot})
- const streamed=pilot&&!fullSurvey?surveyStream({world,city,net,clearance,buildings:data.buildings,compact:mobile,
+ const frontage=detailed?nathanFronts(world,data,net,{installed:surveyModels?.installed}):null
+ const pavement=detailed?nathanStreet(world,data,net):null
+ frontage?.(spawn.x,spawn.z,0);pavement?.(spawn.x,spawn.z,0)
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:detailed,nathanFacade:frontage?.facadeTop,nathanSurveyCutoff:frontage?.surveyCutoff})
+ const streamed=detailed?surveyStream({nathanOnly:lite||fullSurvey,world,city,net,clearance,buildings:data.buildings,compact:mobile,
   live:!roadMode&&query.get('stream')!=='0',
   changed(a){
    renderer.shadowMap.needsUpdate=true
@@ -295,7 +314,7 @@ async function main(){
    if(Math.hypot(Math.max(a.l-player.x,0,player.x-a.r),Math.max(a.f-player.z,0,player.z-a.g))<50)refreshContact=true
   }
  }):null
- streamed?.update(spawn.x,spawn.z)
+ streamed?.update(spawn.x,spawn.z,false,spawn.ang)
  const models=new Map()
  function getModel(spec){
   if(!models.has(spec))models.set(spec,makePlayerVehicle(spec.id))
@@ -390,7 +409,7 @@ async function main(){
   photoPitch=(n.profile?.pitch||2)*Math.PI/180
   refreshContact=true;photoAngle=n.profile?wrap((n.profile.viewHeading??n.profile.heading)*Math.PI/180-p.ang):null
   areas?.update(p.x,p.z,p.ang,0)
-  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);paint?.(p.x,p.z,2);streamed?.update(p.x,p.z);renderer.shadowMap.needsUpdate=true
+  drive=driveState();player.gear=1;jolt=0;trafficSim.init(n);ground(p.x,p.z);viaducts(p.x,p.z);regionalSpans(p.x,p.z);canopy(p.x,p.z);lrt(p.x,p.z);green(p.x,p.z);city.update(p.x,p.z,5);paint?.(p.x,p.z,2);streamed?.update(p.x,p.z,false,p.ang);renderer.shadowMap.needsUpdate=true
   ui?.showPhoto(n)
   ui?.update(n,0)
  }
@@ -524,6 +543,7 @@ async function main(){
   else if(!pointer){orbit*=Math.exp(-dt*6);look*=Math.exp(-dt*6)}
   const under=tunnel(p,near,world,trafficSim,dt?1.1:Infinity)
   const covered=under&&!world.userData.inCut
+  frontage?.(p.x,p.z,dt);pavement?.(p.x,p.z,dt)
   for(const update of streetscapes)update(p.x,p.z)
   const floor=contactFloor(p.e,p.x,p.z,p.flight)
   p.altitude=seat(hero,p,under)
@@ -580,7 +600,7 @@ async function main(){
   meter?.mark()
   ui.stepNavigation?.(near,sim)
   stream(p.x,p.z,sim,dt,frameStart)
-  streamed?.update(p.x,p.z)
+  streamed?.update(p.x,p.z,false,p.ang)
   meter?.mark()
   if(!scenic||!roadMode){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false

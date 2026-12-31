@@ -42,6 +42,8 @@ setTerrain(new Int16Array(samples.buffer,samples.byteOffset,samples.length/2))
 data.retail=packRetail(data,planRetail(data))
 data.retail.strips=packRetail(data,planRetail(data,true)).fronts
 data.walkPaths=JSON.parse(fs.readFileSync('walk-paths.json'))
+// Nathan Road pavement links sampled from the mapped surface polygons and clipped clear of the road network.
+data.walkPaths.push(...JSON.parse(fs.readFileSync('nathan-walk-paths.json')))
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
@@ -113,7 +115,7 @@ for(const [key,row] of Object.entries(readPilot('pilot-data/selection.json'))){
  const parts=JSON.parse(raw.subarray(4,4+raw.readUInt32LE()))
  for(const id of row.models)if(!parts.some(p=>p.model===id))throw Error('Missing model '+id)
 }
-const workerVersions=Object.fromEntries(Object.entries(versions).filter(([path])=>path.startsWith('pilot-data/local/')||path==='pilot-data/index.bin'))
+const workerVersions=Object.fromEntries(Object.entries(versions).filter(([path])=>path.startsWith('pilot-data/local/')||path.startsWith('pilot-data/nathan/')||path==='pilot-data/index.bin'))
 await build({define:{ASSET_VERSIONS:JSON.stringify(workerVersions)},entryPoints:['survey-worker.js'],bundle:true,minify:true,legalComments:'eof',target:'es2020',outfile:'dist/survey-worker.js'})
 fs.appendFileSync('dist/credits.txt',`
 Hong Kong streets (textured buildings and traffic markings, adapted for simulation)
@@ -126,3 +128,5 @@ https://data.gov.hk/en-data/dataset/hk-td-tis_16-traffic-aids-drawings-v2
 
 fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/facade-credits.txt','utf8'))
 fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/shopfront-credits.txt','utf8'))
+
+fs.appendFileSync('dist/credits.txt','\n'+fs.readFileSync('pilot-data/nathan-credits.txt','utf8'))

@@ -1,6 +1,7 @@
 import {height as terrain} from './elevation.js'
 import * as T from 'three';
 import {streetZone} from './shop-zones.js';
+import {nathanPedestrianRoutes,nearNathanStreet} from './nathan-street.js';
 
 const COUNT = 40, CROSSERS = 22;
 const WAITERS = 12;
@@ -9,13 +10,15 @@ const WALK_SPACING_SQUARED = 22;
 const PILOT_SPACING_SQUARED = 9;
 const CELL = 30;
 const REACH = 105;
-const PARTS = 21;
+const PARTS = 29;
 const GROUND = 0.135;
 const clothes = [0x314c63, 0x75878e, 0xc1aa98, 0x926d68, 0x647354, 0xc7bfae, 0x3e4b45, 0x94563f, 0xbbbfc1];
 const trousers = [0x303039, 0x4f535b, 0x45424b, 0x38485c, 0x756b57, 0x333d3e];
 const complexions = [0xc9906e, 0xe0ae8e, 0xa77356, 0xf1c4a2, 0x8b5a44, 0xd2a582];
 const hair = [0x292328, 0x35302c, 0x443635, 0x1e2023, 0x534136];
 const bags = [0x4b4544, 0x6e614d, 0x515760, 0x49484e];
+const mongKokClothes = [0x263743, 0xa5aaa5, 0xd4c2b0, 0x75806e, 0x895d50, 0x445367,
+  0x272b30, 0xd1d1c8, 0x6b5453, 0x354d64, 0xa4a897, 0x815842];
 
 export function eastPointCrossingActive(time) {
   const second = time % 32;
@@ -207,6 +210,25 @@ export function pedestrians(scene, data, net) {
       }
     }
   }
+  let nathan,nathanPaths=[],nathanQueues=[];
+  const dress = route => {
+    const outfit = appearance();
+    return {...route,...outfit,nathan:true,phase:random()*40,pace:.86+random()*.5,
+      shirt:pick(mongKokClothes),sleeves:random()<.64,hairstyle:Math.floor(random()*5),
+      mask:random()<.21,shopBag:!outfit.bag&&random()<.28?pick([0xc3a889,0xa44c45,0xd2cfc1,0x8e9581]):0};
+  };
+  function refreshNathan(x,z) {
+    if (!nearNathanStreet(x,z,90)) return false;
+    const latest=nathanPedestrianRoutes(data);
+    if (latest===nathan) return false;
+    nathan=latest;
+    const citySeed=seed;
+    seed=619021;
+    nathanPaths=nathan.paths.map(dress);
+    nathanQueues=nathan.queues.map(dress);
+    seed=citySeed;
+    return true;
+  }
   const capacity = COUNT + CROSSERS + WAITERS;
   const bodies = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), new T.MeshLambertMaterial(), capacity * PARTS);
   const shadows = new T.InstancedMesh(new T.CircleGeometry(1, 12), new T.MeshBasicMaterial({
@@ -273,19 +295,28 @@ export function pedestrians(scene, data, net) {
     blocked = (x, z) => !besidePavement(x, z) || obstacles(x, z);
     const choices = [];
     const nearbyStops = [];
+    const onNathan = nathan?.near(x,z,46);
     for (let i = Math.floor((x - REACH) / CELL); i <= Math.floor((x + REACH) / CELL); i++) {
       for (let j = Math.floor((z - REACH) / CELL); j <= Math.floor((z + REACH) / CELL); j++) {
         for (const route of nearby.get(i + ':' + j) ?? []) {
+          if (onNathan && nathan.near(route.x,route.z,4.7)) continue;
           const d = (route.x - x) ** 2 + (route.z - z) ** 2;
           if (d >= REACH ** 2) continue;
           const walk = clearWalk(route, blocked);
           if (walk) choices.push({ route: walk, d });
         }
         for (const stop of stops.get(i + ':' + j) ?? []) {
+          if (onNathan && nathan.near(stop.x,stop.z,3.5)) continue;
           const d = (stop.x - x) ** 2 + (stop.z - z) ** 2;
           if (d < REACH ** 2) nearbyStops.push({ stop, d });
         }
       }
+    }
+    if (onNathan) for (const route of nathanPaths) {
+      const d = (route.x - x) ** 2 + (route.z - z) ** 2;
+      if (d >= REACH ** 2) continue;
+      const walk = clearWalk(route,blocked);
+      if (walk) choices.push({route:walk,d:d*.74});
     }
     choices.sort((a, b) => a.d - b.d);
     active = [];
@@ -315,6 +346,15 @@ export function pedestrians(scene, data, net) {
     }
     nearbyStops.sort((a, b) => a.d - b.d);
     const waiting = [];
+    if (onNathan) {
+      const queue = nathanQueues.map(person=>({person,d:(person.x-x)**2+(person.z-z)**2}));
+      queue.sort((a,b)=>a.d-b.d);
+      for (const {person,d} of queue) {
+        if (waiting.length >= WAITERS || d >= REACH ** 2) break;
+        if (blocked(person.x,person.z) || !walkableGrade(person.x,person.z,person.dx,person.dz)) continue;
+        if (!waiting.some(other=>Math.hypot(person.x-other.x,person.z-other.z)<.76)) waiting.push(person);
+      }
+    }
     for (const { stop } of nearbyStops) {
       if (waiting.length >= WAITERS) break;
       for (const person of atStop(stop, choices)) {
@@ -329,7 +369,7 @@ export function pedestrians(scene, data, net) {
 
   return (x, z, time) => {
     const zone = data.storePilot ? streetZone(x, z) : undefined;
-    if (zone !== lastZone || (x - lastX) ** 2 + (z - lastZ) ** 2 > 13 ** 2) {
+    if (refreshNathan(x,z) || zone !== lastZone || (x - lastX) ** 2 + (z - lastZ) ** 2 > 13 ** 2) {
       refresh(x, z, zone);
       lastZone = zone;
       lastX = x;
@@ -352,7 +392,7 @@ export function pedestrians(scene, data, net) {
       const elevation = terrain(px,pz) + (r.span ? GROUND*Math.max(0,1-Math.min(progress,1-progress)*17) : GROUND);
       figure.position.set(px, elevation + bob, pz);
       const idleTurn = Math.sin(time * .85 + r.phase) * .27;
-      const yaw = Math.atan2(r.dx, r.dz) + (r.waiting ? Math.PI / 2 + idleTurn : (forward ? 0 : Math.PI) + (walking ? 0 : idleTurn));
+      const yaw = Math.atan2(r.dx, r.dz) + (r.waiting ? (r.waitYaw??Math.PI/2) + idleTurn : (forward ? 0 : Math.PI) + (walking ? 0 : idleTurn));
       figure.rotation.y = yaw;
       figure.scale.set(r.size * r.build, r.size, r.size);
       figure.updateMatrix();
@@ -363,6 +403,14 @@ export function pedestrians(scene, data, net) {
       ellipse(0, 1.66, 0.014, 0.093, 0.128, 0.084, r.skin);
       ellipse(0, 1.705, -0.011, 0.095, 0.101, 0.091, r.hair);
       ellipse(0, 1.65, 0.085, 0.023, 0.026, 0.020, r.skin);
+      if (r.nathan) {
+        if (r.hairstyle === 1) ellipse(0,1.701,-.103,.051,.052,.052,r.hair);
+        if (r.hairstyle === 2) ellipse(0,1.647,-.047,.095,.097,.065,r.hair);
+        if (r.hairstyle === 3) ellipse(0,1.562,-.082,.105,.144,.048,r.hair);
+        if (r.hairstyle === 4) ellipse(.029,1.757,.028,.072,.049,.072,r.hair,-.18);
+        if (r.mask) ellipse(0,1.632,.071,.071,.043,.032,0xb6c9cc);
+        if (r.sleeves) ellipse(0,1.298,.104,.008,.186,.008,0x484b49,.028);
+      }
       for (const side of [-1, 1]) {
         const wave = swing * side;
         const [knee, kneeZ] = bone(side * 0.085, 0.965, 0, 0.415, 0.074, r.pants, wave * 0.52);
@@ -377,6 +425,10 @@ export function pedestrians(scene, data, net) {
         const [elbow, elbowZ] = bone(side * 0.205, 1.417, 0, 0.251, 0.057, r.shirt, -wave * 0.47);
         const [wrist, wristZ] = bone(side * 0.22, elbow, elbowZ, 0.249, 0.041, r.sleeves ? r.shirt : r.skin, -wave * 0.41 - 0.17);
         ellipse(side * 0.221, wrist - 0.024, wristZ, 0.038, 0.052, 0.034, r.skin, -wave * 0.34);
+        if (r.shopBag && side===1) {
+          ellipse(.247,wrist-.21,wristZ,.095,.143,.053,r.shopBag);
+          ellipse(.239,wrist-.095,wristZ,.025,.091,.021,0xb9a785);
+        }
       }
       if (r.bag) {
         ellipse(0, 1.253, -0.132, 0.142, 0.208, 0.095, r.bag, 0.048);

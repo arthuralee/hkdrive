@@ -1341,6 +1341,18 @@ function drawBuilding(batch, building, details, artwork, photoFacades, facadeCut
     const groundDepth = upgraded ? -.62 : ordinaryShops ? -.43 : 0;
     const officeFacade = facade.relief === 'glass';
     const photo = photoFacades && !foundations && facadePhotoFor(edge, height, seed);
+    if (edge.nathanTop) {
+      if (!details) {
+        panel(batch, edge, 0, edge.length, edge.minGrade - .42, edge.nathanTop, -1.45, 26, wall, columns, 2);
+        const upperColumns = photo ? Math.max(1, Math.round(edge.length / photo.width)) : columns;
+        const upperFloors = Math.max(1, Math.round((base + height - edge.nathanTop) / floorHeight));
+        panel(batch, edge, 0, edge.length, edge.nathanTop, base + height, 0, photo?.tile ?? tile, wall, upperColumns, upperFloors, glazing);
+        if (height >= 6 && edge.length > 2.2 && !officeFacade && base + height - edge.nathanTop > .4) {
+          panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
+        }
+      }
+      continue;
+    }
     if (!details) {
       const upperTile = photo ? photo.tile : height < 3.6 || edge.length < 1.1 ? 26 : tile;
       const upperColumns = photo ? Math.max(1, Math.round(edge.length / photo.width)) : columns;
@@ -1438,6 +1450,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   group.userData.retail=retail.coverage;
   const size=150;
   const detailDistance=compact?155:245,immediateDistance=compact?145:240;
+  const addresses=new WeakMap();
   for (const b of buildings) {
     let x=0,z=0;
     for (const point of b.p) {x+=point[0];z+=point[1]}
@@ -1445,10 +1458,11 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     const key=x+1000*z;
     if(!tiles.has(key))tiles.set(key,{x:x*size,z:z*size,blocks:[]});
     tiles.get(key).blocks.push(b);
+    addresses.set(b,key);
   }
   // Store only index spans for resident tiles. Replacing a façade hides its
   // render and contact triangles together, without rebuilding a city block.
-  const hidden=new Set(), addresses=new WeakMap();
+  const hidden=new Set();
   function mask(mesh,b,off){
     const span=mesh?.userData.spans?.get(b)
     if(!span||Boolean(span.copy)===off)return
@@ -1462,12 +1476,19 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
     }
     ix.needsUpdate=true
   }
-  group.replaceBuilding=(b,off)=>{
+  group.surveyCutoff=b=>options.nathanSurveyCutoff?.(b)
+  group.replaceBuilding=(b,off,cutoff)=>{
     const tile=active.get(addresses.get(b))
-    if(off&&!tile?.base?.userData.spans?.has(b))return false
+    if(off&&(!tile?.base?.userData.spans?.has(b)||cutoff!==group.surveyCutoff(b)))return false
     if(off)hidden.add(b);else hidden.delete(b)
     mask(tile?.base,b,off);mask(tile?.detail,b,off)
     return true
+  }
+  group.surveyBuilding=b=>{
+    const key=addresses.get(b)
+    if(key===undefined)return false
+    const tile=active.get(key)
+    return tile?.base?Boolean(tile.base.userData.spans?.has(b)):null
   }
   group.nearbyBuildings=(x,z,r)=>{
     const result=[]
@@ -1489,14 +1510,23 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
       const block=prepareBuilding(b,findRoad);
       if(!block) continue;
       retail.edges.get(b)?.forEach(([i,bays])=>{block.edges[i].retail=bays});
+      if(options.nathanFacade)for(const edge of block.edges)edge.nathanTop=options.nathanFacade(b,edge);
       const shops=options.storePilot&&block.edges.some(e=>e.retail?.[0]?.street);
       if(shops)shopLoad??=material.userData.loadShops();
-      batch.boxes=options.clearance?.near(block.points);
+      const roadCuts=options.clearance?.near(block.points);
+      const draw=()=>drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting),edge=>cuts(b,block,edge));
+      const cutoff=spans&&group.surveyCutoff(b);
+      const halfSpace=sign=>({l:-Infinity,r:Infinity,b:-Infinity,t:Infinity,planes:[[0,sign,0,-sign*cutoff]]});
+      batch.boxes=roadCuts;
+      if(cutoff){
+        batch.boxes=[...roadCuts??[],halfSpace(1)];
+        draw();
+        batch.boxes=[...roadCuts??[],halfSpace(-1)];
+      }
       const start=batch.indices.length
-      drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting),edge => cuts(b,block,edge));
-      if(spans&&!shops&&batch.indices.length>start&&!block.headhouse&&!block.openBelow&&
-         !block.edges.some(e=>e.photographed)){
-        addresses.set(b,key)
+      draw();
+      if(spans&&batch.indices.length>start&&(cutoff||!shops&&!block.headhouse&&!block.openBelow&&
+         !block.edges.some(e=>e.photographed||e.nathanTop))){
         spans.set(b,{start,end:batch.indices.length})
       }
       if(++count%2===0) yield;

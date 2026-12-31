@@ -1,0 +1,593 @@
+{
+  "corridor": "Nathan Road",
+  "cameras": [
+    {
+      "name": "Sun Hing Building",
+      "metres": 0,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok 彌敦道 Nathan Road KMB bus stop October 2025 N13P 01.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_KMB_bus_stop_October_2025_N13P_01.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Colour bands and external air conditioners",
+      "id": "p0",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -9,
+          7.735840026855468,
+          -785
+        ],
+        "aim": [
+          -23.488887394336025,
+          10.380744737482441,
+          -788.8822856765378
+        ],
+        "time": "day",
+        "fov": 32
+      }
+    },
+    {
+      "name": "King Wah Centre",
+      "metres": 25,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok 彌敦道 Nathan Road shop Chow Sang Sang n Sincere King Wah Centre October 2025 N13P 105.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_shop_Chow_Sang_Sang_n_Sincere_King_Wah_Centre_October_2025_N13P_105.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Corner signs at Shantung Street",
+      "id": "p25",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -31,
+          7.656539978027345,
+          -828
+        ],
+        "aim": [
+          -19.34281057814544,
+          11.396460020675056,
+          -837.4398058657475
+        ],
+        "time": "day",
+        "fov": 44
+      }
+    },
+    {
+      "name": "Shantung Street",
+      "metres": 50,
+      "reference": {
+        "name": "HK MK 旺角 Mong Kok 彌敦道 Nathan Road 山東街 Shantung Street 渣打銀行 Standard Chartered Bank December 2023 R12S 02.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_%E5%B1%B1%E6%9D%B1%E8%A1%97_Shantung_Street_%E6%B8%A3%E6%89%93%E9%8A%80%E8%A1%8C_Standard_Chartered_Bank_December_2023_R12S_02.jpg",
+        "author": "ZhuWahDaSeeMcYanSze",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Standard Chartered and the bank corner",
+      "id": "p50",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -18,
+          8.263779907226562,
+          -829
+        ],
+        "aim": [
+          -32.182778633989756,
+          11.452128332276894,
+          -824.1164776831426
+        ],
+        "time": "day",
+        "fov": 57
+      }
+    },
+    {
+      "name": "Grand Plaza",
+      "metres": 75,
+      "reference": {
+        "name": "HK Bus 112 Tour view 002 Grand Plaza facade shop Chow Sang Sang Sept-2015 DSC.JPG",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_Bus_112_Tour_view_002_Grand_Plaza_facade_shop_Chow_Sang_Sang_Sept-2015_DSC.JPG",
+        "author": "Nanhuayuksch",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "Glass tower above the shopping podium",
+      "id": "p75",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -26,
+          8.512000122070313,
+          -862
+        ],
+        "aim": [
+          -38.28728066433488,
+          17.885040400710224,
+          -870.6036465452657
+        ],
+        "time": "day",
+        "fov": 76
+      }
+    },
+    {
+      "name": "Grand Plaza bus bays",
+      "metres": 100,
+      "reference": {
+        "name": "HK Bus 112 Tour view 001 MK Nathan Road Bus stop 102 102P Grand Plaza Sep-2015 DSC.JPG",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_Bus_112_Tour_view_001_MK_Nathan_Road_Bus_stop_102_102P_Grand_Plaza_Sep-2015_DSC.JPG",
+        "author": "Nanhuayuksch",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "Sheltered kerb and bus stopping lane",
+      "id": "p100",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -24,
+          8.24296984863281,
+          -883
+        ],
+        "aim": [
+          -31.04207344178836,
+          8.504795822556074,
+          -896.2442138928839
+        ],
+        "time": "day",
+        "fov": 58
+      }
+    },
+    {
+      "name": "Nelson Street",
+      "metres": 125,
+      "reference": {
+        "name": "HK MK 旺角 Mong Kok 彌敦道 Nathan Road Grand Plaza n Nelson Street green mail box October 2025 N13P 06.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_Grand_Plaza_n_Nelson_Street_green_mail_box_October_2025_N13P_06.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Mall frontage and the junction",
+      "id": "p125",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -28,
+          7.843509948730471,
+          -903
+        ],
+        "aim": [
+          -42.888192274619826,
+          9.951622469266344,
+          -904.8280401510772
+        ],
+        "time": "day",
+        "fov": 48
+      }
+    },
+    {
+      "name": "Nelson Street north",
+      "metres": 150,
+      "reference": {
+        "name": "HK MK 旺角 Mong Kok 彌敦道 Nathan Road n Nelson Street facade building October 2025 N13P 03.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_n_Nelson_Street_facade_building_October_2025_N13P_03.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "The rounded tower on the west side",
+      "id": "p150",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -32,
+          7.793900024414064,
+          -912
+        ],
+        "aim": [
+          -42.22997540093748,
+          16.1085357962056,
+          -922.9703055242876
+        ],
+        "time": "day",
+        "fov": 69
+      }
+    },
+    {
+      "name": "Nathan Road shops",
+      "metres": 175,
+      "reference": {
+        "name": "HK YTM 油尖旺 Yau Tsim Mong 旺角 Mong Kok 彌敦道 Nathan Road BEA Bank n JOIE Taxi October 2025 N13P.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_YTM_%E6%B2%B9%E5%B0%96%E6%97%BA_Yau_Tsim_Mong_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_BEA_Bank_n_JOIE_Taxi_October_2025_N13P.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Mixed commercial frontage towards Argyle Street",
+      "id": "p175",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -60,
+          7.798479858398438,
+          -936
+        ],
+        "aim": [
+          -45.38444902822147,
+          12.099660644780556,
+          -939.374265815158
+        ],
+        "time": "day",
+        "fov": 46
+      }
+    },
+    {
+      "name": "Wai Fung Plaza",
+      "metres": 200,
+      "reference": {
+        "name": "HK MK Mong Kok Nathan Road n Argyle Street 惠豐中心 Wai Fung Plaza October 2025 N13P 01.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_Mong_Kok_Nathan_Road_n_Argyle_Street_%E6%83%A0%E8%B1%90%E4%B8%AD%E5%BF%83_Wai_Fung_Plaza_October_2025_N13P_01.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Tower and horizontal shop bands",
+      "id": "p200",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -71,
+          7.339029846191404,
+          -999
+        ],
+        "aim": [
+          -57.09224218149819,
+          15.314671321113586,
+          -1004.6190989012387
+        ],
+        "time": "day",
+        "fov": 70
+      }
+    },
+    {
+      "name": "Hang Seng",
+      "metres": 225,
+      "reference": {
+        "name": "HK MK 旺角 Mong Kok 彌敦道 Nathan Road n Argyle Street Hang Seng HQ Building facade October 2025 N13P 10.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_n_Argyle_Street_Hang_Seng_HQ_Building_facade_October_2025_N13P_10.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Corner above the south side of Argyle Street",
+      "id": "p225",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -57,
+          7.601720092773441,
+          -1040
+        ],
+        "aim": [
+          -69.28728066433487,
+          15.916355864564975,
+          -1048.6036465452657
+        ],
+        "time": "day",
+        "fov": 73
+      }
+    },
+    {
+      "name": "Shanghai Commercial Bank",
+      "metres": 250,
+      "reference": {
+        "name": "HK YTM 油尖旺 Yau Tsim Mong 旺角 Mong Kok 彌敦道 Nathan Road n Argyle Street Shanghai Commercial Bank crossingway yellow October 2025 N13P.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_YTM_%E6%B2%B9%E5%B0%96%E6%97%BA_Yau_Tsim_Mong_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_n_Argyle_Street_Shanghai_Commercial_Bank_crossingway_yellow_October_2025_N13P.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Northeast corner and pedestrian crossing",
+      "id": "p250",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -77,
+          7.326000000000001,
+          -1014
+        ],
+        "aim": [
+          -68.1832212156129,
+          15.986254037844386,
+          -1026.1352549156243
+        ],
+        "time": "day",
+        "fov": 73
+      }
+    },
+    {
+      "name": "Argyle Street",
+      "metres": 275,
+      "reference": {
+        "name": "HK YTM 油尖旺 Yau Tsim Mong 旺角 Mong Kok 彌敦道 Nathan Road Argyle Street HSBC Mongkok HQ Building facade October 2025 N13P.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_YTM_%E6%B2%B9%E5%B0%96%E6%97%BA_Yau_Tsim_Mong_%E6%97%BA%E8%A7%92_Mong_Kok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_Argyle_Street_HSBC_Mongkok_HQ_Building_facade_October_2025_N13P.jpg",
+        "author": "FHSING MAgasdk",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "HSBC corner and upper window grid",
+      "id": "p275",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -51,
+          10.731939941406253,
+          -1029
+        ],
+        "aim": [
+          -61.41987555688496,
+          16.489900466937492,
+          -1018.2099029949202
+        ],
+        "time": "day",
+        "fov": 63
+      }
+    },
+    {
+      "name": "HSBC arcade",
+      "metres": 300,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok 彌敦道 Nathan Road Argyle Street MTR Station exit and entrance November 2025 N13P 01.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_Argyle_Street_MTR_Station_exit_and_entrance_November_2025_N13P_01.jpg",
+        "author": "Belsadnay Boratdm Sandsy",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Columns and pavement along the west side",
+      "id": "p300",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -57,
+          10.490479858398436,
+          -1026
+        ],
+        "aim": [
+          -68.32064370334157,
+          12.332248271942005,
+          -1016.1591145651424
+        ],
+        "time": "day",
+        "fov": 46
+      }
+    },
+    {
+      "name": "Mong Kok Road",
+      "metres": 325,
+      "reference": {
+        "name": "Nathan Road near Argyle Centre.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:Nathan_Road_near_Argyle_Centre.jpg",
+        "author": "Ceeseven",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "Upper-level view across to the eastern shops",
+      "id": "p325",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -108,
+          14.387559936523438,
+          -1218
+        ],
+        "aim": [
+          -104.1177143234622,
+          14.125733962600174,
+          -1232.488887394336
+        ],
+        "time": "day",
+        "fov": 54
+      }
+    },
+    {
+      "name": "Fife Street",
+      "metres": 350,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok 彌敦道 Nathan Road shop Chow Sang Sang n TOP mall November 2025 N13P 01.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_shop_Chow_Sang_Sang_n_TOP_mall_November_2025_N13P_01.jpg",
+        "author": "Belsadnay Boratdm Sandsy",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Shopfronts and approach to T.O.P",
+      "id": "p350",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -100,
+          7.643579833984374,
+          -1138
+        ],
+        "aim": [
+          -97.65348302439654,
+          12.808494033329353,
+          -1152.815325108927
+        ],
+        "time": "day",
+        "fov": 60
+      }
+    },
+    {
+      "name": "T.O.P arcade",
+      "metres": 375,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok Nathan Road near Argyle Street September 2021 SS2 03.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_Nathan_Road_near_Argyle_Street_September_2021_SS2_03.jpg",
+        "author": "Moaurpoe Tusiwm",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "View along the glass and tiled frontage",
+      "id": "p375",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -84,
+          7.691680053710936,
+          -1114
+        ],
+        "aim": [
+          -77.6607260738895,
+          14.686294926035915,
+          -1100.4053831944502
+        ],
+        "time": "day",
+        "fov": 76
+      }
+    },
+    {
+      "name": "T.O.P tower",
+      "metres": 400,
+      "reference": {
+        "name": "HK MK 旺角道 Mong Kok Road TOP mall n office building facades November 2025 R12S 03.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92%E9%81%93_Mong_Kok_Road_TOP_mall_n_office_building_facades_November_2025_R12S_03.jpg",
+        "author": "Belsadnay Boratdm Sandsy",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Looking south from the footbridge junction",
+      "id": "p400",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -111,
+          8.008000061035155,
+          -1188
+        ],
+        "aim": [
+          -96.81722136601024,
+          17.749113958997814,
+          -1183.1164776831426
+        ],
+        "time": "day",
+        "fov": 76
+      }
+    },
+    {
+      "name": "Mong Kok Road",
+      "metres": 425,
+      "reference": {
+        "name": "HK MK 旺角 Mongkok 彌敦道 Nathan Road n Mong Kok Road footbridge n blue Subaru car November 2025 N13P 01.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:HK_MK_%E6%97%BA%E8%A7%92_Mongkok_%E5%BD%8C%E6%95%A6%E9%81%93_Nathan_Road_n_Mong_Kok_Road_footbridge_n_blue_Subaru_car_November_2025_N13P_01.jpg",
+        "author": "Belsadnay Boratdm Sandsy",
+        "lic": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+      },
+      "description": "Covered pedestrian bridge over Nathan Road",
+      "id": "p425",
+      "width": 555,
+      "height": 740,
+      "view": {
+        "eye": [
+          -94,
+          8.11416015625,
+          -1157
+        ],
+        "aim": [
+          -98.63525491562422,
+          11.029864793315777,
+          -1171.2658477444272
+        ],
+        "time": "day",
+        "fov": 58
+      }
+    },
+    {
+      "name": "Mong Kok Road southbound",
+      "metres": 450,
+      "reference": {
+        "name": "Nathan Road near Mong Kok Road towards Fife Street.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:Nathan_Road_near_Mong_Kok_Road_towards_Fife_Street.jpg",
+        "author": "Ceeseven",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "View from the footbridge towards Fife Street",
+      "id": "p450",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -93,
+          14.231459838867188,
+          -1171
+        ],
+        "aim": [
+          -90.13786506935182,
+          12.389691425323619,
+          -1156.275592248285
+        ],
+        "time": "day",
+        "fov": 58
+      }
+    },
+    {
+      "name": "Bute Street approach",
+      "metres": 475,
+      "reference": {
+        "name": "Nathan Road near Mong Kok Road towards Bute Street.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:Nathan_Road_near_Mong_Kok_Road_towards_Bute_Street.jpg",
+        "author": "Ceeseven",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "Northbound lanes beyond the footbridge",
+      "id": "p475",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -101,
+          14.22447998046875,
+          -1209
+        ],
+        "aim": [
+          -103.86213493064817,
+          12.382711566925181,
+          -1223.724407751715
+        ],
+        "time": "day",
+        "fov": 54
+      }
+    },
+    {
+      "name": "North Nathan Road at night",
+      "metres": 500,
+      "reference": {
+        "name": "Nathan Road at night, facing south from Mong Kok Road.jpg",
+        "file": "https://commons.wikimedia.org/wiki/File:Nathan_Road_at_night,_facing_south_from_Mong_Kok_Road.jpg",
+        "author": "Benlisquare",
+        "lic": "https://creativecommons.org/licenses/by-sa/4.0"
+      },
+      "description": "Looking south towards Mong Kok Road",
+      "id": "p500",
+      "width": 816,
+      "height": 612,
+      "view": {
+        "eye": [
+          -107,
+          13.247999816894533,
+          -1252
+        ],
+        "aim": [
+          -104.13786506935182,
+          11.671436287909385,
+          -1237.275592248285
+        ],
+        "time": "night",
+        "fov": 57
+      }
+    }
+  ]
+}

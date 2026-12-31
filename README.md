@@ -208,3 +208,11 @@ Run `npm run test:flyovers` on the packed map after road or renderer changes. It
 Run `npm run test:flyover-contacts` for the slower taxi and double-decker mesh pass. It uses a fixed set of previous problem locations from `flyover-cases.json` and nine additional ground roads. It samples lanes at intervals up to 0.5 m and checks the pavement at each deck position. The comparison groups static contacts by road, obstacle, vehicle, type and lane. The counts are sensitive to changes in segment length and tessellation. These checks complement `npm run test:cotton`, `node lane-check.mjs` and the separate headroom audit.
 
 To investigate new flags, run `node flyover-probe.mjs ../flyover-current.json ../new-contacts.json --lower`. Use `node fork-plan.mjs ../flyover-current.json` to propose shared grades in `../candidate-forks.js`. Inspect the branch directions, grade profiles and clearance below before adopting a control. For changes to the Argyle service roads, regenerate the surface tiles with `node lane-surfaces.mjs` before building. The optional `--argyle` mode only adds pavement to the existing core pack.
+
+### Nathan Road, Mong Kok
+
+Open `?nathan=0` for the south end, `?nathan=250` for Argyle Street or `?nathan=500` for the north end. Values are metres along the northbound carriageway. Street detail is available in the high and compact profiles.
+
+Run `ROUTES=references/nathan.json OUTPUT=../nathan-captures node capture/drive.mjs` after building. The manifest retains the 21 source photo links, credits and calibrated game cameras. Frames prefixed with `p` face a photographed subject. Those prefixed with `d` show the northbound taxi camera every 25 metres. To repeat a subset, set `IDS` to a text file listing frame IDs. Photo positions and dates vary.
+
+The local survey bundles contain 33 additional models. Six use surveyed upper floors clipped to meet the modelled lower façade. Photo-guided towers, storefront depths and pedestrian links derived from mapped pavements are estimates. Texture sources and reuse terms are in `pilot-data/nathan-credits.txt`.

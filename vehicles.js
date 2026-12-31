@@ -604,8 +604,19 @@ function busDetails(parent, brake) {
   box(parent, glass, 2.12, 0.90, 0.068, 0, 1.81, -5.410, 0.048);
   box(parent, windowTrim, 2.18, 0.721, 0.11, 0, 3.538, 5.342, 0.056);
   box(parent, glass, 2.052, 0.60, 0.052, 0, 3.555, 5.405, 0.048);
-  box(parent, windowTrim, 1.79, 0.68, 0.109, 0, 1.795, 5.338, 0.054);
-  box(parent, glass, 1.671, 0.556, 0.052, 0, 1.805, 5.401, 0.044);
+  // Rear-engined double decker. The lower panel is a vented service
+  // hatch, with a high intake and side light stacks framing it.
+  box(parent, darkGold, 1.755, 1.36, .022, 0, 1.524, 5.382);
+  box(parent, gold, 1.728, 1.329, .02, 0, 1.524, 5.396);
+  box(parent, satin, 1.584, .497, .024, 0, 1.833, 5.411);
+  for (let i=0;i<10;i++) box(parent, darkGold, 1.58, .023, .031, 0, 1.625+i*.047, 5.43).rotation.x=.22;
+  for (const x of [-.51,0,.51]) box(parent, black, .021, .459, .018, x, 1.837, 5.446);
+  if (!brake) {
+    box(parent, paleGold, 1.68, .132, 2.35, 0, 4.239, 2.98);
+    box(parent, satin, 1.43, .036, .617, 0, 4.309, 3.75);
+    box(parent, satin, 1.53, .305, .026, 0, 1.064, 5.419);
+    for (let i=0;i<6;i++) box(parent, darkGold, 1.51, .012, .022, 0, .94+i*.05, 5.44);
+  }
   box(parent, satin, 0.024, 0.76, 0.023, 0, 3.53, -5.440, 0.007);
   box(parent, satin, 0.025, 0.84, 0.021, 0, 1.807, -5.436, 0.006);
   box(parent, windowTrim, 1.92, 0.55, 0.12, 0, 2.630, -5.35, 0.037);
@@ -638,14 +649,19 @@ function busDetails(parent, brake) {
     box(parent, chrome, 0.151, 0.146, 0.015, side * 1.302, 1.994, -4.931, 0.019);
     box(parent, headlight, 0.381, 0.124, 0.094, side * 0.849, 0.846, -5.362, 0.040);
     box(parent, amber, 0.19, 0.052, 0.086, side * 0.907, 0.749, -5.36, 0.020);
-    box(parent, tail, 0.15, 0.272, 0.075, side * 0.987, 1.031, 5.375, 0.029);
-    box(parent, amber, 0.138, 0.057, 0.075, side * 0.987, 1.203, 5.375, 0.019);
+    box(parent, windowTrim, .211, .761, .042, side*.987, 1.126, 5.38);
+    box(parent, tail, .154, .189, .049, side*.987, 1.037, 5.407);
+    box(parent, tail, .154, .147, .049, side*.987, 1.368, 5.407);
+    box(parent, whiteLamp, .154, .077, .049, side*.987, .865, 5.407);
+    box(parent, amber, .091, .045, .041, side*1.028, 3.983, 5.37);
+    box(parent, satin, .079, .16, .116, side*1.236, 2.114, -4.987);
+    box(parent, amber, 0.138, 0.057, 0.075, side * 0.987, 1.203, 5.405, 0.019);
     label(parent, 'bus-livery', 480, 95, (c, w, h) => {
       c.fillStyle = '#efe6d1';
       c.textBaseline = 'middle';
       c.textAlign = 'center';
-      c.font = 'bold 42px Arial, sans-serif';
-      c.fillText('K O W L O O N   B U S', w / 2, h / 2);
+      c.font = 'bold 40px Arial, sans-serif';
+      c.fillText('九龍巴士    KMB', w / 2, h / 2);
     }, [2.49, 0.48], [side * 1.247, 2.834, 0.72], side * Math.PI / 2);
   }
 
@@ -744,9 +760,9 @@ export function makeVehicle(kind, color) {
   const radius = isHero ? 0.351 : 0.336;
   const axles = isHero ? [-1.46, 1.43] : [-1.49, 1.46];
   const paintMaterial = paint(isHero ? color ?? 0xd22014 : isTaxi ? 0xb62421 : color ?? 0x364f62);
-  bodyShell(model, paintMaterial, isHero ? coupeShell : sedanShell, axles, radius, isHero ? 49 : 25);
+  bodyShell(model, paintMaterial, isHero ? coupeShell : isTaxi ? crownShell : sedanShell, axles, radius, isHero ? 49 : 25);
   const cabinPaint = isTaxi ? paint(0xc2c4c3) : paintMaterial;
-  greenhouse(model, cabinPaint, isHero ? coupeCabin : isTaxi ? taxiCabin : sedanCabin, kind);
+  greenhouse(model, cabinPaint, isHero ? coupeCabin : isTaxi ? crownCabin : sedanCabin, kind);
   const wheelGroups = [];
   if (isHero) {
     const brake = coupeDetails(model, paintMaterial, axles);
@@ -759,8 +775,8 @@ export function makeVehicle(kind, color) {
     outer.userData.wheels = wheelGroups;
     outer.userData.brake = brake;
   } else {
-    sedanDetails(model, paintMaterial, isTaxi);
-    if (isTaxi) taxiDetails(model);
+    if (isTaxi) crownDetails(model, paintMaterial, darkRed, false);
+    else sedanDetails(model, paintMaterial, false);
     for (const axle of axles) {
       for (const side of [-1, 1]) wheel(model, side * 0.839, axle, radius, 0.202);
     }
@@ -788,7 +804,7 @@ const crownShell = [
 const crownCabin = taxiCabin.map(([z, lowerWidth, upperWidth, lowerY, upperY]) =>
   [z, lowerWidth * 0.96, upperWidth * 0.96, lowerY, upperY]);
 
-function crownDetails(parent, red, brake) {
+function crownDetails(parent, red, brake, driver = true) {
   box(parent, black, 1.49, 0.14, 4.27, 0, 0.24, 0, 0.034);
   box(parent, red, 1.67, 0.205, 0.17, 0, 0.43, -2.246, 0.047);
   box(parent, red, 1.67, 0.233, 0.16, 0, 0.436, 2.253, 0.049);
@@ -798,22 +814,48 @@ function crownDetails(parent, red, brake) {
   box(parent, black, 0.795, 0.193, 0.022, 0, 0.667, -2.349, 0.007);
   for (let y = 0.592; y < 0.76; y += 0.024) box(parent, machined, 0.787, 0.007, 0.015, 0, y, -2.362);
   box(parent, chrome, 0.068, 0.044, 0.015, 0, 0.730, -2.373, 0.006);
-  box(parent, chrome, 0.56, 0.014, 0.012, 0, 0.815, 2.317, 0.003);
+  // Recessed registration surround, boot handle and rubber bumper insert.
+  box(parent, darkRed, 1.09, .246, .028, 0, .678, 2.317);
+  box(parent, satin, .495, .146, .028, 0, .613, 2.336);
+  box(parent, chrome, 1.082, .027, .034, 0, .774, 2.336);
+  box(parent, red, .55, .056, .044, 0, .723, 2.335);
+  box(parent, chrome, .088, .04, .014, 0, .727, 2.36);
+  box(parent, chrome, 1.55, .013, .026, 0, .457, 2.354);
+  box(parent, glassEdge, .374, .04, .058, 0, 1.073, 1.401);
+  box(parent, brake, .333, .024, .024, 0, 1.082, 1.429);
+  if (driver) {
+    for (const z of [1.475,1.54]) {
+      const y = interpolate(crownShell,z)[2];
+      tube(parent, darkRed, [[-.66,y-.039,z],[0,y+.001,z],[.66,y-.039,z]],.0035,12);
+    }
+  }
   for (const side of [-1, 1]) {
     box(parent, glassEdge, 0.399, 0.163, 0.105, side * 0.612, 0.685, -2.274, 0.019);
     box(parent, headlight, 0.331, 0.107, 0.042, side * 0.602, 0.699, -2.335, 0.012);
     box(parent, amber, 0.099, 0.029, 0.034, side * 0.748, 0.633, -2.334, 0.006);
-    box(parent, darkRed, 0.272, 0.205, 0.089, side * 0.698, 0.699, 2.284, 0.020);
-    box(parent, brake, 0.249, 0.064, 0.027, side * 0.698, 0.747, 2.337, 0.009);
-    box(parent, whiteLamp, 0.238, 0.035, 0.026, side * 0.698, 0.686, 2.336, 0.005);
-    box(parent, amber, 0.239, 0.035, 0.026, side * 0.698, 0.647, 2.333, 0.005);
+    box(parent, glassEdge, .32, .235, .079, side*.681, .677, 2.285);
+    box(parent, darkRed, .301, .219, .058, side*.681, .677, 2.307);
+    box(parent, brake, .288, .08, .025, side*.681, .738, 2.339);
+    box(parent, whiteLamp, .126, .059, .026, side*.605, .661, 2.339);
+    box(parent, amber, .152, .059, .026, side*.751, .661, 2.339);
+    box(parent, brake, .287, .046, .024, side*.681, .6, 2.339);
+    box(parent, darkRed, .046, .192, .208, side*.828, .678, 2.207).rotation.y=-side*.18;
+    if (driver) {
+      for (const y of [.611,.653,.676,.726,.754]) box(parent, darkRed, .281, .004, .004, side*.68, y, 2.352);
+      const seam = [1.51,1.76,2.13,2.287,2.31].map(z=>{
+        const [w,,top] = interpolate(crownShell,z);
+        return [side*w*.67,top-.024,z];
+      });
+      tube(parent, darkRed, seam,.005,10);
+      tube(parent, darkRed, [[side*.54,.555,2.333],[side*.536,.773,2.343],[side*.54,.866,2.308]],.005,7);
+    }
     box(parent, headlight, 0.133, 0.030, 0.021, side * 0.64, 0.409, -2.374, 0.006);
     box(parent, black, 0.136, 0.039, 0.071, side * 0.858, 1.004, -0.714, 0.009);
     box(parent, black, 0.182, 0.106, 0.143, side * 0.940, 1.034, -0.715, 0.029);
     box(parent, machined, 0.137, 0.071, 0.012, side * 0.943, 1.037, -0.644, 0.011);
     box(parent, black, 0.026, 0.045, 1.987, side * 0.870, 0.592, -0.035, 0.009);
     box(parent, chrome, 0.025, 0.022, 1.969, side * 0.871, 0.620, -0.035, 0.004);
-    for (const z of [-0.827, 0.128, 0.994]) {
+    if (driver) for (const z of [-0.827, 0.128, 0.994]) {
       const bottom = z === 0.994 ? 0.52 : 0.272;
       tube(parent, darkRed, [[side * 0.837, bottom, z + 0.019], [side * 0.875, 0.55, z],
         [side * 0.868, 0.763, z], [side * 0.842, 0.893, z]], 0.003, 8);
@@ -826,7 +868,7 @@ function crownDetails(parent, red, brake) {
   plate(parent, false, 0, 0.473, -2.363, 0.351, 'UC 7261');
   plate(parent, true, 0, 0.590, 2.354, 0.385, 'UC 7261');
   taxiDetails(parent, 0.888);
-  lettering(parent, 'crown-badge', 'CROWN COMFORT', [0.42, 0.042], [0.42, 0.814, 2.315], 0, '#e0e0d9');
+  if (driver) lettering(parent, 'crown-badge', 'CROWN COMFORT', [0.42, 0.042], [0.375, 0.818, 2.318], 0, '#e0e0d9');
 }
 
 function lettering(parent, key, text, size, pos, yaw = 0, color = '#e6e6df') {
@@ -1182,7 +1224,7 @@ function doubleDeckerDetails(parent) {
   }
   box(parent, satin, 1.52, 0.282, 0.023, 0, 1.021, 5.396, 0.015);
   for (let y = 0.913; y <= 1.152; y += 0.026) box(parent, black, 1.46, 0.009, 0.018, 0, y, 5.414, 0.002);
-  lettering(parent, 'double-decker-back', 'KOWLOON BUS', [0.971, 0.116], [0, 1.344, 5.396]);
+  lettering(parent, 'double-decker-back', 'KOWLOON BUS', [0.971, 0.116], [0, 1.344, 5.419]);
 }
 
 function playerWheel(parent, x, z, radius, width, alloy, commercial = false, steel = null) {
