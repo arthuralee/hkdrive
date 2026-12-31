@@ -2,7 +2,7 @@
 // keep fixtures out of the throat and give the tyres an uninterrupted lane.
 import {deckJoints,sections,deckSpan} from './deck-joins.js'
 import {drapePolygon} from './drape.js'
-import {drapedDeck,rampLevel,hasGroundShoulder} from './ramp-grade.js'
+import {wearingOffset,drapedDeck,rampLevel,hasGroundShoulder} from './ramp-grade.js'
 import {height,terrainVersion} from './elevation.js'
 
 // Use the same tessellation for the wearing surface and the cutting planes.
@@ -38,7 +38,7 @@ export function drapeDeckBand(pt,A,B,length,regional,u,v,h,g,t0,t1,weld,emit){
       p[2]=gridPoint(p[2])
      }
      const [x,,z]=p
-     const y=rampLevel(A,B,t,x,z,A.fitted+(B.fitted-A.fitted)*t)+.012+offset
+     const y=rampLevel(A,B,t,x,z,A.fitted+(B.fitted-A.fitted)*t)+wearingOffset(A,B,t)+offset
      if(vertices){
       // Cuts can reach one grid corner from different directions. Keep
       // their rendered heights exactly shared after Float32 rounding.
@@ -63,7 +63,7 @@ export function rampOpenings(data){
  // Hundreds of thousands of ramp triangles used to retain five arrays of
  // coefficients each. Store the same planes in contiguous Float64 pages.
  // Only the nearby cells expand to the array interface used for clipping.
- const pages=[],decoded=new Map(),stride=25,perPage=2048
+ const pages=[],decoded=new Map(),stride=26,perPage=2048
  let used=0
  function patchAt(id){
   let patch=decoded.get(id)
@@ -74,12 +74,12 @@ export function rampOpenings(data){
    const j=start+5+i*4
    planes.push([page[j],page[j+1],page[j+2],page[j+3]])
   }
-  patch={left:page[start],right:page[start+1],low:page[start+2],high:page[start+3],cut:n===5,planes}
+  patch={left:page[start],right:page[start+1],low:page[start+2],high:page[start+3],cut:n===5,planes,perimeter:page[start+25]}
   if(decoded.size>=2048)decoded.delete(decoded.keys().next().value)
   decoded.set(id,patch)
   return patch
  }
- function add(points,cut=false){
+ function add(points,cut=false,half=0,head=false,tail=false){
   let area=0
   for(let i=0;i<points.length;i++){
    const [x,,z]=points[i],[X,,Z]=points[(i+1)%points.length]
@@ -89,8 +89,12 @@ export function rampOpenings(data){
 
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
   const left=Math.min(...xs),right=Math.max(...xs),low=Math.min(...zs),high=Math.max(...zs)
-  const planes=points.map(([x,,z],i)=>{
+  let perimeter=0
+  const planes=points.map(([x,,z,t,,s],i)=>{
    const [X,,Z]=points[(i+1)%points.length],dx=X-x,dz=Z-z
+   const [,,,T,,S]=points[(i+1)%points.length]
+   if(cut&&(Math.abs(s-S)<1e-7&&Math.abs(Math.abs(s)-half)<1e-7||
+      Math.abs(t-T)<1e-7&&(head&&t<1e-7||tail&&t>1-1e-7)))perimeter|=1<<i
    const len=Math.hypot(dx,dz)||1
    return [dz/len,-dx/len,(dx*z-dz*x)/len]
   })
@@ -110,6 +114,7 @@ export function rampOpenings(data){
   const page=pages.at(-1)
   page.set([left,right,low,high,planes.length],start)
   for(let i=0;i<planes.length;i++)page.set(planes[i],start+5+i*4)
+  page[start+25]=perimeter
   for(let i=Math.floor((left-3)/20);i<=Math.floor((right+3)/20);i++)
    for(let j=Math.floor((low-3)/20);j<=Math.floor((high+3)/20);j++){
     const k=i+10000*j
@@ -124,8 +129,9 @@ export function rampOpenings(data){
    const a=section.nodes[i-1],b=section.nodes[i]
    const pt=deckSpan(r,i,section),w=r.w*.5+.34
    const landing=drapedDeck(a,b)
+   const head=i===1&&!joints.ends.has(a),tail=i===r.p.length-1&&!joints.ends.has(b)
    const cut=tri=>{
-    const levels=tri.map(([x,y,z])=>[Math.fround(x),Math.fround(y),Math.fround(z)])
+    const levels=tri.map(([x,y,z,...profile])=>[Math.fround(x),Math.fround(y),Math.fround(z),...profile])
     let high=-Infinity,low=Infinity
     const record=y=>{
      high=Math.max(y,high);low=Math.min(y,low)
@@ -139,7 +145,7 @@ export function rampOpenings(data){
       for(const [,y] of piece)record(y)
      })
     }
-    if(high>-.16&&low<5.25)add(levels,true)
+    if(high>-.16&&low<5.25)add(levels,true,w,head,tail)
    }
    if(landing){
     const length=section.lengths[i]-section.lengths[i-1]
@@ -147,7 +153,8 @@ export function rampOpenings(data){
      for(let j=2;j<piece.length;j++)cut([piece[0],piece[j-1],piece[j]])
     })
    }else{
-    const A=pt(0,-w),B=pt(0,w),C=pt(1,w),D=pt(1,-w)
+    const A=[...pt(0,-w),0,0,-w],B=[...pt(0,w),0,0,w]
+    const C=[...pt(1,w),1,0,w],D=[...pt(1,-w),1,0,-w]
     cut([A,B,C]);cut([C,D,A])
     continue
    }
@@ -174,15 +181,16 @@ export function rampOpenings(data){
  }
  // Subtract a convex patch by retaining the portion outside each plane in
  // succession. The interior remainder alone advances to the next edge.
- function subtract(poly,{planes},margin,out){
-  if(planes.some(([dx,dz,c,dy=0])=>poly.every(([x,y,z])=>dx*x+dz*z+c+dy*y+margin<=0))){
+ function subtract(poly,planes,margin,out,coplanar,bed){
+  if(planes.some(([dx,dz,c,dy=0],i)=>poly.every(([x,y,z])=>dx*x+dz*z+c+dy*y+margin+(i===3?coplanar:0)<=0))){
    out.push(poly);return
   }
-  for(const [dx,dz,c,dy=0] of planes){
-   let a=poly.at(-1),d=dx*a[0]+dz*a[2]+dy*a[1]+c+margin
+  for(let i=0;i<planes.length;i++){
+   const [dx,dz,c,dy=0]=planes[i],offset=c+margin+(i===3?coplanar:0)
+   let a=poly.at(-1),d=dx*a[0]+dz*a[2]+dy*a[1]+offset
    const inside=[],outside=[]
    for(const b of poly){
-    const e=dx*b[0]+dz*b[2]+dy*b[1]+c+margin
+    const e=dx*b[0]+dz*b[2]+dy*b[1]+offset
     if((d<0)!==(e<0)){
      const t=d/(d-e),p=a.map((v,i)=>v+t*(b[i]-v))
      inside.push(p);outside.push(p)
@@ -191,13 +199,25 @@ export function rampOpenings(data){
     a=b;d=e
    }
    if(outside.length>=3)out.push(outside)
-   if(inside.length<3)break
+   if(inside.length<3)return
    poly=inside
+  }
+  if(bed){
+   // Keep a recessed course under shallow joins. It closes hairline
+   // cracks between the terrain cut and the tiled wearing surface.
+   const [dx,dz,c]=planes[3]
+   const underside=[]
+   for(const [x,y,z] of poly){
+    const deck=-dx*x-dz*z-c
+    if(y-deck>.36)return
+    underside.push([x,Math.min(y,deck)-.058,z])
+   }
+   bed(underside)
   }
  }
  // The surface renderer supplies the layer flag and absolute elevations.
  // Paint and fixture layouts omit it and still use the flat apron footprint.
- function clip(poly,emit,margin=0,surfaceLayer=null){
+ function clip(poly,emit,margin=0,surfaceLayer=null,sidewall,bed){
   let x=Infinity,z=Infinity,X=-Infinity,Z=-Infinity
   for(const p of poly){
    x=Math.min(x,p[0]);z=Math.min(z,p[2]);X=Math.max(X,p[0]);Z=Math.max(Z,p[2])
@@ -215,16 +235,44 @@ export function rampOpenings(data){
   }
   if(!patches)return emit(poly)
   let pieces=[poly]
+  const cutEdges=sidewall?[]:null
+  // Give the wearing surface ownership of the near-coplanar asphalt
+  // at the landing without touching roads underneath a raised crossing.
+  const coplanar=surfaceLayer===true?.018:0
   for(const id of patches){
    const patch=patchAt(id)
    if(patch.cut!==(surfaceLayer!==null))continue
    if(x>patch.right+margin||z>patch.high+margin||X<patch.left-margin||Z<patch.low-margin)continue
    const next=[]
-   for(const p of pieces)subtract(p,patch,margin,next)
+   for(const p of pieces)subtract(p,patch.planes,margin,next,coplanar,patch.cut?bed:null)
+   if(cutEdges&&patch.perimeter&&next.some(p=>!pieces.includes(p)))cutEdges.push(patch)
    pieces=next
    if(!pieces.length)return
   }
-  for(const p of pieces)emit(p)
+  for(const p of pieces){
+   emit(p)
+   if(!cutEdges?.length)continue
+   for(let i=0;i<p.length;i++){
+    const a=p[i],b=p[(i+1)%p.length]
+    if(Math.hypot(a[0]-b[0],a[2]-b[2])<.001)continue
+    const mid=a.map((v,j)=>(v+b[j])*.5)
+    for(const {planes,perimeter} of cutEdges){
+     const distance=([dx,dz,c,dy=0],[x,y,z])=>dx*x+dz*z+c+dy*y
+     const clippedDistance=(plane,p,j)=>distance(plane,p)+margin+(j===3?coplanar:0)
+     // A height-plane cut can expose a narrow step between the lower
+     // approach and the wearing surface, just like a footprint edge.
+     // Only the actual footprint can have a retaining wall. Edges
+     // introduced by the tessellator leave stripes across the carriageway.
+     const planeIndex=planes.findIndex((plane,j)=>(perimeter&(1<<j))&&Math.abs(clippedDistance(plane,a,j))<1e-6&&
+        Math.abs(clippedDistance(plane,b,j))<1e-6)
+     if(planeIndex<0||
+        !planes.every((plane,j)=>clippedDistance(plane,mid,j)>=-1e-6))continue
+     const toe=p=>[p[0],Math.min(p[1]-.0245,p[1]-distance(planes[3],p)-.0245),p[2]]
+     sidewall([a,b,toe(b),toe(a)])
+     break
+    }
+   }
+  }
  }
  map.version=terrainVersion
  return map.cache={contains,clip,intersects}

@@ -28,7 +28,7 @@ def shape(m):
 def ring(r):
     return [[round(x,3),round(y,3)] for x,y in list(r.coords)[:-1]]
 def key(x,z):
-    return str(x//200+1000*(z//200))
+    return str(int(x//200+1000*(z//200)))
 def patch(tile):
     x,z=tile[:2]
     groups=wedges.get(key(x,z))
@@ -40,6 +40,16 @@ def patch(tile):
         new=g.union(cut) if i==3 else g.difference(cut)
         tile[i]=[[ring(p.exterior)]+[ring(h) for h in p.interiors] for p in polys(new)]
     return True
+# A smoothed approach can move outside the original kerb polygon.
+# Sweep the full lane footprint around the Hung Hing landing bend.
+from shapely import LineString
+def landing(road):
+    pts=road['p'][-5:]
+    lane=LineString(pts).buffer(road['w']/2+.32,cap_style='flat',join_style='round')
+    for poly in polys(lane):
+        x,z=pts[-1]
+        wedges.setdefault(key(x,z),[]).append([ring(poly.exterior)])
+landing(next(r for r in json.load(open('data.json'))['roads'] if r['id']==1042098522))
 service_only='--argyle' in sys.argv
 core=read(out/'chunks.bin') if service_only else json.load(open('data.json'))['chunks']
 n=sum(map(patch,core))

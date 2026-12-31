@@ -14,7 +14,7 @@ export function canalCrossing(road,i,at,quad){
   function strip(u,y,v,h,c,a=0,b=1,part=6){
    quad(part,p(a,u,y),p(a,v,h),p(b,v,h),p(b,u,y),c)
   }
-  strip(-.06,-.06,-.06,.14,0x887e72)
+  strip(-.06,-.4,-.06,.14,0x887e72)
   strip(-.06,.14,width,.14,0xbbb6ac)
   strip(width,.14,width,-.54,0x9b968e)
   strip(width,-.54,-.06,-.4,0x736f6b)
@@ -28,7 +28,7 @@ export function canalCrossing(road,i,at,quad){
   for(let j=0;j<bays;j++){
    const a=j/bays,b=(j+.055)/bays
    strip(width-.16,.45,width-.16,1.31,0x536965,a,b,2)
-   strip(-.06,.145,width-.25,.145,0x8c887e,a,a+.012/bays)
+   strip(-.06,.145,width-.25,.145,0x8c887e,a,a+.012/bays,2)
   }
   if(s<0){
    for(const t of [0,1]){
@@ -59,6 +59,9 @@ function bank(quad,x,z,along,across){
   face(a,b,-6,.26,i%2?0x85827b:0x8a877e)
 
   quad(6,point(a,.26),point(b,.26),point(b,.26,.55),point(a,.26,.55),0xb7b2a8)
+  quad(6,point(a,.26,.55),point(b,.26,.55),point(b,-6,.55),point(a,-6,.55),0x89857b)
+  quad(6,point(a,-6),point(b,-6),point(b,-6,.55),point(a,-6,.55),0x726f68)
+  for(const t of [a,b])quad(6,point(t,-6),point(t,.26),point(t,.26,.55),point(t,-6,.55),0x89857b)
   for(const y of [.5,.84,1.22])face(a,b,y,y+.065,0x4a625d,2)
   face(a,a+.09,.26,1.28,0x4f6660,2)
  }

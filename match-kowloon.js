@@ -91,7 +91,9 @@ function model(stop, net) {
     const map = new T.CanvasTexture(canvas)
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 4
-    const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({map}))
+    const mesh = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({
+      map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    }))
     const offset = depth / 2 + .012
     mesh.position.set(u + offset * Math.sin(angle), y, -(v - offset * Math.cos(angle)))
     mesh.rotation.y = angle
@@ -142,8 +144,8 @@ function front(m, u, v, angle, base = m.ground(u, v)) {
     block(x, y, w, h, d, color, offset = d / 2) {
       m.block(...point(x, y, offset), w, h, d, color, angle)
     },
-    sign(x, y, w, h, lines, bg, fg, offset = .22, depth = .22) {
-      m.sign(...point(x, y, offset), w, h, lines, bg, fg, angle, depth)
+    sign(x, y, w, h, lines, bg, fg, offset = .22, depth = .22, render) {
+      m.sign(...point(x, y, offset), w, h, lines, bg, fg, angle, depth, render)
     },
     surface(points, color) {
       m.surface(points.map(p => point(...p)), color)
@@ -293,13 +295,33 @@ function directory(m) {
   for (let j = 0; j < 6; j++) f.block(0, .65 + j * 1.02, 16.7, .025, .025, 0xad9f89, .22)
   f.block(0, 7.1, 17, .49, 3.25, 0x77746c, .89)
   f.block(0, 6.83, 17.08, .13, 3.08, pale, .96)
-  f.sign(-1.05, 6.22, 13.4, 1.29, ['旺角商業大廈', 'MONG KOK COMMERCIAL CENTRE'], '#ede9db', '#222722', 1.61, .31)
   const names = [['DR. YEUNG LIN KIT','MONG KOK X-RAY'],['DR. LEE WAI TING','DR. C. J. CHUI FAT LIM'],['DR. DAVID LEUNG','DR. LUM NGA LAI, PEGGY'],['DR. YONG FAH CHONG','DR. RAYMOND LAI']]
   const zh = [['牙科醫生楊連傑','旺角Ｘ光醫學化驗所'],['牙科醫生李偉庭','西醫徐發林'],['西醫梁廣德','林雅麗婦產科'],['西醫楊華彰','賴偉文骨科']]
-  for (const [j, row] of names.entries()) for (const [i, name] of row.entries()) {
-    const x = i === 0 ? -4.35 : 2.35
-    f.sign(x, 5.23 - j * .74, 6.44, .61, [zh[j][i], name], j + i === 0 ? '#e8d7a5' : '#f0eee1', '#303530', 1.65 + j * .12, .23)
-  }
+  // One bracketed directory face keeps the rows aligned without exposing
+  // the dark recess between individually staggered sign boxes.
+  f.sign(-1.05, 4.8, 13.4, 4.13, [], '#ede9db', '#303530', 1.68, .24, (ctx, w, h) => {
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = '#303530'
+    ctx.font = `700 ${Math.round(h * .099)}px sans-serif`
+    ctx.fillText('旺角商業大廈', w / 2, h * .086, w * .93)
+    ctx.font = `700 ${Math.round(h * .064)}px Arial`
+    ctx.fillText('MONG KOK COMMERCIAL CENTRE', w / 2, h * .205, w * .93)
+    const rowHeight = .73 * h / names.length
+    for (const [row, entries] of names.entries()) {
+      const y = h * .262 + row * rowHeight
+      for (const [col, name] of entries.entries()) {
+        ctx.fillStyle = row + col === 0 ? '#e8d7a5' : '#f0eee1'
+        ctx.fillRect(col * w / 2 + 1, y + 1, w / 2 - 2, rowHeight - 2)
+        const x = (col + .5) * w / 2
+        ctx.fillStyle = '#303530'
+        ctx.font = `700 ${Math.round(rowHeight * .43)}px sans-serif`
+        ctx.fillText(zh[row][col], x, y + rowHeight * .34, w * .46)
+        ctx.font = `700 ${Math.round(rowHeight * .29)}px Arial`
+        ctx.fillText(name, x, y + rowHeight * .73, w * .46)
+      }
+    }
+  })
   const p = f.point(7.35, 2.56, 1.83)
   m.sign(...p, 1.31, 3.82, ['快','樂','蜂','1/F'], '#8c202b', '#fff6e6', .53, .38)
   for (const x of [4.1,5.6,7.1]) f.block(x, 6.66, .38, .29, .45, dark, 1.87)

@@ -272,25 +272,60 @@ export function buildCrossing(scene,data,net){
     world.userData.entrance={end,tube,id,width:1.22+(edge?.r.w||8)}
    }
   }
+  // A portal is a window into a different road layer. Never show a
+  // complete restored tube in the exterior pass. At parallel entrances
+  // project both openings, even when the camera is on the adjoining link.
+  const windows=world.userData.tunnelWindows??=[]
+  windows.length=0
+  const entrance=world.userData.entrance
+  if(entrance)windows.push(entrance)
   world.userData.portal=nearest
   world.visible=!core
   group.visible=under||n?.e.r.en==='Cross-Harbour Tunnel'||(Math.abs(p.x-1090)<13&&Math.abs(p.z-1092)<50)||(Math.abs(p.x-1330)<16&&Math.abs(p.z-2917)<50)
   for(const [id,{tube,mouths,portals,restored,cuttingMouths}] of hillside){
-   tube.visible=id===active||(!core&&portals.some(end=>
-    Math.hypot(p.x-end.x,p.z-end.z)<(restored&&!cuttingMouths?.has(end)?85:170)))
-   mouths.visible=tube.visible
+   const inside=id===active
+   const close=!core&&portals.some(end=>Math.hypot(p.x-end.x,p.z-end.z)<(restored&&!cuttingMouths?.has(end)?125:170))
+   tube.visible=inside||!restored&&close
+   mouths.visible=inside||close
+   if(restored&&close&&!under){
+    for(const end of portals){
+     if(entrance?.end===end)continue
+     const x=end.x-p.x,z=end.z-p.z,d=x*end.dx+z*end.dz
+     if(d< -5||d>122||Math.abs(x*end.dz-z*end.dx)>Math.max(20,d*1.25))continue
+     if(Math.sin(p.ang)*x-Math.cos(p.ang)*z< -12)continue
+     windows.push({end,tube,id,width:2*end.half,distance:x*x+z*z})
+    }
+   }
    if(tube.visible){
     for(const mesh of tube.children){
      if(mesh.userData.exterior)mesh.visible=id!==active&&!mesh.userData.concealed
      else if(mesh.userData.concealed)mesh.visible=id===active
     }
-    for(const portal of mouths.children)for(const mesh of portal.children)if(mesh.userData.concealed)mesh.visible=id===active
+   }
+   if(mouths.visible)for(const portal of mouths.children){
+    if(portal.userData.recessed)portal.visible=inside&&!cuttingMouths?.has(portals[mouths.children.indexOf(portal)])
+    if(portal.visible)for(const mesh of portal.children)if(mesh.userData.concealed)mesh.visible=inside
    }
   }
-  for(let q of traffic.cars){
-   q.model.userData.trafficBore=q.e.r.bore
-   q.model.visible=q.e.r.bore?!!hillside.get(q.e.r.bore)?.tube.visible:
-    q.e.r.tunnel?group.visible:!core||!!nearest&&(q.x-nearest.x)*nearest.dx+(q.z-nearest.z)*nearest.dz<0
+  if(windows.length>2){
+   windows.sort((a,b)=>(a.distance??-1)-(b.distance??-1))
+   windows.length=2
+  }
+  const throughGlass=world.userData.portalTraffic??=[]
+  throughGlass.length=0
+  for(const q of traffic.cars){
+   const {model,e:{r}}=q
+   model.userData.trafficBore=r.bore
+   model.userData.streetCar=!r.tunnel
+   if(r.bore){
+    model.visible=!!hillside.get(r.bore)?.tube.visible
+    if(!model.visible&&windows.some(w=>w.id===r.bore)){
+     // Seat the vehicle normally, but only draw it through its own mouth.
+     throughGlass.push(model)
+     model.visible=true
+    }
+   }else model.visible=r.tunnel?group.visible:!core||!!nearest&&
+    (q.x-nearest.x)*nearest.dx+(q.z-nearest.z)*nearest.dz<0
   }
   return under
  }
@@ -337,11 +372,16 @@ function clipExterior(camera,{x,z,dx,dz}){
 export function renderCrossing(renderer,scene,camera,world){
  const end=world.userData.portal
  if(!end||!seesOutside(camera,end)){
-  renderer.render(scene,camera)
-  if(world.userData.entrance)drawEntrance(renderer,scene,camera,world.userData.entrance)
+  const traffic=world.userData.portalTraffic
+  if(!traffic?.length)renderer.render(scene,camera)
+  else try{
+   for(const car of traffic)car.visible=false
+   renderer.render(scene,camera)
+  }finally{for(const car of traffic)car.visible=true}
+  for(const portal of world.userData.tunnelWindows||[])drawEntrance(renderer,scene,camera,portal)
   return
  }
- const hidden=[],clear=renderer.autoClear,background=scene.background
+ const hidden=[],streetCars=[],clear=renderer.autoClear,background=scene.background
  const sky=scene.userData.sky,skyVisible=sky?.visible
  original.copy(camera.projectionMatrix)
  const restore=()=>{
@@ -354,11 +394,15 @@ export function renderCrossing(renderer,scene,camera,world){
  try{
   const entering=clipExterior(camera,end)
   for(const o of scene.children)if(o.visible&&o!==world&&!o.isLight&&(o!==sky||entering)){
+   // Exterior traffic needs the depth buffer of the street pass.
+   // Drawing it after clearDepth shows other levels through the ramp.
+   if(o.userData.streetCar){streetCars.push(o);continue}
    o.visible=false;hidden.push(o)
   }
   world.visible=true
   renderer.render(scene,camera)
   restore()
+  for(const car of streetCars)car.visible=false
   // At an entrance the approach still needs to occlude any lining
   // below the road. At an exit the near plane lies beyond the car.
   if(!entering){
@@ -370,6 +414,7 @@ export function renderCrossing(renderer,scene,camera,world){
   renderer.render(scene,camera)
  }finally{
   restore()
+  for(const car of streetCars)car.visible=true
   scene.background=background
   renderer.autoClear=clear
  }
@@ -382,6 +427,7 @@ let target,windowMesh
 const projected=new T.Vector3()
 function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
  const {dx,dz,x,y,z}=end
+ width=end.half?2*end.half:width
  if((x-camera.position.x)*dx+(z-camera.position.z)*dz<=0)return
  // Limit fragment work to the actual opening. If the camera straddles
  // the opening plane, conservatively keep the full target.
@@ -411,8 +457,10 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
    }`})
   windowMesh=new T.Mesh(new T.PlaneGeometry(),mat)
  }
+ const tubeVisible=tube.visible
  const hidden=[],revealed=[],prior=renderer.getRenderTarget(),clear=renderer.autoClear
  try{
+  tube.visible=true
   for(const obj of scene.children){
    if(!obj.visible||obj===tube||obj.isLight||obj.userData.trafficBore===id)continue
    hidden.push(obj);obj.visible=false
@@ -436,6 +484,7 @@ function drawEntrance(renderer,scene,camera,{end,tube,id,width}){
   renderer.setRenderTarget(prior)
   renderer.autoClear=clear
   for(const obj of hidden)obj.visible=true
+  tube.visible=tubeVisible
   for(const mesh of revealed)mesh.visible=false
  }
 }

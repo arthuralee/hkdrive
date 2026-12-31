@@ -41,6 +41,21 @@ def road_angle(path, shape, centerlines, closed):
     return math.degrees(angle)
 
 
+def remove_crossing_overprints(paint):
+    """Keep the longer bars where mapped crossing paths share a landing."""
+    polygons = [Polygon(points) for _, points in paint]
+    index = STRtree(polygons)
+    retained = set()
+    for i in sorted(range(len(paint)), key=lambda j: (-polygons[j].area, j)):
+        stripe = polygons[i]
+        neighbors = [polygons[j] for j in index.query(stripe, predicate='intersects')
+                     if j in retained]
+        if neighbors and stripe.intersection(unary_union(neighbors)).area > max(.08, stripe.area * .2):
+            continue
+        retained.add(i)
+    return [row for i, row in enumerate(paint) if i in retained]
+
+
 def crossing_paint(roads, ways):
     paths, radii = [], []
     for road in roads:
@@ -104,7 +119,7 @@ def crossing_paint(roads, ways):
                     continue
                 coords = [[round(px, 2), round(pz, 2)] for px, pz in list(polygon.exterior.coords)[:-1]]
                 paint.append([int(kind == 'zebra'), coords])
-    return paint
+    return remove_crossing_overprints(paint)
 
 
 def main():

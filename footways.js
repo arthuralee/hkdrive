@@ -1,8 +1,12 @@
 import * as T from 'three'
+import earcut from 'earcut'
 import {drapePolygon,drapeSegment} from './drape.js'
+import {height} from './elevation.js'
 import {wetness} from './weather.js'
 
 const PAVEMENT=.135
+export const GRASS_LEVEL=.145
+const guardMaterial=new T.MeshLambertMaterial({color:0x7f8d86,side:T.DoubleSide})
 const CELL=24
 const BRICK=/^(Ferry Street|Shau Kei Wan Road|Queen's Road East|King's Road|Spring Garden Lane|Tung Choi Street|Fa Yuen Street|Temple Street|Nathan Road|Portland Street|Pei Ho Street|Reclamation Street|Des Voeux Road Central|Johnston Road|To Kwa Wan Road|Shanghai Street)$/
 const VERGE=/^(?:(Stubbs|Peak|Magazine Gap|Deep Water Bay|Aberdeen Reservoir|Tai Tam|Big Wave Bay|Shek O|Mount Austin|Mount Parker) Road|Black['’]s Link)$/
@@ -27,7 +31,59 @@ function grid(){
  return {add,at:(x,z)=>buckets.get(cell(x,z))||[]}
 }
 
-export function footwayIndex(data,crossingsAt){
+const trackClearances=new WeakMap()
+export function tramFootwayClearance(tracks){
+ if(!tracks)return emptyTramClearance
+ if(trackClearances.has(tracks))return trackClearances.get(tracks)
+ const corridors=grid(),tiles=new Set()
+ for(const {p} of tracks)for(let i=1;i<p.length;i++){
+  const [x,z]=p[i-1],[X,Z]=p[i]
+  const length=Math.hypot(X-x,Z-z)
+  if(length<.02)continue
+  const dx=(X-x)/length,dz=(Z-z)/length
+  const along=p=>(p[0]-x)*dx+(p[2]-z)*dz
+  const across=p=>(p[2]-z)*dx-(p[0]-x)*dz
+  const width=.92, cap=.45
+  const left=Math.min(x,X)-1.4,right=Math.max(x,X)+1.4
+  const top=Math.min(z,Z)-1.4,bottom=Math.max(z,Z)+1.4
+  corridors.add([p=>along(p)+cap,p=>length+cap-along(p),
+    p=>across(p)+width,p=>width-across(p)],left,top,right,bottom)
+  for(let i=Math.floor(left/200);i<=Math.floor(right/200);i++)
+   for(let j=Math.floor(top/200);j<=Math.floor(bottom/200);j++)tiles.add(i+j*1000)
+ }
+ function candidates(points){
+  const xs=points.map(p=>p[0]),zs=points.map(p=>p[2]),found=new Set()
+  for(let i=Math.floor(Math.min(...xs)/CELL);i<=Math.floor(Math.max(...xs)/CELL);i++)
+   for(let j=Math.floor(Math.min(...zs)/CELL);j<=Math.floor(Math.max(...zs)/CELL);j++)
+    for(const corridor of corridors.at(i*CELL,j*CELL))found.add(corridor)
+  return found
+ }
+ function clip(points,retained,removed=()=>{}){
+  let pieces=[points]
+  for(const corridor of candidates(points)){
+   const next=[]
+   for(let piece of pieces){
+    if(corridor.some(plane=>piece.every(point=>plane(point)<0))){next.push(piece);continue}
+    for(const plane of corridor){
+     const [inside,outside]=splitFace(piece,plane)
+     if(outside.length>=3)next.push(outside)
+     piece=inside
+     if(piece.length<3)break
+    }
+    if(piece.length>=3)removed(piece)
+   }
+   pieces=next
+  }
+  pieces.forEach(retained)
+ }
+ const clearance={clip,intersects:(x,z)=>tiles.has(Math.floor(x/200)+1000*Math.floor(z/200)),has:(x,z)=>corridors.at(x,z).some(planes=>planes.every(plane=>plane([x,0,z])>=0))}
+ trackClearances.set(tracks,clearance)
+ return clearance
+}
+
+const emptyTramClearance={clip:(points,emit)=>emit(points),intersects:()=>false,has:()=>false}
+
+export function footwayIndex(data,crossingsAt,tram=tramFootwayClearance(data.tracks),onLand=()=>true){
  const roads=grid(),crossings=grid()
  for(const road of data.roads){
   if(road.tunnel||road.deck)continue
@@ -65,7 +121,7 @@ export function footwayIndex(data,crossingsAt){
    return Math.hypot(rx-road.dx*t,rz-road.dz*t)<road.half-.28
   })
  }
- return {roadAt,hasRoad,crossingsAt:crossingsAt||crossings.at}
+ return {roadAt,hasRoad,tram,onLand,crossingsAt:crossingsAt||crossings.at}
 }
 
 function canvasFor(draw){
@@ -215,9 +271,40 @@ export function footwayMaterial(){
  return material
 }
 
+const walkShapes=new WeakMap()
+export function walkShapesFor(chunk){
+ if(walkShapes.has(chunk))return walkShapes.get(chunk)
+ const [x,z,walk,roads,grass]=chunk
+ const fragments=new Map(),matched=new Set()
+ const key=ring=>ring.map(p=>p.join(',')).sort().join('/')
+ for(const polygon of grass){
+  const [ring]=polygon
+  if(polygon.length!==1||ring.length!==3)continue
+  if(ring.some(([a,b])=>a===x||a===x+200||b===z||b===z+200))continue
+  const area=Math.abs(ringArea(ring))*.5
+  const perimeter=ring.reduce((sum,[a,b],j)=>{
+   const [c,d]=ring[(j+1)%ring.length]
+   return sum+Math.hypot(c-a,d-b)
+  },0)
+  if(area<34&&perimeter>0&&2*area/perimeter<1.2)fragments.set(key(ring),polygon)
+ }
+ const pavement=fragments.size?walk.map(([outer,...holes])=>[outer,...holes.filter(ring=>{
+  if(ring.length!==3)return true
+  const match=fragments.get(key(ring))
+  if(match)matched.add(match)
+  return !match
+ })]):walk
+ // An enclosed polygon this narrow is a leftover clipping sliver. Fill
+ // exactly the matching sidewalk hole, preserving roadside grass widths.
+ const result=matched.size?[x,z,pavement,roads,grass.filter(poly=>!matched.has(poly))]:chunk
+ walkShapes.set(chunk,result)
+ return result
+}
+
 // Radius cuts apply to matched asphalt and sidewalk corners. Identical arcs
 // in opposite ring order leave the original coverage and chunk seams intact.
 export function roundedFootwayCorners(chunk,openings,index){
+ chunk=walkShapesFor(chunk)
  const [x,z,sidewalk,asphalt,grass]=chunk
  if(!sidewalk.length||!asphalt.length)return chunk
  const key=p=>p.join(',')
@@ -304,9 +391,47 @@ function splitFace(poly,plane){
  return [inside,outside]
 }
 
+const pavingClips=new WeakMap()
+function clipPaving(poly,points,emit){
+ if(!poly){emit(points);return}
+ let triangles=pavingClips.get(poly)
+ if(!triangles){
+  const coords=[],holes=[]
+  for(const ring of poly){
+   if(coords.length)holes.push(coords.length/2)
+   for(const point of ring)coords.push(...point)
+  }
+  const indices=earcut(coords,holes)
+  triangles=[]
+  for(let i=0;i<indices.length;i+=3){
+   const vertices=indices.slice(i,i+3).map(index=>coords.slice(index*2,index*2+2))
+   const sign=Math.sign(ringArea(vertices))
+   const planes=vertices.map(([x,z],j)=>{
+    const [X,Z]=vertices[(j+1)%3]
+    return p=>sign*((X-x)*(p[2]-z)-(Z-z)*(p[0]-x))
+   })
+   const xs=vertices.map(p=>p[0]),zs=vertices.map(p=>p[1])
+   triangles.push({planes,left:Math.min(...xs),right:Math.max(...xs),top:Math.min(...zs),bottom:Math.max(...zs)})
+  }
+  pavingClips.set(poly,triangles)
+ }
+ const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
+ const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...zs),bottom=Math.max(...zs)
+ for(const candidate of triangles){
+  if(candidate.left>right||candidate.right<left||candidate.top>bottom||candidate.bottom<top)continue
+  let clipped=points
+  for(const plane of candidate.planes){
+   ;[clipped]=splitFace(clipped,plane)
+   if(clipped.length<3)break
+  }
+  if(clipped.length>=3)emit(clipped)
+ }
+}
+
 export function footwayTile(index,x,z,openings,material){
  const position=[],uv=[],color=[],triangles=[],layers=[]
- const ramps=[]
+ const ramps=[],guards=[]
+ const tram=index.tram.intersects(x,z)?index.tram:emptyTramClearance
  function emit(id,piece){
   const first=position.length/3
   for(const [x,y,z,u,v,shade] of piece){
@@ -319,10 +444,12 @@ export function footwayTile(index,x,z,openings,material){
    if(openings)openings.clip(piece,p=>emit(id,p),0,false)
    else emit(id,piece)
   }
-  if(wall)finish(points)
-  else drapePolygon(points,finish)
+  tram.clip(points,piece=>{
+   if(wall)finish(piece)
+   else drapePolygon(piece,finish)
+  })
  }
- function* ringSteps(ring,hole){
+ function* ringSteps(ring,hole,poly){
   if(ring.length<3)return
   const inward=Math.sign(ringArea(ring))*(hole?-1:1)
   let distance=0
@@ -350,6 +477,44 @@ export function footwayTile(index,x,z,openings,material){
     return foot(t+shift,s,y,u,v,shade)
    }
    const rise=PAVEMENT
+   if(!road&&!hole){
+    const count=Math.ceil(length/2.8)
+    let previous
+    for(let j=0;j<count;j++){
+     const a=j*length/count,b=(j+1)*length/count
+     const exposed=[a+.18*(b-a),(a+b)/2,b-.18*(b-a)].every(t=>{
+      const [x,,z]=foot(t,0,0)
+      if(openings?.contains?.(x,z,.5)||tram.has(x,z)||index.hasRoad(x-nx*1.45,z-nz*1.45))return false
+      const level=height(x,z),below=height(x-nx*2.4,z-nz*2.4)
+      const inland=height(x+nx*1.1,z+nz*1.1)
+      const water=!index.onLand(x-nx*1.7,z-nz*1.7)&&level>.8
+      return Math.abs(inland-level)<.75 && (level-below>1.65 || water)
+     })
+     if(!exposed){previous=null;continue}
+     const rail=(t,h)=>{
+      const [x,,z]=foot(t,.17,0)
+      return [x,height(x,z)+PAVEMENT+h,z]
+     }
+     const first=rail(a,0),last=rail(b,0)
+     function bar(p,q,width,height){
+      const [x,y,z]=p,[X,Y,Z]=q
+      const l=Math.hypot(X-x,Z-z)
+      if(l<.01)return
+      const nx=(Z-z)*width/(2*l),nz=(x-X)*width/(2*l)
+      const A=[x+nx,y,z+nz],B=[X+nx,Y,Z+nz],C=[X-nx,Y,Z-nz],D=[x-nx,y,z-nz]
+      const top=p=>[p[0],p[1]+height,p[2]]
+      for(const [a,b,c,d] of [[A,B,C,D],[A,B,top(B),top(A)],[B,C,top(C),top(B)],
+         [C,D,top(D),top(C)],[D,A,top(A),top(D)],[top(D),top(C),top(B),top(A)]])
+       guards.push(...a,...b,...c,...a,...c,...d)
+     }
+     const post=p=>bar([p[0]-dx*.035,p[1]-.025,p[2]-dz*.035],
+      [p[0]+dx*.035,p[1]-.025,p[2]+dz*.035],.07,1.13)
+     if(!previous)post(first)
+     post(last)
+     for(const h of [.52,1.04])bar(rail(a,h),rail(b,h),.055,.055)
+     previous=last
+    }
+   }
    const bands=[]
    if(road&&!road.highway){
     const seen=new Set()
@@ -394,8 +559,12 @@ export function footwayTile(index,x,z,openings,material){
     drapeSegment(foot(a,0,0,u,0,1),foot(b,0,0,v,0,1),p=>{
      if(prior){
       const t=(prior[0]-ax)*dx+(prior[2]-az)*dz,e=(p[0]-ax)*dx+(p[2]-az)*dz
-      const low=road?-.055:(prior[1]<25?-2-prior[1]:-.14)
-      const end=road?-.055:(p[1]<25?-2-p[1]:-.14)
+      function curbBase(v){
+       if(road)return -.055
+       if(v[1]<25&&!index.onLand(v[0]-nx*1.7,v[2]-nz*1.7))return -2-v[1]
+       return Math.min(-.055,height(v[0]-nx*.35,v[2]-nz*.35)-v[1]-.04)
+      }
+      const low=curbBase(prior),end=curbBase(p)
       const q=(v,offset,shade)=>[v[0],v[1]+offset,v[2],v[3],.42,shade]
       face(0,[q(prior,low,.68),q(p,end,.68),q(p,top(e)-(road?.022:0),.85),q(prior,top(t)-(road?.022:0),.85)],true)
      }
@@ -425,8 +594,9 @@ export function footwayTile(index,x,z,openings,material){
     for(let j=1;j<stops.length;j++){
      const a=stops[j-1],b=stops[j]
      if(width<=stone||b-a<.001||top((a+b)/2)<rise-.01)continue
-     face(id,[profile(a,stone,PAVEMENT+.003,(origin+a)/size,stone/size,1),profile(b,stone,PAVEMENT+.003,(origin+b)/size,stone/size,1),
-      profile(b,width,PAVEMENT+.003,(origin+b)/size,width/size,1),profile(a,width,PAVEMENT+.003,(origin+a)/size,width/size,1)])
+     const points=[profile(a,stone,PAVEMENT+.006,(origin+a)/size,stone/size,1),profile(b,stone,PAVEMENT+.006,(origin+b)/size,stone/size,1),
+      profile(b,width,PAVEMENT+.006,(origin+b)/size,width/size,1),profile(a,width,PAVEMENT+.006,(origin+a)/size,width/size,1)]
+     clipPaving(poly,points,piece=>face(id,piece))
     }
    }
    for(const [a,b,c,d] of zones){
@@ -458,7 +628,53 @@ export function footwayTile(index,x,z,openings,material){
    }
   }
  }
- function pavement(points,emit){
+ function pavement(points,ground){
+  tram.clip(points,piece=>pavementRamps(piece,ground),
+   piece=>{
+    ground(piece.map(([x,,z])=>[x,.009,z]))
+    // Close the exposed riser along the shared track bed. Extrude the
+    // exact clipped edges instead of cutting a strip through the kerb.
+    for(let i=0;i<piece.length;i++){
+     const [x,,z]=piece[i],[X,,Z]=piece[(i+1)%piece.length]
+     const dx=X-x,dz=Z-z,d=Math.hypot(dx,dz)
+     if(d<.002)continue
+     const u=(x+X)/2,v=(z+Z)/2
+     if(tram.has(u+.008*dz/d,v-.008*dx/d)===tram.has(u-.008*dz/d,v+.008*dx/d))continue
+     let prev
+     drapeSegment([x,0,z],[X,0,Z],p=>{
+      if(prev){
+       const [a,b,c]=prev,[e,f,g]=p
+       const edge=[[a,b+.008,c],[e,f+.008,g],[e,f+PAVEMENT,g],[a,b+PAVEMENT,c]]
+       const finish=q=>emit(0,q.map(([x,y,z])=>[x,y,z,0,0,.74]))
+       if(openings)openings.clip(edge,finish,0,false)
+       else finish(edge)
+      }
+      prev=p
+     })
+    }
+   })
+ }
+ function* grassEdges(ring){
+  for(let i=0;i<ring.length;i++){
+   if(i%12===0)yield
+   const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length]
+   if(a===c&&(a===x||a===x+200)||b===d&&(b===z||b===z+200))continue
+   const length=Math.hypot(c-a,d-b)
+   if(length<.025)continue
+   const dx=(c-a)/length,dz=(d-b)/length
+   let last
+   drapeSegment([a,0,b],[c,0,d],point=>{
+    const previous=last
+    last=point
+    if(!previous)return
+    const [u,,v]=previous,[U,,V]=point
+    if(!index.roadAt((u+U)*.5,(v+V)*.5))return
+    const edge=([x,y,z],level)=>[x,y+level,z,(x-a)*dx+(z-b)*dz,level,.78]
+    face(0,[edge(previous,GRASS_LEVEL),edge(point,GRASS_LEVEL),edge(point,-.075),edge(previous,-.075)],true)
+   })
+  }
+ }
+ function pavementRamps(points,emit){
   if(!ramps.length){emit(points);return}
   const xs=points.map(p=>p[0]),zs=points.map(p=>p[2])
   const minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs)
@@ -480,6 +696,16 @@ export function footwayTile(index,x,z,openings,material){
   remaining.forEach(emit)
  }
  function addTo(group){
+  if(guards.length){
+   const geometry=new T.BufferGeometry()
+   geometry.setAttribute('position',new T.Float32BufferAttribute(guards,3))
+   geometry.computeVertexNormals()
+   const mesh=new T.Mesh(geometry,guardMaterial)
+   mesh.name='Pavement edge guards'
+   mesh.userData.solid=true
+   mesh.receiveShadow=true
+   group.add(mesh)
+  }
   if(!triangles.length)return
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(position,3))
@@ -496,5 +722,5 @@ export function footwayTile(index,x,z,openings,material){
  function ring(points,hole){
   for(const _ of ringSteps(points,hole)){} // synchronous geometry audits
  }
- return {ring,ringSteps,pavement,addTo}
+ return {ring,ringSteps,pavement,grassEdges,addTo}
 }

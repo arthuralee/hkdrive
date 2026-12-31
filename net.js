@@ -256,6 +256,10 @@ export function network(data,raw=false,lanes=true){
  }
  function lane(e,index=0,t=0,through=false){
   const offset=nominalLane(e,index),n=e.r.lanes
+  // The lining follows the surveyed centreline and lane pitch. Applying
+  // the outside taper again inside a fixed-width tube sends the outside
+  // lane into the portal column, particularly on single-lane ramps.
+  if(e.r.tunnel)return offset
   if(e.r.squeeze&&e.drop?.drop.edge.r===e.r){
    const s=e.r.squeeze.length-e.drop.distance+t
    if(s>=e.r.squeeze.length-e.r.squeeze.run)return -laneAxis(e.r,s,-offset)

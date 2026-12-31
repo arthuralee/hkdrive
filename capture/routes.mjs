@@ -67,15 +67,15 @@ export async function writeReport(input,frames,folder,baseline){
    const src=readFileSync(folder+'/'+f.id+'.webp').toString('base64')
    if(baseline){
     const original=readFileSync(baseline.dir+'/'+f.id+'.webp').toString('base64')
-    const photo=(label,bytes)=>'<a href="./'+f.link+'"><small>'+label+'</small><img loading="lazy" alt="'+label+' · '+escape(f.road)+'" src="data:image/webp;base64,'+bytes+'"></a>'
+    const photo=(label,bytes)=>'<a href="https://hkdrive.arthurlee.me/'+f.link+'"><small>'+label+'</small><img loading="lazy" alt="'+label+' · '+escape(f.road)+'" src="data:image/webp;base64,'+bytes+'"></a>'
     html+='<article><h3><b>'+(f.metres/1000).toFixed(2)+' km</b> · '+escape(f.road)+'</h3><small>'+escape(f.reason)+'</small><section>'+photo('Before',original)+photo('After',src)+'</section></article>'
     continue
    }
-   html+='<a href="./'+f.link+'"><img loading="lazy" alt="'+escape(f.road)+'" src="data:image/webp;base64,'+src+'"><b>'+(f.metres/1000).toFixed(2)+' km</b> · '+escape(f.road)+'<br><small>'+escape(f.reason)+'</small></a>'
+   html+='<a href="https://hkdrive.arthurlee.me/'+f.link+'"><img loading="lazy" alt="'+escape(f.road)+'" src="data:image/webp;base64,'+src+'"><b>'+(f.metres/1000).toFixed(2)+' km</b> · '+escape(f.road)+'<br><small>'+escape(f.reason)+'</small></a>'
   }
   if(!baseline)html+='</section>'
  }
- writeFileSync('route-audit.html',html)
+ writeFileSync(folder+'/route-audit.html',html)
  // Each page fits 25 frames and is only for triage. Full resolution frames
  // with stable route/station IDs stay beside it for selective inspection.
  for(let start=0;start<frames.length;start+=25){

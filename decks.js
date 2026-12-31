@@ -1,8 +1,8 @@
-import {mergePaint} from './lane-drops.js'
+import {dividerEnd,mergePaint} from './lane-drops.js'
 import {canalCrossing} from './canal-crossing.js'
 import {deckWalk} from './cotton-fit.js'
 import {extraDividers,laneAxis} from './lane-transitions.js'
-import {adjoiningDecks,edgeState} from './deck-edges.js'
+import {adjoiningDecks,edgeState,joinedRail} from './deck-edges.js'
 import {drapeDeckBand} from './ramp-openings.js'
 import {deckNetworks,drapedDeck,hasGroundShoulder,rampLevel} from './ramp-grade.js'
 // Shared deck heights from tools/flyovers.py and tools/landsd_fit.py. Keep bridge
@@ -240,7 +240,9 @@ export function atLevel(net,p,from,edges,previous){
   if(!q||q.d>cost+2.17+(navigating?e.r.w/2:0))continue
   const stacked=from.r.deck||e.r.deck
   const deck=e.r.deck?deckFloor(q.e,x,z):undefined
-  if(e.r.deck&&!from.r.deck&&deck===undefined&&q.d>e.r.w/2+.36)continue
+  // A flared mitre may extend past the nominal rail. It can support a
+  // car already on the deck but cannot admit a car from the street.
+  if(e.r.deck&&!from.r.deck&&q.d>e.r.w/2+.36)continue
   const delta=stacked?Math.abs((deck??floorFor(q.e)(x,z))-y):0
   const heading=1-Math.cos(p.ang-q.e.ang)
   const link=(e.a===from.a||e.a===from.b||e.b===from.a||e.b===from.b)
@@ -336,7 +338,10 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
    const starts=geometryAudit&&parts.map(part=>part.length)
    let complete=false
    const topStart=parts[0].length,beamStart=parts[2].length,slabStart=parts[6].length
-   const pt=deckSpan(r,i,section),paint=r.transition||r.squeeze?deckSpan(r,i,section,true):pt
+   const pt=deckSpan(r,i,section)
+   // Centre dividers follow the traffic axes. Only edge paint follows the
+   // full shoulder flare at a merge or a tight turn.
+   const paint=r.transition||r.squeeze||widths[i-1]!==w||widths[i]!==w?deckSpan(r,i,section,true):pt
    const cy=pt(.5,0)[1]-.012,clear=cy-height(cx,cz)
    const landing=drapedDeck(section.nodes[i-1],section.nodes[i])
    const dx=(X-x)/length,dz=(Z-z)/length
@@ -463,7 +468,16 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
    for(const s of [-1,1]){
     const marking=edges[s<0?0:1]
     const edge=(f,g)=>{
-     if(marking)mark(s*(w-.42),.12,marking.style,marking.colour==='yellow'?yellow:white,f,g,pt)
+     if(!marking)return
+     const offset=s*(w-.42),guide=r.squeeze&&(s<0?r.squeeze.left:r.lanes-r.squeeze.left-r.squeeze.m)>0
+     if(guide)g=Math.min(g,(r.squeeze.length-r.squeeze.run*.66-traveled)/length)
+     if(g<=f)return
+     const steps=Math.max(1,Math.ceil((g-f)*length/1.1))
+     for(let j=0;j<steps;j++){
+      const a=f+(g-f)*j/steps,b=f+(g-f)*(j+1)/steps
+      const [x,y,z]=pt((a+b)*.5,offset)
+      if(!conflict(x,z,-.10,false,y))mark(offset,.12,marking.style,marking.colour==='yellow'?yellow:white,a,b,pt)
+     }
     }
     let begin=-1
     const u=s*(w+.06),v=s*(w+.34)
@@ -472,6 +486,7 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
     const a=pt(0,v),b=pt(1,v)
     const count=3*Math.ceil(Math.max(length,Math.hypot(a[0]-b[0],a[2]-b[2])))
     const elevations=landing?Array.from({length:count+1},(_,j)=>pt(j/count,v)[1]):null
+    let openStart=false
     for(let j=0;j<=count;j++){
      let state='end'
      if(j<count){
@@ -481,7 +496,7 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
        edge(j/count,(j+1)/count)
       if(audit)audit(r,i,s,t,state,length/count,px,py,pz)
      }
-     if(state==='rail'&&begin<0)begin=j
+     if(state==='rail'&&begin<0){begin=j;openStart=true}
      // End a panel at a sharp change in grade so the straight face
      // stays seated on the edge of the landing.
      if(begin<0)continue
@@ -492,14 +507,22 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
      }
      const f=begin/count,g=j/count
      begin=state==='rail'?j:-1
+     // The bottom course of the rail overlaps the edge lip for a closed
+     // join. Keep its outer face ahead of the lip to avoid coplanar faces.
+     const outside=v+s*.013
      const strip=(k,a,b,h,H,col)=>band(k,a,b,h,H,col,f,g)
      edge(f,g)
      // The underlying slab continues beyond the rail ends.
      strip(2,u,u,-.045,high,green?0x75ab92:0xa3a29b)
-     strip(2,v,v,high,-.045,green?0x55957d:0xcac7bc)
-     strip(2,u,v,high,high,0xd3d1c8)
+     strip(2,outside,outside,high,-.045,green?0x55957d:0xcac7bc)
+     strip(2,v,outside,-.045,-.045,0x969287)
+     strip(2,u,outside,high,high,0xd3d1c8)
      strip(2,u-s*.02,u-s*.02,.14,.21,0x6b6966)
-     for(const t of [f,g])quad(2,pt(t,u,0),pt(t,v,0),pt(t,v,high),pt(t,u,high),concrete)
+     if(openStart&&(f>0||!joinedRail(net,joints,r,i,pt,s,0,green)))
+      quad(2,pt(f,u,-.045),pt(f,outside,-.045),pt(f,outside,high),pt(f,u,high),concrete)
+     if(state!=='rail'&&(g<1||!joinedRail(net,joints,r,i,pt,s,1,green)))
+      quad(2,pt(g,u,-.045),pt(g,outside,-.045),pt(g,outside,high),pt(g,u,high),concrete)
+     openStart=false
      if(!green){
       strip(2,u,u,1.02,1.105,0x8a8d8c)
       strip(2,u,u+s*.085,1.105,1.105,0xccccca)
@@ -515,10 +538,30 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
     const start=(l-traveled)/length,end=(u-traveled)/length
     quad(4,paint(start,a,.018),paint(start,b,.018),paint(end,d,.018),paint(end,c,.018),white)
    })
-   for(const {offset,style} of boundaries)mark(offset,.13,style,white)
+   // Keep the lateral part of an at-grade junction clear. A through
+   // divider painted to the node can otherwise run across a second arm.
+   function setback(node){
+    if(!node.atGrade)return 0
+    let gap=0
+    for(const e of around){
+     if(e.r===r||e.r.tunnel||e.a!==node&&e.b!==node)continue
+     const angle=Math.abs(dx*e.dz-dz*e.dx)
+     if(angle>.54)gap=Math.max(gap,Math.min(12,e.r.w*.5/angle+.6))
+    }
+    return gap
+   }
+   const from=Math.min(1,setback(section.nodes[i-1])/length)
+   const until=Math.max(0,1-setback(section.nodes[i])/length)
+   for(const {offset,style} of boundaries){
+    // A dashed line meeting the inward solid guide needs a visible gap.
+    const to=Math.min(until,(dividerEnd(r,offset)-traveled-1.6)/length)
+    if(to>from)mark(offset,.13,style,white,from,to)
+   }
    for(const {offset,from,to,style} of extra){
     if(to<=traveled||from>=traveled+length)continue
-    mark(offset,.13,style,white,Math.max(0,(from-traveled)/length),Math.min(1,(to-traveled)/length))
+    const a=Math.max(setback(section.nodes[i-1])/length,(from-traveled)/length)
+    const b=Math.min(until,(to-traveled)/length)
+    if(b>a)mark(offset,.13,style,white,a,b)
    }
    // Cable-supported main spans have no repeated concrete piers.
    const pierStart=parts[2].length
@@ -550,7 +593,10 @@ function* deckSteps(world,data,net,joints,materials,spanGroups,audit,regional=fa
   geo.computeVertexNormals();geo.computeBoundingSphere()
   if(i===0)geo.setAttribute('roadCoordinates',new T.Float32BufferAttribute(parts[5],4))
   const m=new T.Mesh(geo,i===0?materials.asphalt:i===4?materials.paint:materials.concrete)
-  m.receiveShadow=true;m.castShadow=i!==4
+  m.receiveShadow=true
+  // The closed slab casts the deck's shadow. Adding the wearing face
+  // to the shadow pass can project that near-coplanar face back onto itself.
+  m.castShadow=i!==0&&i!==4
   // The asphalt and its exterior finish follow the tyre surface. Keep
   // the clearance-tested load-bearing soffits, walls and rails as solids.
   m.name=['Surface','Soffit','Beam','Abutment','Deck paint',null,'Slab'][i]

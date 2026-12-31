@@ -72,7 +72,7 @@ export async function startReview(){
  </div><div class="progress"></div></header>
  <div class="job" hidden><span aria-live="polite"></span><a hidden download="Hong-Kong-Drive-${rows[0].id}-${rows.at(-1).id}-roads.html">Save HTML</a><button>Cancel</button></div>
  <section></section>
- <footer><a href="regional-audit.html">Regional audit ↗</a> · <a href="?review=${regional?'roads':'regional'}">${regional?'Original road survey':'Kowloon and New Territories survey'} ↗</a> · Views use either a dedicated camera or a nearby driving lane. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
+ <footer><a href="?review=${regional?'roads':'regional'}">${regional?'Original road survey':'Kowloon and New Territories survey'} ↗</a> · Views use either a dedicated camera or a nearby driving lane. Camera position, lighting and framing are approximate. Photos are resized for comparison. © OpenStreetMap contributors · <a href="credits.txt">Credits</a></footer>
  <dialog aria-label="Find a road"><form method="dialog">${search}<input type="search" placeholder="Search by road, place or number" aria-label="Search by road, place or number" autocomplete="off"><button aria-label="Close search" value="">×</button></form><div class="matches"></div></dialog>`
  const find=s=>root.querySelector(s)
  const list=find('section'),head=find('header'),dialog=find('dialog'),input=find('input'),matches=find('.matches')

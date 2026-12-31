@@ -22,6 +22,14 @@ for(const x of [-200,0]){
   assert(Math.abs(samples[start+3]-code)<.00001)
  }
 }
+// A perpendicular street straddling the tile cut should fade the same
+// corners on either side. Low five bits and the fractional pitch survive.
+const crossing=roadLayout([road,{...road,en:'Chater Road',p:[[202,-100],[202,100]]}])
+const west=crossing(0,0).image.data,east=crossing(200,0).image.data
+const mask=(a,x,z)=>Math.floor(a[4*(z*n+x)+3]/32)
+assert.equal(mask(west,n-1,1)&10,10)
+assert.equal(mask(east,0,1)&5,5)
+assert(Math.abs(west[4*(2*n-1)+3]%32-code)<.0001)
 const {roads}=JSON.parse(gunzipSync(readFileSync('dist/kowloon.bin')))
 const fields=roadLayout(roads)
 const tiles=new Set()

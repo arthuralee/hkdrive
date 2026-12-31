@@ -338,7 +338,7 @@ function roadsideStrip(d,net,f,{start,end,offset,width,hedge=false,brick=false,r
   }
   if(hedge)for(let i=0;i<4;i++){
    const [X,,Z]=f.point(u+(random()-.5)*width*.19,v+(i-1.5)*.57)
-   d.leaf(plantColors[Math.floor(random()*3)],[X,height(X,Z)+.44,Z],[width*.54,.51+.14*random(),.58],random()*6)
+   d.leaf(plantColors[Math.floor(random()*3)],[X,height(X,Z)+.44,Z],[width*.34,.51+.14*random(),Math.min(width*.34,.51)],random()*6)
   }
   if(rail){
    const [X,,Z]=f.point(u-width*.46,v)

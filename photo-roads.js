@@ -68,3 +68,11 @@ export function photoStops(net){
  }
  return stops
 }
+
+// The Nathan Road reference in the photo tour is in Mong Kok.
+// Use a second checkpoint here for the mature banyans in Tsim Sha Tsui.
+export function parkBanyans(net){
+ const point=net.nearest(193,820,null,e=>e.r.en==='Nathan Road'&&e.dz>0)
+ return {...point,profile:{road:'Nathan Road',spot:'Kowloon Park banyans',key:'kowloon-park',
+  url:'https://commons.wikimedia.org/wiki/File:HK_TST_Nathan_Road_green_Sidewalk_Chinese_Banyan_trees_Aug-2015_DSC_(18).JPG'}}
+}

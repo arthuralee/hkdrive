@@ -95,8 +95,19 @@ export function deckAbutments(data,net,joints,roadY,deckFloor){
    return clearAt(x,z)&&(x===X&&z===Z||clearAt(X,Z)&&clearAt((x+X)*.5,(z+Z)*.5))
   }
 
+  // A swept shoulder or recessed wing can turn back under this same
+  // road. Test its own grade too, including the inward batter at the foot.
+  const own=around.filter(edge=>edge.r===r)
   function point(t,s,batter=0,recess=0){
    const top=pt(t,s,-recess),foot=pt(t,s-Math.sign(s)*batter,0)
+   for(const e of own){
+    for(const p of [top,foot]){
+     const x=p[0]-e.a.x,z=p[2]-e.a.z
+     const d=Math.max(0,Math.min(e.len,x*e.dx+z*e.dz))
+     if((x-e.dx*d)**2+(z-e.dz*d)**2<(half-.025)**2)
+      top[1]=Math.min(top[1],e.y0+d*e.slope-.08)
+    }
+   }
    foot[1]=Math.min(top[1]-.06,height(foot[0],foot[2])-.23)
    return {top,foot}
   }

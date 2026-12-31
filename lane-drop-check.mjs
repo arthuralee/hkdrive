@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import {Scene} from 'three'
 import {network} from './net.js'
 import {traffic} from './traffic.js'
-import {laneCount,mergePaint,planLaneDrops} from './lane-drops.js'
+import {dividerEnd,laneCount,mergePaint,planLaneDrops} from './lane-drops.js'
+
+const squeezed = {w:16,lanes:5,squeeze:{length:50,run:24,left:2,m:3}}
+assert(dividerEnd(squeezed,-4.8) < dividerEnd(squeezed,-1.6))
+assert(dividerEnd(squeezed,-1.6) < 50)
+assert.equal(dividerEnd(squeezed,1.6),Infinity)
 import {auditNetwork} from './audit-network.mjs'
 
 function run(net,drop,rows,speed=8){

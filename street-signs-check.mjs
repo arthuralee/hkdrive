@@ -6,7 +6,7 @@ import {setTerrain} from './elevation.js';
 import {network} from './net.js';
 import {photoStops} from './photo-roads.js';
 import {roadside} from './roadside.js';
-import {buildStreets} from './streets.js';
+import {buildStreets, streetTiles} from './streets.js';
 
 const labels = [];
 const context = new Proxy({fillText: text => labels.push(text)}, {get: (obj, key) => obj[key] ?? (() => {})});
@@ -80,6 +80,17 @@ assert.equal(back.rotation.y, Math.PI);
 assert(photoSign.children.every(part => part.userData.fragileItem === plate.userData.fragileItem));
 const worldAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(photoSign.quaternion);
 assert(new THREE.Vector2(worldAxis.x, worldAxis.z).dot(new THREE.Vector2(3, 1).normalize()) > 1 - 1e-8);
+
+// A street centreline can understate the paved width at a taper.
+const lampRoad = {id: 4020, kind:'primary',w:8,lanes:2,p:[[110,110],[255,110]]};
+const lampData = {roads:[lampRoad],signals:[],paint:[]};
+for (const pavedHalf of [4, 7]) {
+  const lampScene = new THREE.Group();
+  const median = {heightAt: (_x,z)=>Math.abs(z-110)<pavedHalf ? 0 : .135};
+  streetTiles(lampScene,lampData,median)(170,110,0);
+  const lamps = lampScene.children.flatMap(tile=>tile.userData.lamps);
+  assert.equal(lamps.length>0,pavedHalf===4);
+}
 
 const data = JSON.parse(readFileSync(new URL('./data.json', import.meta.url)));
 const terrain = gunzipSync(readFileSync(new URL('./terrain.bin', import.meta.url)));

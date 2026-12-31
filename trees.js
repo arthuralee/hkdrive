@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {height} from './elevation.js'
+import {roadY} from './decks.js'
 import {mottling} from './terrain-color.js'
 
 const TAU=Math.PI*2
@@ -174,7 +175,7 @@ function palmGeometry(){
  return geometry
 }
 
-function meshes(points,assets,near,originX,originZ){
+function meshes(points,assets,near,originX,originZ,net){
  const group=new T.Group()
  group.position.set(originX,0,originZ)
  const transforms={trunks:[],branches:[],crowns:[],palms:[]}
@@ -204,9 +205,34 @@ function meshes(points,assets,near,originX,originZ){
   const leaf=color.setHex(profile.palette[Math.floor(random()*profile.palette.length)]).multiplyScalar(1.69)
   const bark=new T.Color().setHSL(.075+random()*.055,.10+random()*.14,(style==='palm'?.32:.23)+random()*.12)
   const fork=h*profile.fork,radius=dbh?Math.max(.055,Math.min(.59,dbh/1900)):Math.max(.055,h*profile.radius*(.83+random()*.27))
-  add('trunks',x,y+fork*.50-.08,z,radius,fork+.12,radius,yaw,bark)
+  const roads=net?.around(worldX,worldZ).filter(e=>{
+   if(e.r.tunnel)return false
+   const t=Math.max(0,Math.min(e.len,(worldX-e.a.x)*e.dx+(worldZ-e.a.z)*e.dz))
+   return Math.hypot(worldX-e.a.x-t*e.dx,worldZ-e.a.z-t*e.dz)<e.r.w/2+width*2+1
+  })
+  function obstructed(x,z,low,high,reach){
+   for(const e of roads||[]){
+    const t=Math.max(0,Math.min(e.len,(x-e.a.x)*e.dx+(z-e.a.z)*e.dz))
+    if(Math.hypot(x-e.a.x-t*e.dx,z-e.a.z-t*e.dz)>e.r.w/2+reach+(e.r.deck?.55:0))continue
+    const surface=roadY(e,x,z)
+    if(low<surface+(e.r.deck?4.7:4.35)&&high>surface-(e.r.deck?1.25:0))return true
+   }
+   return false
+  }
+  if(obstructed(worldX,worldZ,y,y+h,radius))continue
+  function clearBranch(x,y,z,tx,ty,tz,radius,tint){
+   if(roads?.length){
+    const count=Math.max(1,Math.ceil(Math.hypot(tx-x,ty-y,tz-z)/1.3))
+    for(let i=0;i<=count;i++){
+     const t=i/count,level=y+(ty-y)*t
+     if(obstructed(originX+x+(tx-x)*t,originZ+z+(tz-z)*t,level-radius,level+radius,radius))return
+    }
+   }
+   branch(x,y,z,tx,ty,tz,radius,tint)
+  }
+  add('trunks',x,y+fork*.50-.13,z,radius,fork+.22,radius,yaw,bark)
   if(style==='palm'){
-   add('palms',x,y+fork-.02,z,width,h*.19,width,yaw,leaf)
+   if(!obstructed(worldX,worldZ,y+fork-h*.19,y+fork+h*.19,width))add('palms',x,y+fork-.02,z,width,h*.19,width,yaw,leaf)
    continue
   }
   // Keep the scaffold irregular but independent of the detail level,
@@ -218,7 +244,10 @@ function meshes(points,assets,near,originX,originZ){
   const habit=.5+.5*Math.sin(yaw*2+width*.61)
   if(habit>.72)leaf.multiplyScalar(1.16)
   const offsetX=(random()-.5)*.34*width,offsetZ=(random()-.5)*.34*width
-  add('crowns',x+offsetX,y+h*(1-.28*crownHeight),z+offsetZ,width*(.40+.13*habit),h*crownHeight*(.22+.08*habit),width*(.38+.09*habit),yaw,leaf)
+  const crownY=y+h*(1-.28*crownHeight),crownHeightRadius=h*crownHeight*(.22+.08*habit)
+  const crownWidth=width*(.40+.13*habit),crownDepth=width*(.38+.09*habit)
+  if(!obstructed(worldX+offsetX,worldZ+offsetZ,crownY-crownHeightRadius,crownY+crownHeightRadius,Math.max(crownWidth,crownDepth)*1.14))
+   add('crowns',x+offsetX,crownY,z+offsetZ,crownWidth,crownHeightRadius,crownDepth,yaw,leaf)
   for(let j=0;j<limbs;j++){
    const a=yaw+j*TAU/limbs+(random()-.5)*.63
    const reach=width*(.36+random()*.42)*(1+bias*Math.sin(a))
@@ -230,16 +259,19 @@ function meshes(points,assets,near,originX,originZ){
    const tone=leaf.clone().multiplyScalar(.68+tint*.48)
    tone.r*=.88+tint*.24
    tone.b*=1.12-tint*.23
+   const depth=clumpWidth*(.77+random()*.38)
+   const fringe=random()
+   if(obstructed(worldX+dx,worldZ+dz,cy-vertical,cy+vertical,Math.max(clumpWidth,depth)*1.14))continue
    if(near){
     const base=y+fork*(.76+.22*form())
     const lift=.28+.39*form(),turn=twist+(form()-.5)*.5
     const jointY=base+(cy-base)*lift
     const jointX=x+dx*lift-dz*turn,jointZ=z+dz*lift+dx*turn
     const branchY=cy-vertical*.22,thick=radius*(.43+.35*form())
-    branch(x,base,z,jointX,jointY,jointZ,thick,bark)
-    branch(jointX,jointY-.04,jointZ,x+dx,branchY,z+dz,thick*.58,bark)
+    clearBranch(x,base,z,jointX,jointY,jointZ,thick,bark)
+    clearBranch(jointX,jointY-.04,jointZ,x+dx,branchY,z+dz,thick*.58,bark)
     if(wide||style==='park'){
-     branch(jointX,jointY,jointZ,x+dx*.84+dz*.31,cy,z+dz*.84-dx*.31,thick*.33,bark)
+     clearBranch(jointX,jointY,jointZ,x+dx*.84+dz*.31,cy,z+dz*.84-dx*.31,thick*.33,bark)
      // Fine aerial root strands, confined to the trunk side of the fork.
      if(wide&&form()<.39){
       const u=.39+.43*form(),rx=x+(jointX-x)*u,rz=z+(jointZ-z)*u
@@ -251,13 +283,13 @@ function meshes(points,assets,near,originX,originZ){
      }
     }
    }
-   add('crowns',x+dx,cy,z+dz,clumpWidth,vertical,clumpWidth*(.77+random()*.38),a,tone)
-   const fringe=random()
+   add('crowns',x+dx,cy,z+dz,clumpWidth,vertical,depth,a,tone)
    if(near){
-    const outerX=x+dx*1.16+Math.sin(a)*clumpWidth*.36
-    const outerZ=z+dz*1.16-Math.cos(a)*clumpWidth*.36
+    const outerX=x+dx*1.09+Math.sin(a)*clumpWidth*.23
+    const outerZ=z+dz*1.09-Math.cos(a)*clumpWidth*.23
     const outerY=cy+(fringe-.44)*vertical*.83
-    add('crowns',outerX,outerY,outerZ,clumpWidth*.58,vertical*.58,clumpWidth*.57,a+.77,tone)
+    if(!obstructed(originX+outerX,originZ+outerZ,outerY-vertical*.58,outerY+vertical*.58,clumpWidth*.66))
+     add('crowns',outerX,outerY,outerZ,clumpWidth*.58,vertical*.58,clumpWidth*.57,a+.77,tone)
    }
   }
   if(near&&style==='banyan'){
@@ -291,7 +323,7 @@ function meshes(points,assets,near,originX,originZ){
  return group
 }
 
-export function foliage(scene,trees){
+export function foliage(scene,trees,net){
  const bark=new T.MeshLambertMaterial({map:barkMap()})
  const assets={
   trunks:[boleGeometry(),bark],
@@ -326,7 +358,7 @@ export function foliage(scene,trees){
       scene.remove(entry.group)
       entry.group.children.forEach(mesh=>mesh.dispose())
      }
-     const group=meshes(points,assets,near,i*CELL,j*CELL)
+     const group=meshes(points,assets,near,i*CELL,j*CELL,net)
      scene.add(group)
      entry={group,near}
      loaded.set(key,entry)

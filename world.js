@@ -10,9 +10,9 @@ export const nightFactor={value:0},skylineMap={value:null}
 import {bridge} from './bridge.js'
 import {hills,terrainGrass} from './hills.js'
 import {height} from './elevation.js'
-import {footwayIndex,footwayMaterial,footwayTile,roundedFootwayCorners,sidewalkTexture} from './footways.js'
+import {footwayIndex,footwayMaterial,footwayTile,GRASS_LEVEL,roundedFootwayCorners,sidewalkTexture,tramFootwayClearance} from './footways.js'
 import {aberdeenAlignment} from './aberdeen.js'
-import {horizon} from './horizon.js'
+import {horizon,shoreline} from './horizon.js'
 import * as T from 'three'
 import earcut from 'earcut'
 import {drapePolygon} from './drape.js'
@@ -106,6 +106,7 @@ function portalOpenings(materials,portals){
    vec2 inward=vec2(${num(p.dx)},${num(p.dz)});
    float t=dot(offset,inward);
    if(t>-.13&&t<${num(length)}&&abs(dot(offset,vec2(inward.y,-inward.x)))<${num(half+.025)}&&
+      portalPosition.y>${num(p.y-.24)}+t*${num(p.slope)}&&
       portalPosition.y<${num(p.y+5.45)}+t*${num(p.slope)}) discard;
   }
  `).join('')
@@ -125,21 +126,31 @@ function portalOpenings(materials,portals){
 
 export function surface(scene,data,net,pilotLighting){
  const mats=[null,sidewalkTexture(),grassTexture()].map(map=>new T.MeshLambertMaterial({map,side:T.DoubleSide}))
+ // Parks overlay the land polygon by only 10 mm. At distance that is
+ // below one depth step, so prefer grass on ties without lifting geometry
+ // or applying a slope-dependent offset to steep banks.
+ mats[2].polygonOffset=true
+ mats[2].polygonOffsetUnits=-2
  roadSurface(mats[0])
  const globalLayout=net?null:roadLayout(data.roads)
  const ramps=rampOpenings(data)
  scene.userData.asphalt=mats[0]
  const base=new Map(data.chunks.map(c=>[c[0]/200+c[1]*5,c]))
  hills(data,mats[1],mats[2].map)
- const globalFootways=net?null:footwayIndex(data),edgeMaterial=footwayMaterial()
+ const tramClearance=tramFootwayClearance(data.tracks)
+ const coast=shoreline(data.regionalLand,0,0,2)
+ const onLand=(x,z)=>coast(x/2,Math.round(z/2))
+ const globalFootways=net?null:footwayIndex(data,undefined,tramClearance,onLand),edgeMaterial=footwayMaterial()
  const crossings=net&&footwayIndex({roads:[],paint:data.paint}).crossingsAt
- const portals=data.roads.filter(r=>r.bore).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
+ // The projected portals draw their own depth-tested aperture. Cutting
+ // the terrain as well removes unrelated roads above and beside the bore.
+ const portals=data.roads.filter(r=>r.bore&&!r.restoredTunnel).flatMap(road=>aberdeenAlignment(road).portals.map(p=>({p,half:road.w/2+.63,length:road.restoredTunnel?28:52})))
  const built=new Map();let lastX=1e8,lastZ=1e8
  const visible=compact?435:535,retain=compact?565:850
  function* build(chunk){
   const [x,z]=chunk,g=new T.Group
   const roads=net?[...new Set(net.around(x+100,z+100,4).map(e=>e.r))]:data.roads
-  const footways=globalFootways||footwayIndex({roads},crossings)
+  const footways=globalFootways||footwayIndex({roads},crossings,tramClearance,onLand)
   yield
   const openings=ramps?.intersects(x,z,200)?ramps:null
   const [,,s,a,gr]=roundedFootwayCorners(chunk,openings,footways)
@@ -151,13 +162,14 @@ export function surface(scene,data,net,pilotLighting){
   const materials=portalOpenings([asphalt,...mats.slice(1),edgeMaterial],nearby)
   if(pilotLighting)for(const material of materials)pilotLighting.decorateGround(material,data.storePilot&&material===materials[1])
   const footway=footwayTile(footways,x,z,openings,materials[3])
-  for(const poly of s)for(const [i,ring] of poly.entries())yield* footway.ringSteps(ring,i>0)
+  for(const poly of s)for(const [i,ring] of poly.entries())yield* footway.ringSteps(ring,i>0,poly)
+  for(const poly of gr)for(const ring of poly)yield* footway.grassEdges(ring)
   if(layout)g.userData.roadLayout={layout,asphalt}
   if(nearby.length)g.userData.portalMaterials=materials
   for(const [kind,list] of [a,s,gr].entries()){
    if(!list.length)continue
-   const pos=[],uv=[],idx=[]
-   const y=[0,.135,.145][kind],scale=[7,5,6][kind]
+   const pos=[],uv=[],idx=[],grassFaces=[]
+   const y=[0,.135,GRASS_LEVEL][kind],scale=[7,5,6][kind]
    let work=0
    for(const poly of list){
     const holes=[],coords=[]
@@ -169,21 +181,43 @@ export function surface(scene,data,net,pilotLighting){
     for(let i=0;i<triangles.length;i+=3){
      if(++work%48===0)yield
      const points=triangles.slice(i,i+3).map(index=>[coords[index*2],y,coords[index*2+1]])
-     function emit(piece){
+     function emit(piece,wall=false){
       const start=pos.length/3
       for(const [px,h,pz] of piece){
        pos.push(px,h,pz)
        uv.push(px/scale,pz/scale)
+       if(kind===2)grassFaces.push(!wall)
       }
       for(let j=2;j<piece.length;j++)idx.push(start,start+j-1,start+j)
      }
-     function drape(poly){drapePolygon(poly,openings?piece=>openings.clip(piece,emit,0,kind===0):emit)}
+     function drape(poly){
+      // Cut asphalt and grass need the same vertical return as kerbs.
+      // Without it the harbour shows through at sloping merge edges.
+      drapePolygon(poly,openings?piece=>openings.clip(piece,emit,0,kind===0,wall=>emit(wall,true),emit):emit)
+     }
      if(kind===1)footway.pavement(points,drape)
      else drape(points)
     }
    }
    yield
    let geom=new T.BufferGeometry;geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals()
+   if(kind===1||kind===2){
+    // Keep the surveyed surface profile while smoothing the meadow's
+    // lighting across the triangles introduced by clipping and draping.
+    const normal=geom.getAttribute('normal'),sample=1.8
+    for(let i=0;i<normal.count;i++){
+     if(i>0&&i%1536===0)yield
+     const up=Math.abs(normal.getY(i))
+     // Only steep pavement is a bank. Keep level paving, ramp and
+     // vertical kerb normals intact.
+     if(up<.001||(kind===2?!grassFaces[i]:up>.975))continue
+     const px=pos[i*3],pz=pos[i*3+2]
+     const nx=height(px-sample,pz)-height(px+sample,pz)
+     const nz=height(px,pz-sample)-height(px,pz+sample)
+     const scale=Math.sign(normal.getY(i))/Math.hypot(nx,2*sample,nz)
+     normal.setXYZ(i,nx*scale,2*sample*scale,nz*scale)
+    }
+   }
    // These draped faces are the four wheels' support surface. All three
    // heights are below the smallest tyre radius. A chassis scraping one
    // on a crest must not turn a road triangle into a vertical wall.

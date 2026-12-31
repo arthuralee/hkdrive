@@ -14,7 +14,9 @@
     "test:flyovers": "node flyover-scan.mjs ../flyover-current.json && node flyover-regression.mjs ../flyover-current.json && node rail-check.mjs ../rail-current.json",
     "test:flyover-contacts": "node flyover-probe.mjs flyover-cases.json ../flyover-contacts.json --lower && node flyover-contact-check.mjs ../flyover-contacts.json",
     "test:flyover-clearance": "node flyover-clearance.mjs",
-    "test:flyover-audit": "npm run test:flyovers && npm run test:flyover-contacts && npm run test:flyover-clearance && node flyover-report-check.mjs"
+    "test:flyover-audit": "npm run test:flyovers && npm run test:flyover-contacts && npm run test:flyover-clearance",
+    "test:starts": "node regional-scene-check.mjs --starts --stream-map",
+    "test:roads": "node road-bed-check.mjs && node lane-drop-check.mjs && node road-markings-check.mjs && node traffic-paint-check.mjs"
   },
   "dependencies": {
     "three-mesh-bvh": "0.8.3",

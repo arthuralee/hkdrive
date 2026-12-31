@@ -41,7 +41,7 @@ export function roadLayout(roads){
   if(road.deck||road.tunnel||road.p.length<2)continue
   const {p}=road
   const code=laneStyleCode(road)
-  const radius=road.w*.5+step*.75
+  const radius=road.w*.5+step*.75,extent=radius+step
   const [startX,startZ]=p[0],[endX,endZ]=p.at(-1)
   const reverse=Math.abs(endX-startX)>Math.abs(endZ-startZ)?endX<startX:endZ<startZ
   let station=reverse?road.transition?.length||0:0
@@ -61,8 +61,8 @@ export function roadLayout(roads){
    for(let j=0;j<parts;j++){
     const ax=x+(X-x)*j/parts,az=z+(Z-z)*j/parts
     const bx=x+(X-x)*(j+1)/parts,bz=z+(Z-z)*(j+1)/parts
-    for(let tz=Math.floor((Math.min(az,bz)-radius)/tileSize);tz<=Math.floor((Math.max(az,bz)+radius)/tileSize);tz++){
-     for(let tx=Math.floor((Math.min(ax,bx)-radius)/tileSize);tx<=Math.floor((Math.max(ax,bx)+radius)/tileSize);tx++){
+    for(let tz=Math.floor((Math.min(az,bz)-extent)/tileSize);tz<=Math.floor((Math.max(az,bz)+extent)/tileSize);tz++){
+     for(let tx=Math.floor((Math.min(ax,bx)-extent)/tileSize);tx<=Math.floor((Math.max(ax,bx)+extent)/tileSize);tx++){
       const key=tx+tz*1024
       let bucket=tiles.get(key)
       if(!bucket)tiles.set(key,bucket=[])
@@ -75,21 +75,23 @@ export function roadLayout(roads){
  return (x,z)=>{
   const segments=tiles.get(x/tileSize+z/tileSize*1024)
   if(!segments)return null
-  const values=new Float32Array(samples*samples*4)
-  const scores=new Float32Array(samples*samples).fill(Infinity)
-  const x0=x+step/2,z0=z+step/2
+  // One-cell halo keeps the four corner tests identical across tile boundaries.
+  const stride=samples+2
+  const values=new Float32Array(stride*stride*4)
+  const scores=new Float32Array(stride*stride).fill(Infinity)
+  const x0=x-step/2,z0=z-step/2
   for(const {x:ax,z:az,X,Z,dx,dz,length,distance,radius,code,angle,station,road,dir} of segments){
    const minX=Math.max(0,Math.ceil((Math.min(ax,X)-radius-x0)/step))
-   const maxX=Math.min(samples-1,Math.floor((Math.max(ax,X)+radius-x0)/step))
+   const maxX=Math.min(stride-1,Math.floor((Math.max(ax,X)+radius-x0)/step))
    const minZ=Math.max(0,Math.ceil((Math.min(az,Z)-radius-z0)/step))
-   const maxZ=Math.min(samples-1,Math.floor((Math.max(az,Z)+radius-z0)/step))
+   const maxZ=Math.min(stride-1,Math.floor((Math.max(az,Z)+radius-z0)/step))
    for(let iz=minZ;iz<=maxZ;iz++){
     for(let ix=minX;ix<=maxX;ix++){
      const drx=x0+ix*step-ax,drz=z0+iz*step-az
      const forward=drx*dx+drz*dz,across=drz*dx-drx*dz
      const over=Math.max(0,-forward,forward-length)
      const score=Math.abs(across)+over*1.5
-     const index=iz*samples+ix
+     const index=iz*stride+ix
      if(score>radius||score>=scores[index])continue
      scores[index]=score
      const texel=index*4
@@ -100,7 +102,31 @@ export function roadLayout(roads){
     }
    }
   }
-  const texture=new DataTexture(values,samples,samples,RGBAFormat,FloatType)
+  // Fade lane-dependent detail to shared asphalt wherever two road frames
+  // disagree. Pack the four corner weights above the style code so there
+  // is still only one texture lookup per pixel and no extra resident map.
+  const corners=new Uint8Array((samples+1)**2)
+  const out=new Float32Array(samples*samples*4)
+  function matches(i,j){
+   if(values[i+3]!==values[j+3])return false
+   const delta=Math.abs(values[i+2]-values[j+2])
+   return (delta<.24||delta>2*Math.PI-.24)&&
+    Math.hypot(values[i]-values[j],values[i+1]-values[j+1])<step*1.85
+  }
+  for(let z=0;z<=samples;z++)for(let x=0;x<=samples;x++){
+   const i=4*(z*stride+x)
+   if(values[i+3]&&matches(i,i+4)&&matches(i,i+4*stride)&&matches(i,i+4*stride+4))
+    corners[z*(samples+1)+x]=1
+  }
+  for(let z=0;z<samples;z++)for(let x=0;x<samples;x++){
+   const i=4*((z+1)*stride+x+1),j=4*(z*samples+x)
+   if(!values[i+3])continue
+   const k=z*(samples+1)+x,m=k+samples+1
+   const mask=corners[k]+2*corners[k+1]+4*corners[m]+8*corners[m+1]
+   out[j]=values[i];out[j+1]=values[i+1];out[j+2]=values[i+2]
+   out[j+3]=values[i+3]+32*(15-mask)
+  }
+  const texture=new DataTexture(out,samples,samples,RGBAFormat,FloatType)
   texture.magFilter=texture.minFilter=NearestFilter
   texture.needsUpdate=true
   return texture

@@ -132,8 +132,36 @@ export function planLaneDrops(net){
  return drops
 }
 
+// Station at which the inward guide reaches this divider. In this frame
+// both the guide and the divider pass through the same fitted lane axis.
+export function dividerEnd(r, offset) {
+ const shape=r.squeeze
+ if(!shape||!offset)return Infinity
+ const {length,run,left,m}=shape
+ const loss=offset<0?left:r.lanes-left-m
+ if(loss<=0)return Infinity
+ const travel=(r.w*.5-.31-Math.abs(offset)-.16)/(loss*r.w/r.lanes)
+ if(travel>=1)return Infinity
+ const start=length-run*.66
+ let lo=0,hi=1
+ for(let i=0;i<12;i++){
+  const t=(lo+hi)*.5
+  if(t*t*(3-2*t)<travel)lo=t
+  else hi=t
+ }
+ return start+(length-start)*lo
+}
+
+// Compare nominal lane axes before the taper moves them into their fitted
+// positions. Leave room for the full head and shaft of both arrows.
+export function mergeArrowNear(road, station, axis, pitch, clearance = 6) {
+ return Number.isFinite(station) && road.mergePaint?.some(({sign,total,offset,arrows}) =>
+  Math.abs(sign*offset-axis)<pitch*.5 &&
+  arrows.some(center=>Math.abs((sign>0?center:total-center)-station)<clearance))
+}
+
 // Clip the diagonal merge arrows to each rendered span so they follow grade.
-export function mergePaint(r,lo,hi,strip){
+export function mergePaint(r,lo,hi,strip,arrowAllowed){
  if(!r.mergePaint)return
  // Where several lanes end, carry a solid edge inward from each
  // closing shoulder, behind the merge arrows. Offsets are in the same
@@ -159,6 +187,7 @@ export function mergePaint(r,lo,hi,strip){
   for(const s of arrows){
    const station=sign>0?s:total-s
    if(station+2.4<=lo||station-2.4>=hi)continue
+   if(arrowAllowed && !arrowAllowed(station,sign*offset))continue
    function band(a,b,h,k){
     const l=Math.max(lo,station+(sign>0?a:-b)),u=Math.min(hi,station+(sign>0?b:-a))
     if(u<=l)return

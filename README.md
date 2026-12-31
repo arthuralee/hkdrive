@@ -10,7 +10,7 @@ The red Toyota Crown taxi is the default. Press V or use the vehicle menu to swi
 
 WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies the handbrake. C changes view. Drag to look around. The first driving input enables sound unless muted. F toggles sound. Hold H for the horn. Adjust the sound level in the pause menu. M opens the street map. The first four HK Island stops give direct access to Harcourt Road Flyover, Cotton Tree Drive, Magazine Gap Road and the Tamar underpass. Use ?drive=Harcourt, ?drive=CottonTree, ?drive=MagazineGap or ?drive=Tamar for direct starts. The pause menu changes the time of day. R returns the car to a nearby lane. Escape pauses the drive. On touch screens, drag the left joystick sideways while holding a pedal with your other thumb. Small movements steer gently. Full lock takes a 55 CSS pixel drag from the centre. Above 28 km/h the last 15% of travel progressively eases the accelerator. Release the stick to straighten the wheels and restore any held throttle.
 
-Use the map’s HK Island, Kowloon and New Territories tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. A normal launch picks a random major street across Hong Kong Island, Kowloon and the New Territories. The browser remembers the rotation when local storage is available. Each street appears once per round and the next round starts on a different street. Use `?start=Causeway%20Bay` to start by SOGO. Direct start links, GPS itineraries and review cameras take priority. Run `node regional-scene-check.mjs --starts` to check the rotation and static clearance for every player vehicle. Street search supports English and Traditional Chinese.
+Use the map’s HK Island, Kowloon and New Territories tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. A normal launch picks one of 12 major junctions in tourist districts on Hong Kong Island and in Kowloon, placing the car in a through lane on approach. The browser remembers the rotation when local storage is available. Each street appears once per round and the next round starts on a different street. Use `?start=Causeway%20Bay` to start by SOGO. Direct start links, GPS itineraries and review cameras take priority. Run `npm run test:starts` to check the rotation and static clearance for every player vehicle. Street search supports English and Traditional Chinese.
 
 ## Places, pedestrians and traffic
 
@@ -34,11 +34,7 @@ Run `node streetscape-check.mjs` after building for destination routing, landmar
 
 ## Storefronts and skyline
 
-Open `?review=fronts` to compare photographs with live renders of California Tower, Staunton’s, SOGO, New Town Mall, Central Building and Shanghai Commercial Bank. The seven views include two locations in Lan Kwai Fong and SoHo. The Shelley Street escalator and California Tower podium are modeled. The Ho Lee entrances reuse some Baci window detail. The shop panels use perspective-corrected samples of signs, windows and cladding. Adjacent units reuse selected details. These are reconstructions of several years of street scenes. Select the render to drive from the nearest mapped lane.
-
-Open `?review=landings` for three views of the Cotton Tree Drive ramp on Queensway, both Justice Drive forks and four other side views. Each deck has a closed asphalt and concrete slab independent of the placement of rails and supporting walls. Run `node deck-shell-check.mjs` after building to verify every underside triangle and detect open edges in the packed game. The shared approach follows the street grade, and the same ramp footprint cuts the kerbs, pavement, grass and edge stripes. The retaining walls follow the road edges and taper near angled merges. Adjacent road and tram clearances can shorten the walls. Run `npm run test:queensway` to check both the taxi and double-decker through the bend and on the adjacent lanes at 25 cm intervals. Run `node flyover-check.mjs --landings --vehicle=taxi --step=.5` to sweep the approach lanes and adjacent streets. Run `npm run test:fronts` after building to check the wall footings, road clearance, source images, camera visibility and starting lanes.
-
-Open `?review=shops` to see twelve live street views, starting with three close-ups, or choose an intersection from the menu. Select a view and press the accelerator to resume the chase camera. The skyline gallery at `?review=skyline` covers Two IFC, the Bank of China Tower and Central Plaza. The pause menu switches between daylight, sunset and night, with an independent rain toggle. URL options include `?view=ifc&time=sunset` and `?view=wan-chai&time=night&weather=rain`.
+Use `?review=roads` or `?review=regional` to compare the live game against reference photos. For repeatable fixed cameras use `?view=KEY` with a key from the scene definitions in `city-views.js` or `comparisons.js`.
 
 The build selects 228 junctions from road geometry, signal locations and the surrounding concentration of mapped businesses. The resulting 8,858 frontage bays include 363 corner returns. The matcher assigns 1,709 named OpenStreetMap records to plausible street-facing units within 14 m, each record at most once. Unmatched units mix fictional businesses with unbranded lobbies. Eighteen generated shop-window images in windows.webp supply interiors outside the photographed sites. Projecting signs use smaller matching lightboxes only on selected streets. Locations, trade names, interiors, lettering and current occupancy are approximate. To update the extract, run `python tools/shops.py` with pyosmium installed and a Hong Kong OSM extract named `hk.pbf` in the working directory. Then run `npm run build`.
 
@@ -54,30 +50,28 @@ Use `?perf=1` while driving to see the previous second’s 95th percentile frame
 
 ### Random route audit
 
-The [sample report](dist/route-audit.html) contains five journeys. To repeat it from the repository root on Linux with Node 24 and Mesa, run these steps individually.
+Build and capture five repeatable drives from the repository root on Linux with Node 24, Mesa EGL/GLES and Noto CJK.
 
 ```sh
 node build.mjs
 node regional-route-check.mjs ../routes.json --random --seed=41 --count=5 --min-km=5
 npm ci --prefix capture
-ROUTES=../routes.json FRAMES=5 node capture/pilot.mjs after
+ROUTES=../routes.json FRAMES=5 node capture/drive.mjs
 ```
 
-A nonzero exit with flagged checks is expected when the trace finds potential conflicts. Use the resulting JSON for the capture step. Change the seed for other routes. The minimum separation is straight-line distance between endpoints. The trace checks the GPS lane at intervals of at most one metre. The capture step groups nearby warnings, prioritizes those locations, then samples portals, flyover transitions and open stretches within the frame limit. Review `../route-captures/overview-1.jpg` first, then inspect individual views in `dist/route-audit.html`. These are independent scenes, so use a live drive to check motion and loading.
+A nonzero exit with flagged checks is expected when the trace finds potential conflicts. Use the resulting JSON for the capture step. Change the seed for other routes. The minimum separation is straight-line distance between endpoints. The trace checks the GPS lane at intervals of at most one metre. The capture step groups nearby warnings, prioritizes those locations, then samples portals, flyover transitions and open stretches within the frame limit. Review `../route-captures/overview-1.jpg` first, then inspect individual views in `../route-captures/route-audit.html`. Set `MOBILE=1` for compact graphics and `OUTPUT` for a custom capture directory. These are independent scenes, so use a live drive to check motion and loading.
 
 Run `node junction-clearance-check.mjs` to test the seed 41 junctions and neighboring lanes at intervals of at most 25 cm. The test checks taxi and double-decker body clearance against solid faces, plus the distance from wheel support to deck pavement.
 
 For a before-and-after comparison, copy the entire `../route-captures` directory to `../baseline` after the first capture. After changing the game, rebuild and rerun the same seeded geometry trace, then run the following command. It combines the latest counts with the original camera positions so a repaired location stays in the report.
 
 ```sh
-BASELINE=../baseline ROUTES=../routes.json FRAMES=5 node capture/pilot.mjs after
+BASELINE=../baseline ROUTES=../routes.json FRAMES=5 node capture/drive.mjs
 ```
 
 ## Harbour route regression tests
 
-Open **Harbour drives** from the pause menu or use `?review=1`. Choose a route to start with GPS guidance. For a direct link, use `?journey=8` for Kennedy Town to Mong Kok or replace 8 with any number from 1 through 20.
-
-The gallery renders chase-camera images from the current game. Its menu switches between all routes, both directions of each crossing, city approaches and destination legs. The inspection views show distance along the route. These are sampled views, so transient animation and lighting problems can still require a drive.
+Use `?journey=8` for Kennedy Town to Mong Kok, or replace 8 with a number from 1 through 20 to load another GPS route.
 
 Run `npm run test:routes` to trace each GPS path with continuous road-level selection, check exit visibility, probe asphalt triangles, inspect tunnel linings, test taxi and double-decker clearance, and sweep surface and elevated lanes with the taxi. The final sweep includes every mapped lane on each non-tunnel road section used by the routes. Run `node route-check.mjs /tmp/journeys.json` for route-specific counts and failure locations. The automated tests use scene geometry and renderer state. Use the gallery for visual inspection.
 
@@ -140,7 +134,7 @@ The route planner uses a directed graph and simple way-to-way turn restrictions.
 
 ## Street trees
 
-Open `/?review=trees` for 20 chase-camera views, including the two very different stretches of Nathan Road in Mong Kok and at Kowloon Park. Select a numbered set for the full photo tour. The scene links open in free drive, the reference links open the original photographs. The camera follows the legal driving direction, which can differ from the photographer's angle.
+Use `npm run test:trees` for the placement and street scene checks.
 
 Run `npm run test:trees` to check placement, duplicate trunks, sparse commercial streets, banyans, palms, woodland and scene starts. The main inventory is in `data.json` under `canopy` as x, z, height in metres, form, optional spread in metres and trunk diameter in millimetres. Ground trunks must be at least 1.2 m from carriageway edges. A few decoration-only trees are part of the raised Princess Margaret Road retaining bank.
 
@@ -188,7 +182,7 @@ To reproduce the map extraction, place a Hong Kong OSM PBF at hk.pbf. Install os
 
 ## Elevated road checks
 
-Run `node flyover-check.mjs --vehicle=taxi --output=/tmp/audit.json && node bridge-report.mjs /tmp/audit.json && node build.mjs` after a map or geometry edit. The first stage streams the full scene tile by tile and traverses every deck lane, named surface flyover continuations and lower crossings. It checks static contact and deck selection without live traffic. The report also checks node heights, shared deck edge positions, rail coverage classifications and direct starts. The searchable index lives at /flyovers.html. Use ?flyover=WAY_ID to start on a specific section.
+Run `node flyover-check.mjs --vehicle=taxi --output=../audit.json` after a map or geometry edit. It streams scene tiles and checks deck lane contact and road selection without live traffic. Use `?flyover=WAY_ID` to start on a specific section.
 
 Run `node aberdeen-check.mjs` to exercise both lanes in each bore. The horizontal alignments are mapped, with estimated underground grades derived from the portal heights. Use ?drive=aberdeen-south or ?drive=aberdeen-north for the respective approaches.
 
@@ -198,7 +192,7 @@ Start with GPS guidance through the new tunnels using `?drive=tunnel-1112652863&
 
 ## Structure and crash regression suite
 
-Run `npm run build` and `npm run test:structures` from the project root. The suite updates `structure-results.json` and its copy in `dist`. Open `/structure-audit.html` for the latest measurements. The per-test JSON files are written in the parent directory. Any finding gives a nonzero exit status.
+Run `npm run build` and `npm run test:structures` from the project root. The suite writes per-test JSON and a combined `../structure-results.json` in the parent directory. The command fails if any check fails or omits its output.
 
 - The barrier, deck shell, terrain and tunnel audits probe generated geometry at intervals no longer than one metre, with additional checks at joins. At-grade boundaries, adjacent pavement and legitimate tunnel openings are counted separately.
 - The support sweep carries road selection across every lane of each mapped way. It uses the taxi and double-decker and isolates road support from scenery. It flags differences above 18 cm and a seated chassis more than 40 cm below the lane.
@@ -207,30 +201,10 @@ Run `npm run build` and `npm run test:structures` from the project root. The sui
 
 ### Flyover regression checks
 
-The complete command is `npm run test:flyover-audit`. It also reruns the 444-road clearance sweep, checks for new upper and lower road pairs and verifies the built comparison page and its game links.
+Run `npm run test:flyover-audit` for the combined sweep, contacts and clearance checks.
 
 Run `npm run test:flyovers` on the packed map after road or renderer changes. It samples both sides of each deck at intervals up to one metre. It checks for rails on open edges, rails within 1.14 m of another lane at similar height, sharp slope changes and short elevated links that lose two or more through lanes and immediately widen again. Results are written to `../flyover-current.json`. Each rail finding is compared by road, barrier, lane and side. Moving an obstruction to another road still fails the check.
 
 Run `npm run test:flyover-contacts` for the slower taxi and double-decker mesh pass. It uses a fixed set of previous problem locations from `flyover-cases.json` and nine additional ground roads. It samples lanes at intervals up to 0.5 m and checks the pavement at each deck position. The comparison groups static contacts by road, obstacle, vehicle, type and lane. The counts are sensitive to changes in segment length and tessellation. These checks complement `npm run test:cotton`, `node lane-check.mjs` and the separate headroom audit.
 
 To investigate new flags, run `node flyover-probe.mjs ../flyover-current.json ../new-contacts.json --lower`. Use `node fork-plan.mjs ../flyover-current.json` to propose shared grades in `../candidate-forks.js`. Inspect the branch directions, grade profiles and clearance below before adopting a control. For changes to the Argyle service roads, regenerate the surface tiles with `node lane-surfaces.mjs` before building. The optional `--argyle` mode only adds pavement to the existing core pack.
-
-For visual review use `FLYOVERS=flyover-views.json node capture/cotton.mjs flyover-views/after` with the same Mesa setup as Cotton Tree. Review the captured images, then run `node build.mjs` to update `/flyover-audit.html`. The queue links open the game up to 24 m before each position. The checked-in baseline and contacts files record remaining findings. Update them from the reviewed scan and vehicle replay only after inspecting individual changes. The tests never overwrite them.
-
-### Street level pilot
-
-Open shops.html for matched 1.65 m cameras on Apliu Street, Hennessy Road and Queen’s Road Central. Use the drive links for the normal game, or append `&shops=0` to compare the previous frontage pass. The exact business mix is illustrative. The packed data retains the original fronts and overlays only selected block faces. An upgraded footprint keeps its local geometry while driving so a streamed replacement cannot cover the windows. Previously installed landmarks and custom photographic facades retain priority.
-
-To reproduce with Node 24, Mesa and ImageMagick 7, run from the repository root with the capture dependencies installed.
-
-```sh
-node tools/make-shop-atlas.mjs
-node build.mjs
-node shop-check.mjs
-node pilot-pedestrian-check.mjs
-for pass in before after; do
-  SHOPS=1 node capture/pilot.mjs "$pass"
-  SHOPS=1 MOBILE=1 node capture/pilot.mjs "$pass"
-done
-node build.mjs
-```

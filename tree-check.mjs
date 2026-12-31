@@ -5,7 +5,7 @@ import * as T from 'three'
 import {setTerrain} from './elevation.js'
 import {network} from './net.js'
 import {photoStops} from './photo-roads.js'
-import {parkBanyans} from './review.js'
+import {parkBanyans} from './photo-roads.js'
 import {foliage} from './trees.js'
 
 const data=JSON.parse(readFileSync('data.json'))

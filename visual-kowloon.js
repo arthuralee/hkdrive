@@ -97,7 +97,7 @@ function details(group,net){
    mesh.receiveShadow=true
    group.add(mesh)
   }
-  return trees.length?foliage(group,trees):null
+  return trees.length?foliage(group,trees,net):null
  }
  return {group,net,box,post,leaf,beam,tree,hedge,sign,edgeDistance,random,finish}
 }
@@ -152,10 +152,12 @@ function cheungShaWan(g,data,f){
   if(centers.length!==2)continue
   centers.sort((a,b)=>a[0]-b[0])
   const a=centers[0][0]+centers[0][1],b=centers[1][0]-centers[1][1]
-  if(b-a<.18)continue
+  const width=b-a
+  if(width<.45)continue
   const p=f((a+b)/2,v),y=height(...p)
-  g.box(p,y+.19,(b-a)*.91,.075,1.13,f.angle-.055,0x597043)
-  g.leaf(p,y+.32,Math.min(1.42,b-a),Math.min(.59,.5*(b-a)),1.12,palette[Math.floor(g.random()*palette.length)])
+  const planting=Math.min(1.08,width-.34)
+  g.box(p,y+.19,width-.23,.075,1.13,f.angle,0x597043)
+  g.leaf(p,y+.32,planting,Math.min(.59,.5*width),planting,palette[Math.floor(g.random()*palette.length)])
  }
  const edges=facingEdges(data,f(0,55),106,b=>b.h>25)
  let signs=0

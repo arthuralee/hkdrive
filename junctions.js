@@ -2,6 +2,7 @@ import {signContext} from './mobile-profile.js'
 import {fixture,bindRange} from './breakaway.js'
 import * as THREE from 'three';
 import { height as terrainHeight } from './elevation.js';
+import { deckJoints, deckSpan, sections } from './deck-joins.js';
 
 const SIDEWALK = 0.135;
 const TILE = 128;
@@ -12,6 +13,13 @@ const CONCRETE = 0xa9a9a0;
 const GREEN_GLASS = 0x477867;
 const FONT = 'Arial, "Noto Sans CJK TC", "PingFang TC", sans-serif';
 const MAJOR = /^(primary|secondary|trunk)(?:_link)?$/;
+// The core bridge extract predates inclusion of the mapped stair ways.
+const HUNG_HOM_STAIRS = new Map([
+  ['1087.46,721.69', {id: 85404031, covered: 'yes', p: [[1085.21, 724.42], [1074.92, 736.81]]}],
+  ['1122.52,723.01', {id: 496436722, covered: 'yes', p: [[1118.01, 745.42], [1114.48, 763.94]]}],
+  ['1134.53,723.31', {id: 1095134853, covered: 'yes', p: [[1134.13, 726.91], [1131.68, 742.56]]}],
+  ['1153.12,724.18', {id: 769116981, p: [[1153.18, 722.78], [1154.15, 702.08]]}],
+]);
 const STATIONS = [
   ['Sham Shui Po', '深水埗', -785, -2292], ['Prince Edward', '太子', -175, -1601],
   ['Mong Kok', '旺角', -69, -1057], ['Mong Kok East', '旺角東', 272, -1330],
@@ -50,8 +58,9 @@ function indexBounds(index, item, minX, minZ, maxX, maxZ) {
   }
 }
 
-function mapGeometry(roads, buildings) {
-  const edges = new Map(), footprints = new Map();
+function mapGeometry(roads, buildings, net) {
+  const edges = new Map(), footprints = new Map(), deckSections = new WeakMap();
+  const joints = net && deckJoints(net);
   for (const road of roads) {
     if (!(road.w > 2) || road.tunnel) continue;
     for (let i = 1; i < road.p.length; i++) {
@@ -60,6 +69,12 @@ function mapGeometry(roads, buildings) {
       if (length < 0.06) continue;
       const edge = {x, z, length, dx: (bX - x) / length, dz: (bZ - z) / length,
         y:road.y?.[i-1],end:road.y?.[i],half: road.w / 2, kind: road.kind, name: road.en || road.name, zh: road.zh};
+      if (road.deck && edge.name && joints) {
+        edge.deckSurface = () => {
+          if (!deckSections.has(road)) deckSections.set(road, sections(road, net, joints));
+          return deckSpan(road, i, deckSections.get(road));
+        };
+      }
       const pad = edge.half + 20;
       indexBounds(edges, edge, Math.min(x, bX) - pad, Math.min(z, bZ) - pad,
         Math.max(x, bX) + pad, Math.max(z, bZ) + pad);
@@ -101,6 +116,48 @@ function mapGeometry(roads, buildings) {
     }
     return rise
   }
+  function attachedWalk(spans, bridge, width) {
+    if (!bridge.name || bridge.covered === 'yes') return;
+    function match(p, minAlignment) {
+      let best;
+      for (const e of edges.get(gridKey(p.x, p.z)) || []) {
+        if (!e.deckSurface || e.name !== bridge.name ||
+            Math.abs(e.dx * p.dx + e.dz * p.dz) < minAlignment) continue;
+        const dx = p.x - e.x, dz = p.z - e.z;
+        const t = Math.max(0, Math.min(1, (dx * e.dx + dz * e.dz) / e.length));
+        const distance = Math.hypot(dx - e.dx * t * e.length, dz - e.dz * t * e.length);
+        if (distance > e.half + 3 || distance >= (best?.distance ?? Infinity)) continue;
+        best = {e, t, distance, side: Math.sign(dz * e.dx - dx * e.dz),
+          alignment: Math.sign(e.dx * p.dx + e.dz * p.dz)};
+      }
+      return best;
+    }
+    let length = 0, parallel = 0, flank = 0;
+    for (const span of spans) {
+      const count = Math.ceil(span.length / 4);
+      const step = span.length / count;
+      length += span.length;
+      for (let i = 0; i < count; i++) {
+        const near = match(at(span, (i + .5) * step, 0), .94);
+        if (!near) continue;
+        parallel += step;
+        flank += near.side * near.alignment * step;
+      }
+    }
+    if (length < 15 || parallel / length < .85 || Math.abs(flank) < parallel * .65) return;
+    const surfaces = new Map();
+    const side = Math.sign(flank);
+    return p => {
+      const near = match(p, .78);
+      if (!near) return;
+      const {e, t, alignment} = near;
+      if (!surfaces.has(e)) surfaces.set(e, e.deckSurface());
+      const atDeck = surfaces.get(e), sign = side * alignment, offset = sign * (e.half + .34);
+      const [x, y, z] = atDeck(t, offset), [ox,,oz] = atDeck(t, offset + sign);
+      const scale = (width / 2 - .04) / Math.hypot(ox - x, oz - z);
+      return [x + (ox - x) * scale, z + (oz - z) * scale, y + SIDEWALK];
+    };
+  }
   function curb(x, z, maxDistance) {
     const candidates = [];
     for (const e of edges.get(gridKey(x, z)) || []) {
@@ -127,7 +184,7 @@ function mapGeometry(roads, buildings) {
     }
     return true;
   }
-  return {curb, deckRise, roadClearance, insideBuilding, free};
+  return {curb, deckRise, attachedWalk, roadClearance, insideBuilding, free};
 }
 
 function at(p, along, across) {
@@ -655,9 +712,9 @@ function bridgeSupport(art, map, supports, p, deckY, style, width) {
   art.box(p, deckY - 0.66, 1.22, 0.31, Math.min(2.6, width - 0.45), style.deck);
 }
 
-function bridgeSpan(art, map, supports, span, width, clearance, style) {
-  const start = grade(span);
-  const end = grade(at(span, span.length, 0));
+function bridgeSpan(art, map, supports, span, width, clearance, style, levels) {
+  const start = levels?.[0] ?? grade(span);
+  const end = levels?.[1] ?? grade(at(span, span.length, 0));
   const slope = (end - start) / span.length;
   const pitch = Math.atan(slope);
   const heightAt = p => start + ((p.x - span.x) * span.dx + (p.z - span.z) * span.dz) * slope;
@@ -717,7 +774,7 @@ function bridgeSpan(art, map, supports, span, width, clearance, style) {
   }
 }
 
-function bridgeStairs(art, map, route, width, deckY, style, flipped) {
+function bridgeStairs(art, map, route, width, deckY, style, flipped, bottomY) {
   const points = flipped ? route.slice().reverse() : route;
   const spans = [];
   let length = 0;
@@ -728,14 +785,16 @@ function bridgeStairs(art, map, route, width, deckY, style, flipped) {
     length += span.length;
   }
   if (length < 4) return;
-  const landing = terrainHeight(...points.at(-1)) + SIDEWALK;
+  const landing = bottomY ?? terrainHeight(...points.at(-1)) + SIDEWALK;
   const slope = (deckY - landing) / length;
   for (const span of spans) {
-    const count = Math.ceil(span.length / 0.34);
-    const step = span.length / count;
     const sample = at(span, span.length / 2, 0);
     const sampleY = deckY - (span.offset + span.length / 2) * slope;
     if (sampleY - grade(sample) < 4.6 && map.roadClearance(sample.x, sample.z) < 0.15) return;
+  }
+  for (const span of spans) {
+    const count = Math.ceil(span.length / 0.34);
+    const step = span.length / count;
     for (let i = 0; i < count; i++) {
       const p = at(span, step * (i + 0.5), 0);
       const y = deckY - (span.offset + step * i) * slope;
@@ -759,7 +818,9 @@ function bridgeStairs(art, map, route, width, deckY, style, flipped) {
 
 function bridges(art, atlas, map, bridges, addFootbridge) {
   const supportSites = new Map(), deckEnds = new Map();
-  const stairs = [];
+  const stairs = [], walks = [], atNode = new Map();
+  const mappedStairs = new Map(HUNG_HOM_STAIRS);
+  const existing = new Set(bridges.map(bridge => bridge.id));
   const rails = atlas('bridge-railings', 256, 32, c => {
     c.fillStyle = '#788680';
     for (let x = 7; x < 256; x += 16) c.fillRect(x, 0, 3, 32);
@@ -771,6 +832,11 @@ function bridges(art, atlas, map, bridges, addFootbridge) {
     if (bridge.kind === 'steps' || bridge.highway === 'steps') {
       stairs.push({...bridge, p: points});
       continue;
+    }
+    for (const p of bridge.p) {
+      const key = p.join(','), stair = mappedStairs.get(key);
+      if (stair && !existing.has(stair.id)) stairs.push(stair);
+      mappedStairs.delete(key);
     }
     const spans = [];
     let visibleFromRoad = false, rise=0;
@@ -784,22 +850,82 @@ function bridges(art, atlas, map, bridges, addFootbridge) {
       }
       spans.push(span);
     }
-    if (!visibleFromRoad) continue;
+    if (!spans.length) continue;
+    const walk = {bridge, points, spans, visibleFromRoad, rise};
+    walks.push(walk);
+    for (const p of bridge.p) {
+      const key = p.join(',');
+      if (!atNode.has(key)) atNode.set(key, []);
+      atNode.get(key).push(walk);
+    }
+  }
+  const visited = new Set();
+  for (const walk of walks) {
+    if (visited.has(walk)) continue;
+    const crossing = [walk];
+    visited.add(walk);
+    for (const member of crossing) {
+      for (const p of member.bridge.p) for (const next of atNode.get(p.join(','))) {
+        if (visited.has(next) || (next.bridge.layer || 1) !== (member.bridge.layer || 1)) continue;
+        visited.add(next);
+        crossing.push(next);
+      }
+    }
+    if (!crossing.some(member => member.visibleFromRoad)) continue;
+    const rise = Math.max(...crossing.map(member => member.rise));
+    for (const member of crossing) render(member, rise);
+  }
+  function render({bridge, points, spans}, rise) {
     const style = bridgeStyle(spans[0], bridge);
     style.rails = rails;
     const width = Math.max(1.55, Math.min(7, Number(bridge.width) || 3.65));
+    const attached = map.attachedWalk(spans, bridge, width);
     const clearance = 5.62 + rise + Math.max(0, Math.min(2, (Number(bridge.layer) || 1) - 1)) * 2.54;
-    addFootbridge?.(points, width, clearance);
+    const samples = [], station = [];
+    let distance = 0;
     for (const span of spans) {
-      const pieces = Math.max(1, Math.ceil(span.length / 12));
+      station.push(samples.length);
+      const pieces = Math.max(1, Math.ceil(span.length / (attached ? 5 : 12)));
       for (let i = 0; i < pieces; i++) {
-        const a = at(span, span.length * i / pieces, 0);
-        const b = at(span, span.length * (i + 1) / pieces, 0);
-        bridgeSpan(art, map, supportSites, direction([a.x, a.z], [b.x, b.z]), width, clearance, style);
+        const offset = span.length * i / pieces;
+        samples.push({...at(span, offset, 0), distance: distance + offset});
       }
+      distance += span.length;
     }
-    for (const [x, z] of points) {
-      indexBounds(deckEnds, {x, z, deckY: terrainHeight(x, z) + clearance}, x - 4, z - 4, x + 4, z + 4);
+    station.push(samples.length);
+    samples.push({...at(spans.at(-1), spans.at(-1).length, 0), distance});
+    const levels = samples.map(p => attached?.(p));
+    if (attached) {
+      // At an access spur the line no longer follows the parent road.
+      // Interpolate its height between the fitted deck and the landing.
+      const landing = p => [p.x, p.z, grade(p) + SIDEWALK];
+      levels[0] ??= landing(samples[0]);
+      levels[levels.length - 1] ??= landing(samples.at(-1));
+      let start = 0;
+      for (let end = 1; end < samples.length; end++) {
+        if (!levels[end]) continue;
+        for (let j = start + 1; j < end; j++) {
+          const p = samples[j];
+          const t = (p.distance - samples[start].distance) / (samples[end].distance - samples[start].distance);
+          levels[j] = [p.x, p.z, levels[start][2] * (1 - t) + levels[end][2] * t];
+        }
+        start = end;
+      }
+    } else {
+      addFootbridge?.(points, width, clearance);
+    }
+    for (let i = 1; i < samples.length; i++) {
+      const a = samples[i - 1], b = samples[i];
+      const [x, z, y] = levels[i - 1] ?? [a.x, a.z, grade(a) + clearance];
+      const [X, Z, Y] = levels[i] ?? [b.x, b.z, grade(b) + clearance];
+      const path = direction([x, z], [X, Z]);
+      if (path.length < .08) continue;
+      bridgeSpan(art, map, supportSites, path, width, 0, style, [y, Y]);
+      if (attached) addFootbridge?.([[x, z], [X, Z]], width, (y + Y - terrainHeight(x, z) - terrainHeight(X, Z)) / 2);
+    }
+    for (const [i, [x, z]] of points.entries()) {
+      const [px, pz, deckY] = levels[station[i]] ?? [x, z, terrainHeight(x, z) + clearance];
+      indexBounds(deckEnds, {x, z, px, pz, deckY}, x - 4, z - 4, x + 4, z + 4);
     }
   }
   for (const bridge of stairs) {
@@ -809,19 +935,22 @@ function bridges(art, atlas, map, bridges, addFootbridge) {
       .filter(p => Math.hypot(x - p.x, z - p.z) < 3.5)
       .sort((one, two) => Math.hypot(x - one.x, z - one.z) - Math.hypot(x - two.x, z - two.z))[0];
     const first = end(a), last = end(b);
-    if (Boolean(first) === Boolean(last)) continue;
+    if (!first && !last) continue;
     const head = first || last;
-    bridgeStairs(art, map, points, Math.max(1.45, Math.min(3.0, Number(bridge.width) || 2.2)),
-      head.deckY, bridgeStyle(head, bridge), Boolean(last));
+    const route = points.slice();
+    if (first) route[0] = [first.px, first.pz];
+    if (last) route[route.length - 1] = [last.px, last.pz];
+    bridgeStairs(art, map, route, Math.max(1.45, Math.min(3.0, Number(bridge.width) || 2.2)),
+      head.deckY, bridgeStyle(head, bridge), !first, first && last ? last.deckY : undefined);
   }
 }
 
-export function junctions(scene, data, addFootbridge) {
+export function junctions(scene, data, addFootbridge, net) {
   const group = new THREE.Group();
   group.name = 'Mapped transit entrances, bus stops and footbridges';
   const art = batches(group);
   const atlas = signAtlas();
-  const map = mapGeometry(data.roads || [], data.buildings || []);
+  const map = mapGeometry(data.roads || [], data.buildings || [], net);
   const shelters = new Map(), placedShelters = new Map(), placedStops = new Map();
   const stations = STATIONS.slice();
   const extras = data.stations || [];

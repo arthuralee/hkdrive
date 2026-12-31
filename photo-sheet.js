@@ -7,7 +7,7 @@ export function photoSheet(rows,cameraFor){
  const perPage=6,pages=Math.ceil(rows.length/perPage)
  const initial=Math.max(0,rows.findIndex(r=>r.id===Number(location.hash.slice(1))))
  let current=Math.floor(initial/perPage),complete=0,taking=false,render,stops
- root.innerHTML='<header><a href="./regional-audit.html">‹ Regional audit</a><b>Road survey</b><span role="status">Loading city…</span><button aria-label="Previous sheet">←</button><output></output><button aria-label="Next sheet">→</button></header><section></section>'
+ root.innerHTML='<header><a href="?review=regional">‹ Regional photos</a><b>Road survey</b><span role="status">Loading city…</span><button aria-label="Previous sheet">←</button><output></output><button aria-label="Next sheet">→</button></header><section></section>'
  const header=root.querySelector('header'),grid=root.querySelector('section'),[prev,next]=header.querySelectorAll('button'),status=header.querySelector('span')
  const cards=rows.map((row,i)=>{
   const c=document.createElement('article')

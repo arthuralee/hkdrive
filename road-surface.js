@@ -90,6 +90,11 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
   ${deck?'local=roadLocal.xyz;':layout?`
    vec2 tile=(pos-roadOrigin)/${roadLayoutStep.toFixed(1)};
    vec4 cell=texture2D(roadLayout,tile/${roadLayoutSamples.toFixed(1)});
+   vec4 weights=1.-mod(floor(floor(cell.w/32.)/vec4(1.,2.,4.,8.)),2.);
+   vec2 blend=smoothstep(vec2(0.),vec2(1.),fract(tile));
+   vec2 edges=mix(weights.xz,weights.yw,blend.x);
+   float continuity=mix(edges.x,edges.y,blend.y);
+   cell.w=mod(cell.w,32.);
    vec2 offset=(fract(tile)-.5)*${roadLayoutStep.toFixed(1)};
    vec2 dir=vec2(cos(cell.z),sin(cell.z));
    local=vec3(cell.xy+vec2(dot(offset,dir),dot(offset,vec2(-dir.y,dir.x))),cell.w);
@@ -118,16 +123,20 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
    float laneIndex=floor(laneNumber);
    float lateral=abs(lane)*pitch;
    float aa=clamp(footprint*.46,.006,.19);
+   // Discontinuous grid samples at a junction do not define a continuous
+   // coordinate frame. Blend lane-relative finishes out at those seams.
+   float frameFade=1.-smoothstep(.24,.85,max(abs(dFdx(along))+abs(dFdx(across)),
+    abs(dFdy(along))+abs(dFdy(across)))-footprint);
    float tyre=1.-smoothstep(.10,.47,abs(lateral-min(.77,pitch*.29)));
-   wheelWear=tyre*(.25+.75*weathering);
+   wheelWear=tyre*(.25+.75*weathering)*frameFade;
    float seamNoise=(grain.r-.46)*.025;
    float longSeam=roadLine(abs((.5-abs(lane))*pitch+seamNoise),.018,aa);
    float transverse=roadRepeat(along+laneIndex*.13,5.1);
    float joint=roadLine(abs(transverse+seamNoise),.024,aa);
    float panel=roadHash(vec2(floor((along+laneIndex*.13+2.55)/5.1),laneIndex));
    vec3 cement=vec3(.223,.220,.201)*(.92+.18*panel+.15*age+fleck*.61);
-   cement*=1.-.49*max(joint,longSeam)*detailFade-.18*wheelWear;
-   roadColor=mix(roadColor*(1.-wheelWear*(.17+aggregate*.23)-.09*longSeam*detailFade),
+   cement*=1.-.49*max(joint,longSeam)*detailFade*frameFade-.18*wheelWear;
+   roadColor=mix(roadColor*(1.-wheelWear*(.17+aggregate*.23)-.09*longSeam*detailFade*frameFade),
                  cement,concrete);
 
    // Whole-lane paving varies over longer runs than utility reinstatement.
@@ -136,8 +145,8 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
    float cut=roadRepeat(along,47.);
    ${deck?'roadColor*=1.-.42*roadLine(roadRepeat(along,29.),.036,aa)*detailFade;':''}
    roadColor=mix(roadColor,roadColor*(.68+.50*pave),
-    (1.-concrete)*step(.73,pave)*smoothstep(.0,.13,cut));
-   roadColor*=1.-.20*roadLine(cut,.014,aa)*step(.73,pave)*detailFade;
+    (1.-concrete)*step(.73,pave)*smoothstep(.0,.13,cut)*frameFade);
+   roadColor*=1.-.20*roadLine(cut,.014,aa)*step(.73,pave)*detailFade*frameFade;
 
    if(detailFade>.001){
     float station=floor(along/23.);
@@ -149,17 +158,26 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
     float patchWidth=min(1.18,pitch*.38)*(.48+.55*repair);
     float patchLength=1.0+5.4*repair;
     float patchEdge=max(abs(patchX)-patchLength,abs(patchY+patchX*.029)-patchWidth)+torn;
-    float patchFace=(1.-smoothstep(-aa,aa,patchEdge))*step(busy,repair)*detailFade;
-    float bitumen=roadLine(abs(patchEdge),.048,aa)*step(busy,repair)*detailFade;
+    float patchFace=(1.-smoothstep(-aa,aa,patchEdge))*step(busy,repair)*detailFade*frameFade;
+    float bitumen=roadLine(abs(patchEdge),.048,aa)*step(busy,repair)*detailFade*frameFade;
     vec3 reinstated=mix(roadColor*.66,roadColor*1.42,step(.85,repair)*(1.-concrete));
     roadColor=mix(roadColor,reinstated,patchFace*.82);
     roadColor*=1.-bitumen*.32;
 
-    ${deck?'':`
-    float coverCell=floor(along/18.);
-    float coverSeed=roadHash(vec2(coverCell+72.,laneIndex));
-    if(coverSeed>.66){
-     vec2 cover=vec2(mod(along,18.)-(2.+coverSeed*14.),lane*pitch+(coverSeed-.80)*1.6);
+   }
+  }
+  ${deck?'':`
+    ${layout?`
+    roadColor=mix(vec3(.080,.082,.088)*mottling,roadColor,continuity);
+    wheelWear*=continuity;
+    `:''}
+    // The lid is rigid in world space even when its road changes at a junction.
+    vec2 coverCell=floor(pos/5.5);
+    float aa=clamp(footprint*.46,.006,.19);
+    float coverSeed=roadHash(coverCell+vec2(72.,19.));
+    if(coverSeed>.80 && detailFade>.001){
+     vec2 origin=5.5*coverCell+vec2(1.+3.5*coverSeed,1.+3.5*roadHash(coverCell));
+     vec2 cover=pos-origin;
      float roundCover=step(.82,coverSeed);
      float edge=mix(max(abs(cover.x)*.81,abs(cover.y)),length(cover),roundCover)-.325;
      float lid=1.-smoothstep(-aa,aa,edge);
@@ -169,11 +187,12 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
      vec3 iron=vec3(.043,.044,.042)*(.64+.65*grain.g+.50*pattern);
      roadColor=mix(roadColor,iron,lid*detailFade);
      roadColor*=1.-rim*.33*detailFade;
-    }`}
-   }
-  }
+    }
+  `}
   ${deck?`
-  float streetType=floor(roadLocal.w*.5);
+  // Packed as 2 * type + rise (0..1). Mid-gap thresholds keep interpolation
+  // roundoff on flat landings from flipping pixels to the previous surface.
+  float streetType=floor(roadLocal.w*.5+.25);
   vec3 streetColor=vec3(.080,.082,.088);
   if(streetType==1.)streetColor=vec3(.057,.061,.066);
   if(streetType==2.)streetColor=vec3(.104,.102,.099);
@@ -225,8 +244,22 @@ export function roadSurface(material,{layout,x,z,deck=false}={}){
  `,options)
 }
 
-export function wornPaint(material){
- install(material,'worn-road-paint',`
+export function wornPaint(material,survey=false){
+ const stripe=survey?{
+  vertex:'attribute float stripeDistance; varying float boxDistance;\n',
+  assignment:'\nboxDistance=stripeDistance;',
+  fragment:'varying float boxDistance;\n'
+ }:{}
+ install(material,survey?'surveyed-road-paint':'worn-road-paint',`
+  ${survey?`
+  // The clipped triangles still carry signed metres from the source
+  // stripe. Integrate coverage even if the pixel centre misses the line.
+  float radius=clamp(fwidth(boxDistance)*.5,.001,.46);
+  float distanceToLine=abs(boxDistance);
+  float widthInPixel=min(.16,distanceToLine+radius)-max(-.16,distanceToLine-radius);
+  if(widthInPixel<=.0)discard;
+  diffuseColor.rgb=mix(vec3(.08,.082,.088),diffuseColor.rgb,clamp(widthInPixel/(2.*radius),0.,1.));
+  `:''}
   vec2 pos=roadPosition.xz;
   vec4 grit=texture2D(roadGrain,pos*1.45);
   float coverage=texture2D(roadGrain,pos*.46+vec2(.31,.73)).r;
@@ -237,7 +270,7 @@ export function wornPaint(material){
   diffuseColor.rgb*=max(.50,.93+grit.g*.13-paintWear*.36-chip*.27)
     *mix(.98,.77,roadWetness);
   if(chip>.68 && fading>.43)discard;
- `)
+ `,stripe)
 }
 
 export function roadFurniture(material){

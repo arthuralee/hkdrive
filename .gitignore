@@ -3,3 +3,4 @@ hk.pbf
 raw.json
 features.json
 __pycache__/
+/dist/

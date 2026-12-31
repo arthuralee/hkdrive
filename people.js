@@ -37,7 +37,116 @@ function index(items, bounds) {
   return cells;
 }
 
-export function pedestrians(scene, data) {
+function walkableGrade(x, z, dx, dz) {
+  const left = terrain(x - dz * .42, z + dx * .42);
+  const right = terrain(x + dz * .42, z - dx * .42);
+  const front = terrain(x + dx * .45, z + dz * .45);
+  const back = terrain(x - dx * .45, z - dz * .45);
+  return Math.abs(left - right) <= .22 && Math.abs(front - back) <= .36;
+}
+
+const fixtureBounds = new WeakMap();
+
+// The marking ranges identify the rendered pieces of each fixture.
+// Cache their footprint at body height so only live, nearby pieces are tested.
+function meshFootprints(mesh) {
+  const cached = fixtureBounds.get(mesh);
+  if (cached) return cached;
+  const positions = mesh.geometry.attributes.position;
+  const point = new T.Vector3();
+  const bounds = new Map();
+  mesh.updateWorldMatrix(true, false);
+  for (const {item, first, last} of mesh.userData.fragile) {
+    if (item.broken) continue;
+    let f = bounds.get(item);
+    if (!f) {
+      f = {item,left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity};
+      bounds.set(item, f);
+    }
+    for (let i = first; i < last; i++) {
+      point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld);
+      if (point.y > item.y + 1.95 || point.y < item.y - 1) continue;
+      f.left = Math.min(f.left, point.x); f.right = Math.max(f.right, point.x);
+      f.top = Math.min(f.top, point.z); f.bottom = Math.max(f.bottom, point.z);
+    }
+  }
+  const result = [...bounds.values()].filter(f => f.left <= f.right);
+  fixtureBounds.set(mesh, result);
+  return result;
+}
+
+function pedestrianObstacles(scene, x, z) {
+  const footprints = [], rails = [];
+  scene.traverseVisible(mesh => {
+    for (const rail of mesh.userData.pedestrianRails || []) {
+      if (Math.hypot(rail.x - x, rail.z - z) < REACH + 16) rails.push(rail);
+    }
+    const ranges = mesh.userData.fragile;
+    if (!ranges?.length || mesh.isInstancedMesh) return;
+    const nearby = item => !item.broken && Math.hypot(item.x - x, item.z - z) < REACH + 16;
+    if (!fixtureBounds.has(mesh) && !ranges.some(({item}) => nearby(item))) return;
+    for (const f of meshFootprints(mesh)) {
+      if (nearby(f.item)) footprints.push(f);
+    }
+  });
+  const cells = index(footprints, f => [f.left-.38,f.top-.38,f.right+.38,f.bottom+.38]);
+  const railCells = index(rails, ({x,z,dx,dz,halfSpan}) => {
+    const width = Math.abs(dx) * halfSpan + .42, depth = Math.abs(dz) * halfSpan + .42;
+    return [x-width,z-depth,x+width,z+depth];
+  });
+  return (x, z) => {
+    const key = Math.floor(x / CELL) + ':' + Math.floor(z / CELL);
+    return (cells.get(key) || []).some(f =>
+      !f.item.broken && Math.hypot(x - Math.max(f.left, Math.min(f.right, x)),
+        z - Math.max(f.top, Math.min(f.bottom, z))) < .38) ||
+      (railCells.get(key) || []).some(rail => {
+        const sx = x - rail.x, sz = z - rail.z;
+        const along = Math.max(-rail.halfSpan, Math.min(rail.halfSpan, sx * rail.dx + sz * rail.dz));
+        return Math.hypot(sx - along * rail.dx, sz - along * rail.dz) < .42;
+      });
+  };
+}
+
+function clearWalk(route, blocked) {
+  const {x,z,dx,dz,reach} = route;
+  const count = Math.max(2, Math.ceil(2 * reach / .55));
+  let first = -1, start = 0, length = 0;
+  for (let i = 0; i <= count + 1; i++) {
+    const t = reach * (2 * i / count - 1);
+    if (i <= count && walkableGrade(x + dx*t,z + dz*t,dx,dz) && !blocked(x + dx*t,z + dz*t)) {
+      if (first < 0) first = i;
+      continue;
+    }
+    if (first >= 0 && i - 1 - first > length) {
+      start = first;
+      length = i - 1 - first;
+    }
+    first = -1;
+  }
+  const span = reach * length / count;
+  if (span < .6) return null;
+  if (length === count) return route;
+  const mid = reach * ((2 * start + length) / count - 1);
+  return {...route,x:x+dx*mid,z:z+dz*mid,reach:span};
+}
+
+export function pedestrians(scene, data, net) {
+  // The road corridor is the only surfaced route at these hillsides.
+  // The imported map also carries uphill trails through the broad verge.
+  const vergeRoads = /^(?:Tai Tam|Stanley Gap) Road$/;
+  function besidePavement(x, z) {
+    if (!net || x < 3500 || x > 6200 || z < 7400 || z > 9700) return true;
+    let closest, gap = Infinity;
+    for (const e of net.around(x, z)) {
+      if (e.r.tunnel || e.r.deck) continue;
+      const along = Math.max(0, Math.min(e.len, (x - e.a.x) * e.dx + (z - e.a.z) * e.dz));
+      const distance = Math.hypot(x - e.a.x - e.dx * along, z - e.a.z - e.dz * along) - e.r.w / 2;
+      if (distance >= gap) continue;
+      closest = e;
+      gap = distance;
+    }
+    return !closest || !vergeRoads.test(closest.r.en) || gap <= 9;
+  }
   let seed = 201347;
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const pick = palette => palette[Math.floor(random() * palette.length)];
@@ -112,6 +221,7 @@ export function pedestrians(scene, data) {
 
   const figure = new T.Object3D(), part = new T.Object3D();
   const matrix = new T.Matrix4(), color = new T.Color();
+  let blocked = () => false;
   let active = [], lastX = Infinity, lastZ = Infinity, lastZone, cursor = 0;
   function ellipse(x, y, z, sx, sy, sz, tint, bend = 0) {
     part.position.set(x, y, z);
@@ -150,6 +260,7 @@ export function pedestrians(scene, data) {
       if(Math.abs(offset)>nearest.reach)continue
       const x=nearest.x+dx*offset,z=nearest.z+dz*offset
       const pilotZone = i === queueSize ? stopZone : undefined;
+      if (blocked(x, z) || !walkableGrade(x, z, dx, dz)) continue;
       if (pilotZone && streetZone(x, z) !== pilotZone) continue;
       waiting.push({...appearance(),phase:random()*40,x,z,dx,dz,waiting:true,pilotZone})
     }
@@ -158,13 +269,17 @@ export function pedestrians(scene, data) {
   }
 
   function refresh(x, z, zone) {
+    const obstacles = pedestrianObstacles(scene, x, z);
+    blocked = (x, z) => !besidePavement(x, z) || obstacles(x, z);
     const choices = [];
     const nearbyStops = [];
     for (let i = Math.floor((x - REACH) / CELL); i <= Math.floor((x + REACH) / CELL); i++) {
       for (let j = Math.floor((z - REACH) / CELL); j <= Math.floor((z + REACH) / CELL); j++) {
         for (const route of nearby.get(i + ':' + j) ?? []) {
           const d = (route.x - x) ** 2 + (route.z - z) ** 2;
-          if (d < REACH ** 2) choices.push({ route, d });
+          if (d >= REACH ** 2) continue;
+          const walk = clearWalk(route, blocked);
+          if (walk) choices.push({ route: walk, d });
         }
         for (const stop of stops.get(i + ':' + j) ?? []) {
           const d = (stop.x - x) ** 2 + (stop.z - z) ** 2;
@@ -181,7 +296,9 @@ export function pedestrians(scene, data) {
         for (const person of route.pilot ?? []) {
           if (person.zone !== zone) continue;
           const d = (person.x - x) ** 2 + (person.z - z) ** 2;
-          if (d < REACH ** 2) local.push({ person, route, d });
+          if (d >= REACH ** 2) continue;
+          const walk = clearWalk(person, blocked);
+          if (walk) local.push({ person: walk, route, d });
         }
       }
       local.sort((a, b) => a.d - b.d);
@@ -219,6 +336,7 @@ export function pedestrians(scene, data) {
       lastZ = z;
     }
     cursor = 0;
+    let shadowCount = 0;
     for (let i = 0; i < active.length; i++) {
       const r = active[i];
       const stride = r.waiting ? 0 : (time * r.pace + r.phase) % (r.reach * 4);
@@ -230,10 +348,12 @@ export function pedestrians(scene, data) {
       const swing = walking ? Math.sin(step) : 0;
       const bob = -0.008 + Math.abs(swing) * 0.026;
       const px = r.x + r.dx * offset, pz = r.z + r.dz * offset;
+      if (blocked(px, pz)) continue;
       const elevation = terrain(px,pz) + (r.span ? GROUND*Math.max(0,1-Math.min(progress,1-progress)*17) : GROUND);
       figure.position.set(px, elevation + bob, pz);
       const idleTurn = Math.sin(time * .85 + r.phase) * .27;
-      figure.rotation.y = Math.atan2(r.dx, r.dz) + (r.waiting ? Math.PI / 2 + idleTurn : (forward ? 0 : Math.PI) + (walking ? 0 : idleTurn));
+      const yaw = Math.atan2(r.dx, r.dz) + (r.waiting ? Math.PI / 2 + idleTurn : (forward ? 0 : Math.PI) + (walking ? 0 : idleTurn));
+      figure.rotation.y = yaw;
       figure.scale.set(r.size * r.build, r.size, r.size);
       figure.updateMatrix();
 
@@ -248,7 +368,12 @@ export function pedestrians(scene, data) {
         const [knee, kneeZ] = bone(side * 0.085, 0.965, 0, 0.415, 0.074, r.pants, wave * 0.52);
         const lift = Math.max(0, wave);
         const [ankle, ankleZ] = bone(side * 0.085, knee, kneeZ, 0.442, 0.054, r.pants, wave * 0.37 + lift * 0.47);
-        ellipse(side * 0.085, Math.max(0.047, ankle - 0.053), ankleZ + 0.052, 0.056, 0.048, 0.117, r.shoes, wave * 0.15);
+        const shoeX = side * .085 * r.size * r.build;
+        const shoeZ = (ankleZ + .052) * r.size;
+        const grade = terrain(px + Math.cos(yaw)*shoeX + Math.sin(yaw)*shoeZ,
+          pz - Math.sin(yaw)*shoeX + Math.cos(yaw)*shoeZ) - terrain(px,pz);
+        ellipse(side * .085, Math.max(.047, ankle - .062) + grade/r.size - bob/r.size,
+          ankleZ + .052, .056, .048, .117, r.shoes, wave * .15);
         const [elbow, elbowZ] = bone(side * 0.205, 1.417, 0, 0.251, 0.057, r.shirt, -wave * 0.47);
         const [wrist, wristZ] = bone(side * 0.22, elbow, elbowZ, 0.249, 0.041, r.sleeves ? r.shirt : r.skin, -wave * 0.41 - 0.17);
         ellipse(side * 0.221, wrist - 0.024, wristZ, 0.038, 0.052, 0.034, r.skin, -wave * 0.34);
@@ -262,10 +387,10 @@ export function pedestrians(scene, data) {
       part.scale.set(0.35, 0.26, 1);
       part.rotation.set(-Math.PI / 2, 0, 0);
       part.updateMatrix();
-      shadows.setMatrixAt(i, part.matrix);
+      shadows.setMatrixAt(shadowCount++, part.matrix);
     }
     bodies.count = cursor;
-    shadows.count = active.length;
+    shadows.count = shadowCount;
     bodies.instanceMatrix.needsUpdate = shadows.instanceMatrix.needsUpdate = true;
     if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
   };

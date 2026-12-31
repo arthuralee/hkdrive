@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {height} from './elevation.js'
+import {height,regionalTerrainBounds} from './elevation.js'
 import {wetness} from './weather.js'
 import {mottling} from './terrain-color.js'
 
@@ -30,51 +30,76 @@ export function terrainGrass(){
  return map
 }
 
-// The street map labels all land outside roads and parks as pavement.
-// Keep paving around road edges and buildings, then blend into vegetation.
-export function hills(data,material,grass){
- const w=1521,h=1401,cover=new Uint8Array(w*h)
+function coverTexture(data,{minX,maxX,minZ,maxZ},step){
+ const w=1+Math.ceil((maxX-minX)/step),h=1+Math.ceil((maxZ-minZ)/step)
+ const cover=new Uint8Array(w*h)
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const y=height(i*10-5800,j*10-3000)
+  const y=height(i*step+minX,j*step+minZ)
   cover[j*w+i]=Math.max(0,Math.min(255,(y-12)*8))
  }
  for(const {p} of data.buildings){
   let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
   for(const [x,z] of p){
-   const i=(x+5800)/10,j=(z+3000)/10
+   const i=(x-minX)/step,j=(z-minZ)/step
    l=Math.min(l,i);r=Math.max(r,i);t=Math.min(t,j);b=Math.max(b,j)
   }
   if(r<0||b<0||l>=w||t>=h)continue
-  const left=Math.max(0,Math.floor(l)),right=Math.min(w,Math.ceil(r)+1)
-  for(let j=Math.max(0,Math.floor(t));j<Math.min(h,Math.ceil(b)+1);j++){
-   cover.fill(0,j*w+left,j*w+right)
+  for(let j=Math.max(0,Math.ceil(t));j<Math.min(h,Math.ceil(b));j++){
+   const intersections=[]
+   let [a,c]=p.at(-1)
+   const z=j*step+minZ
+   for(const [x,y] of p){
+    if((c>z)!==(y>z))intersections.push((a+(z-c)*(x-a)/(y-c)-minX)/step)
+    a=x;c=y
+   }
+   intersections.sort((a,b)=>a-b)
+   for(let k=1;k<intersections.length;k+=2){
+    const left=Math.max(0,Math.ceil(intersections[k-1]))
+    const right=Math.min(w,Math.ceil(intersections[k]))
+    if(left<right)cover.fill(0,j*w+left,j*w+right)
+   }
   }
  }
+ const edge=step*2.4,offset=step===10?1.5:6,fade=step===10?38:24
  for(const r of data.roads){
-  if(r.tunnel||r.covered)continue
+  if(r.tunnel||r.covered||r.deck&&!r.ramp)continue
   let [x,z]=r.p[0]
   for(const [X,Z] of r.p.slice(1)){
-   if(Math.max(x,X)<-5890||Math.min(x,X)>9490||Math.max(z,Z)<-3090||Math.min(z,Z)>11090){
+   if(Math.max(x,X)<minX-edge||Math.min(x,X)>maxX+edge||Math.max(z,Z)<minZ-edge||Math.min(z,Z)>maxZ+edge){
     x=X;z=Z
     continue
    }
-   const n=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/5))
+   const n=Math.max(1,Math.ceil(Math.hypot(X-x,Z-z)/(step*.5)))
    for(let a=0;a<=n;a++){
-    const u=(x+(X-x)*a/n+5800)/10,v=(z+(Z-z)*a/n+3000)/10
+    const u=(x+(X-x)*a/n-minX)/step,v=(z+(Z-z)*a/n-minZ)/step
     for(let j=Math.max(0,Math.floor(v)-2);j<h&&j<=v+3;j++)
     for(let i=Math.max(0,Math.floor(u)-2);i<w&&i<=u+3;i++){
-     const d=Math.hypot(i-u,j-v)*10-r.w/2
-     cover[j*w+i]=Math.min(cover[j*w+i],Math.max(0,(d-1.5)*38))
+     const d=Math.hypot(i-u,j-v)*step-r.w/2
+     cover[j*w+i]=Math.min(cover[j*w+i],Math.max(0,(d-offset)*fade))
     }
    }
    x=X;z=Z
   }
  }
+ const map=new T.DataTexture(cover,w,h,T.RedFormat)
+ map.magFilter=map.minFilter=T.LinearFilter
+ map.needsUpdate=true
+ return map
+}
+
+// The street map labels all land outside roads and parks as pavement.
+// Keep paving around road edges and buildings, then blend into vegetation.
+export function hills(data,material,grass){
+ const texture=coverTexture(data,{minX:-5800,maxX:9400,minZ:-3000,maxZ:11000},10)
+ const regional=regionalTerrainBounds,regionalStep=40
+ const farCover=coverTexture(data,regional,regionalStep)
+ const farOrigin=new T.Vector2(regional.minX-regionalStep*.5,regional.minZ-regionalStep*.5)
+ const farExtent=new T.Vector2(farCover.image.width*regionalStep,farCover.image.height*regionalStep)
  // On the Peak the 10 m mask spreads paving across entire road cuts.
  // Build the bank margins at 1 m and leave clear strips beside roads.
  const width=2048,depth=1536,edge=new Uint8Array(width*depth)
  for(const r of data.roads){
-  if(r.tunnel||r.covered)continue
+  if(r.tunnel||r.covered||r.deck&&!r.ramp)continue
   const spine=(r.en==='Peak Road'||r.en==='Magazine Gap Road')&&r.kind==='secondary'
   const radius=Math.ceil(r.w/2+5)
   for(let l=1;l<r.p.length;l++){
@@ -114,21 +139,33 @@ export function hills(data,material,grass){
  }
  const banks=new T.DataTexture(verge,width,depth,T.RGFormat)
  banks.magFilter=banks.minFilter=T.LinearFilter;banks.needsUpdate=true
- const texture=new T.DataTexture(cover,w,h,T.RedFormat)
- texture.magFilter=texture.minFilter=T.LinearFilter
- texture.needsUpdate=true
  material.onBeforeCompile=shader=>{
   shader.uniforms.banks={value:banks}
   shader.uniforms.terrainWetness=wetness
   shader.uniforms.bankCover={value:texture}
+  shader.uniforms.regionalCover={value:farCover}
+  shader.uniforms.coverOrigin={value:farOrigin}
+  shader.uniforms.coverExtent={value:farExtent}
   shader.uniforms.grass={value:grass}
-  shader.fragmentShader='uniform sampler2D grass; uniform sampler2D bankCover; uniform sampler2D banks; uniform float terrainWetness;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+  shader.fragmentShader='uniform sampler2D grass; uniform sampler2D bankCover; uniform sampler2D regionalCover; uniform vec2 coverOrigin; uniform vec2 coverExtent; uniform sampler2D banks; uniform float terrainWetness;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
    #include <map_fragment>
    vec2 grid=(vMapUv*.5+vec2(580.5,300.5))/vec2(1521.,1401.);
+   vec2 region=(vMapUv*5.-coverOrigin)/coverExtent;
    float amount=0.;
-   if(all(greaterThanEqual(grid,vec2(0.)))&&all(lessThanEqual(grid,vec2(1.)))){
-     amount=smoothstep(.14,.85,texture2D(bankCover,grid).r);
+   if(all(greaterThanEqual(region,vec2(0.)))&&all(lessThanEqual(region,vec2(1.)))){
+     amount=smoothstep(.14,.85,texture2D(regionalCover,region).r);
    }
+   if(all(greaterThanEqual(grid,vec2(0.)))&&all(lessThanEqual(grid,vec2(1.)))){
+     float border=min(min(grid.x,1.-grid.x),min(grid.y,1.-grid.y));
+     float local=smoothstep(.14,.85,texture2D(bankCover,grid).r);
+     amount=mix(amount,local,smoothstep(0.,.008,border));
+   }
+   // Use the same smoothed bank normals as lighting so triangulation
+   // does not cut hard-edged patches of paving through the hillside.
+   vec3 terrainNormal=normalize(vNormal);
+   float elevation=(cameraPosition.y-(transpose(mat3(viewMatrix))*vViewPosition).y);
+   float steepness=1.-abs(dot(terrainNormal,viewMatrix[1].xyz));
+   amount=max(amount,smoothstep(.055,.19,steepness)*smoothstep(4.,16.,elevation)*.97);
    vec2 shoulder=(vMapUv*5.+vec2(2200.5,-3799.5))/vec2(2048.,1536.);
    vec2 bank=vec2(0.);
    if(all(greaterThan(shoulder,vec2(0.)))&&all(lessThan(shoulder,vec2(1.)))){
@@ -156,5 +193,5 @@ export function hills(data,material,grass){
    diffuseColor.rgb*=mix(1.,.80,terrainWetness);
   `)
  }
- material.customProgramCacheKey=()=>'vegetated-terrain-and-cut-slopes'
+ material.customProgramCacheKey=()=>'vegetated-terrain-and-regional-cut-slopes'
 }

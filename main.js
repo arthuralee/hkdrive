@@ -19,13 +19,13 @@ import {roadPose} from './grade.js'
 import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
 import {findSight} from './sights.js'
-import {comparisonViews,compare} from './comparisons.js'
+import {comparisonViews} from './comparisons.js'
 import {drivingMap} from './stream-map.js'
 import {photosReady,nearbyPhotos} from './photo-fronts.js'
 import {cityViews,junctionViews} from './city-views.js'
 import {atmosphere} from './weather.js'
 import {journeys,itinerary} from './journeys.js'
-import {review,parkBanyans} from './review.js'
+import {parkBanyans} from './photo-roads.js'
 import {tunnelStarts} from './tunnel-starts.js'
 import {advance,cornerThrottle,frontWheelAngle} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
@@ -67,7 +67,7 @@ const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
 async function main(){
  const mobile=compact
  const query=new URLSearchParams(location.search)
- const retry=!query.has('review')&&beginBoot()
+ const retry=!roadMode&&beginBoot()
  const safe=retry||query.get('safe')==='1'
  if(mobile)addEventListener('pagehide',endBoot)
  let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:!mobile&&!safe,powerPreference:mobile?'default':'high-performance',alpha:false})
@@ -156,7 +156,7 @@ async function main(){
   if(ready){$('cover').hidden=true;endBoot();syncAudio()}
  })
  let data,core,areas
- if(query.has('review')){
+ if(roadMode){
   // Comparison cameras jump between districts synchronously.
   const [res,dem]=await Promise.all(['kowloon.bin','terrain.bin'].map(url=>fetch(url)))
   if(!res.ok||!dem.ok)throw Error('Map download failed. Reload to try again.')
@@ -183,14 +183,17 @@ async function main(){
  }
  const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
- const views={...cityViews(net),...comparisonViews(net)},viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===query.get('view'))
+ const viewKey=query.get('view')
+ let viewStart
+ if(viewKey){
+  const views={...cityViews(net),...comparisonViews(net)}
+  viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===viewKey)
+ }
  data.storePilot=!safe && query.get('shops')!=='0' && query.get('pilot')!=='0'
  core.storePilot=data.storePilot
  const retail=unpackRetail(data,data.storePilot)
  delete data.retail;delete core.retail
- if(!roadMode&&query.has('review')||query.get('view')?.startsWith('j')){
-  views.junctions=junctionViews(net,retail.coverage)
- }
+ if(viewKey?.startsWith('j'))viewStart=junctionViews(net,retail.coverage).find(p=>p.key===viewKey)
  const weather=atmosphere(scene)
  let scenic=null
  function lighting(time){
@@ -217,11 +220,10 @@ async function main(){
  const cameraStops=stops.concat(survey)
  const drivePhoto=survey.find(s=>s.profile.id===query.get('region-road'))
  const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
- const compareMode=['fronts','landings'].includes(query.get('review'))?query.get('review'):null
  const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
- const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||(compareMode&&views[compareMode][0])||views.junctions?.find(p=>p.key===query.get("view"))||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
+ const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
   findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
-  (!query.has('review')&&!query.has('to')&&randomStart(net))||locate(net,places[0])
+  (!roadMode&&!query.has('to')&&randomStart(net))||locate(net,places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
   const {name,x,z}=spawn.poi
   const h={'Hong Kong Observation Wheel':60,'Hong Kong Space Museum':24,'Kowloon Mosque':32,'International Commerce Centre':484,'M+':94,'Peak Tower':40,'Western Market':24}[name]
@@ -235,8 +237,8 @@ async function main(){
  const tunnel=crossing(scene,data,net)
  await step('Mapping Hong Kong…')
  const fullSurvey=query.get('pilot')==='survey'
- const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')&&(!query.has('review')||roadMode)))
- const lite=mobile&&!safe&&!query.has('pilot')&&(!query.has('review')||roadMode)
+ const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')))
+ const lite=mobile&&!safe&&!query.has('pilot')
  const detailed=pilot||lite
  const scenery=$('scenery')
  scenery.textContent=safe?'Reduced graphics · restart':pilot?'Street detail · high':lite?'Street detail · compact':'Street detail · off'
@@ -260,10 +262,10 @@ async function main(){
   surveyModels.update(spawn.x,spawn.z)
  }
  const pilotLighting=detailed?createPilotLighting(data.buildings,data.storePilot?retail:null,data.roads):null
- const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy)
+ const sky=environment(scene,world,{...data,buildings:data.buildings.filter(b=>!omitted.has(b))},pilotLighting),ground=surface(world,data,net,pilotLighting),green=foliage(world,data.canopy,net)
  await localGround
  ground(spawn.x,spawn.z);green(spawn.x,spawn.z)
- const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile}):null
+ const paint=detailed?trafficPilot(world,data,net,!fullSurvey,{compact:mobile,surfaceHeight:median.heightAt}):null
  paint?.(spawn.x,spawn.z)
  await step('Painting lanes and crossings…')
  const streets=streetTiles(world,data,median)
@@ -275,13 +277,13 @@ async function main(){
  const streetscapes=[kowloonDetails,ruralDetails,westDetails].map(create=>create(world,net,data))
  viaducts(spawn.x,spawn.z);regionalSpans(spawn.x,spawn.z);canopy(spawn.x,spawn.z);lrt(spawn.x,spawn.z)
  const tram=trams(world,core,net)
- const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)},pilotLighting?.addFootbridge)
+ const streetLife=junctions(world,{...core,bridges:islandFootbridges(data.bridges)},pilotLighting?.addFootbridge,net)
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
  const clearance=buildingClearance(data.roads,net)
  const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:pilot})
  const streamed=pilot&&!fullSurvey?surveyStream({world,city,net,clearance,buildings:data.buildings,compact:mobile,
-  live:!query.has('review')&&query.get('stream')!=='0',
+  live:!roadMode&&query.get('stream')!=='0',
   changed(a){
    renderer.shadowMap.needsUpdate=true
    // A distant facade swap cannot affect the 35 m contact neighbourhood.
@@ -311,7 +313,7 @@ async function main(){
  await step('Starting traffic…')
  const contact=contactWorld(scene,hero,median,{onStrike:strike,exterior:world})
  auto=autopilot(net,player,tell,q=>contact.blocked({spec:player.spec,e:q.e},q.x,q.z,q.ang,!!q.e.r.tunnel))
- const trafficSim=traffic(scene,net,player,median,contact,data.busStops),walk=pedestrians(world,data)
+ const trafficSim=traffic(scene,net,player,median,contact,data.busStops),walk=pedestrians(world,data,net)
  const slider=$('traffic')
  let savedTraffic
  try{savedTraffic=localStorage.getItem('hk-traffic')}catch{}
@@ -574,7 +576,7 @@ async function main(){
   stream(p.x,p.z,sim,dt,frameStart)
   streamed?.update(p.x,p.z)
   meter?.mark()
-  if(!scenic||!query.has('review')){
+  if(!scenic||!roadMode){
    contact.refresh(p.x,p.z,under,refreshContact,p.e,1.25);refreshContact=false
   }
   meter?.mark()
@@ -642,7 +644,7 @@ async function main(){
   requestAnimationFrame(frame)
  }
  await photosReady(areas?spawn:null)
- if(query.has('review')){
+ if(roadMode){
   removeEventListener('resize',resize)
   renderer.setPixelRatio(1);renderer.setSize(480,270,false)
   camera.aspect=16/9;camera.updateProjectionMatrix()
@@ -654,7 +656,7 @@ async function main(){
    }
    warp(p);render(0);return renderer.domElement
   }
-  if(roadMode){
+  {
    // Use the same active world and renderer as driving. Complete streamed
    // tiles first so the result is independent of scroll speed and order.
    await paint?.settled().catch(()=>{})
@@ -670,8 +672,6 @@ async function main(){
     return capture({...stop,view},size)
    })
   }
-  if(compareMode)return compare(views[compareMode],capture,compareMode==='landings')
-  return review(net,capture,stops,query.get('review'),views)
  }
  await step('Starting engine…');ready=true;if(!lost){render(0);$('cover').hidden=true;endBoot();if(retry)tell('Reduced graphics after an interrupted start')}previous=performance.now();requestAnimationFrame(frame)
  if(query.has('tunnels')){ui.open();$('tunnelTab').click()}

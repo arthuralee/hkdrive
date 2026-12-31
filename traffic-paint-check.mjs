@@ -6,7 +6,20 @@ import {aberdeenAlignment} from './aberdeen.js';
 import {height, setTerrain} from './elevation.js';
 import {network} from './net.js';
 import {regionalMap} from './regions.js';
-import {trafficPilot} from './traffic-pilot.js';
+import {fitSurveyArrow, trafficPilot} from './traffic-pilot.js';
+
+const arrowRoad = {w:9.92,lanes:3,one:true};
+const eastbound = {r:arrowRoad,dx:1,dz:0,a:{x:0,z:0},len:50};
+const mockNet = {
+  around: () => [eastbound],
+  nearest: (x,z,_angle,_filter,list) => list.length && {e:eastbound,t:x,x,z:0,d:Math.abs(z)},
+};
+const surveyArrow = [[18,.027,-2.2],[22,.027,-1.66],[18,.027,-1.12]];
+const fitted = fitSurveyArrow(surveyArrow,mockNet,[1,0]);
+assert(fitted.every(([x,y,z],i) => Math.abs(x-surveyArrow[i][0])<.001 && y===.027 && z < -9.92/6-.18));
+assert.equal(fitSurveyArrow(surveyArrow,mockNet,[-1,0]),undefined);
+assert.equal(fitSurveyArrow(surveyArrow,mockNet,[1,0],()=>true),undefined);
+
 
 const bytes = readFileSync('traffic-paint.bin');
 const baseline = JSON.parse(readFileSync('traffic-pilot-data.json'));

@@ -113,14 +113,15 @@ export function deckWalk(r,i,at,quad){
  for(const side of magazine?[-1,1]:[-1]){
   const p=(t,s,h)=>at(t,side*(r.w/2+.34+s),h)
   const far=magazine?1.42:1.26
-  function face(a,h,b,k,color,f=0,g=1){
-   quad(6,p(f,a,h),p(f,b,k),p(g,b,k),p(g,a,h),color)
+  function face(a,h,b,k,color,f=0,g=1,part=6){
+   quad(part,p(f,a,h),p(f,b,k),p(g,b,k),p(g,a,h),color)
   }
+  face(-.035,-.38,-.035,.12,0x89857b)
   face(-.035,.12,far,.12,0xbab6ad)
   face(far,.12,far,-.25,0x9f9a8e)
   face(far,-.25,-.035,-.38,0x8a877f)
   for(const t of [0,1])quad(6,p(t,-.035,.12),p(t,far,.12),p(t,far,-.25),p(t,-.035,-.38),0xa29f95)
-  for(const h of [.46,.79,1.11])face(far,h,far,h+.06,0x53645f)
-  for(let j=0;j<count;j++)face(far,.12,far,1.17,0x55625f,j/count,(j+.05)/count)
+  for(const h of [.46,.79,1.11])face(far,h,far,h+.06,0x53645f,0,1,2)
+  for(let j=0;j<count;j++)face(far,.12,far,1.17,0x55625f,j/count,(j+.05)/count,2)
  }
 }

@@ -1,7 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 const data={}
 for(const name of ['slab','terrain','rails','tubes','buildings','cheung','support','barrier']){
- data[name]=JSON.parse(readFileSync('../'+name+(process.argv[2]||'25')+'.json'))
+ data[name]=JSON.parse(readFileSync('../'+name+(process.argv[2]||'24')+'.json'))
 }
 const {slab,terrain,rails,cheung,buildings,support,tubes,barrier}=data
 const total=(obj,key)=>obj.core[key]+obj.regional[key]
@@ -20,4 +20,4 @@ const summary={
  poses:total(support,'poses'),laneLength:total(support,'laneMetres'),laneCount:total(support,'directionalLanes'),
  errors:support.errors,flags:support.failures
 }
-for(const root of ['','dist/'])writeFileSync(root+'structure-results.json',JSON.stringify(summary))
+writeFileSync('../structure-results.json',JSON.stringify(summary))

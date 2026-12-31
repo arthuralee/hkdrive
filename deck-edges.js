@@ -15,7 +15,7 @@ function outline(r,net,joints){
   const at=deckSpan(r,i,section),start=section.nodes[i-1],end=section.nodes[i]
   const a=at(0,-w),b=at(0,w),c=at(1,w),d=at(1,-w)
   const xs=[a[0],b[0],c[0],d[0]],zs=[a[2],b[2],c[2],d[2]]
-  spans.set(start,{a,b,c,d,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs),
+  spans.set(start,{a,b,c,d,at,i,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs),
    start,end,landing:drapedDeck(start,end)})
  }
  roads.set(r,spans)
@@ -107,5 +107,34 @@ export function edgeState(at,other,r,s,t){
  // The asphalt inside the barrier belongs to this span. Check the seam
  // and the continuation past it to keep the parapet on the outside.
  if(other(x,y,z)&&other(x+dx*.04,y,z+dz*.04))return 'merge'
+ // Both faces of the parapet must be clear of a connecting carriageway.
+ // At a skewed merge its wheel envelope can reach the rail before the
+ // neighbouring slab overlaps the far edge of this section.
+ const [ix,iy,iz]=at(t,(r.w*.5+.06)*s)
+ if(other(ix,iy,iz)&&other((x+ix)*.5,(y+iy)*.5,(z+iz)*.5))return 'merge'
  return 'rail'
+}
+
+export function joinedRail(net,joints,r,i,at,side,t,green){
+ const node=net.nodes.get(r.p[i-1+t].join(','))
+ const legs=joints.legs.get(node)
+ if(legs?.length!==2)return false
+ const from=net.nodes.get(r.p[i-1].join(',')),to=net.nodes.get(r.p[i].join(','))
+ const next=legs.find(({e})=>e.r!==r||e.a!==from||e.b!==to)?.e
+ if(!next)return false
+ const way=next.r,sameHeight=green===(way.id===46766849||/Wong Chuk Hang|Ocean Park Road/.test(way.en))
+ if(!sameHeight)return false
+ const span=outline(way,net,joints).get(next.a)
+ if(!span||span.end!==next.b)return false
+ const end=next.a===node?0:1
+ const outside=at(t,side*(r.w*.5+.34)),inside=at(t,side*(r.w*.5+.06))
+ function matches(p,q){return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<.005}
+ for(const s of [-1,1]){
+  if(!matches(outside,span.at(end,s*(way.w*.5+.34)))||!matches(inside,span.at(end,s*(way.w*.5+.06))))continue
+  const around=net.around(node.x,node.z)
+  const adjacent=adjoiningDecks(net,joints,way,span.i,span.at,around)
+  const distance=1/(6*Math.ceil(next.len))
+  return edgeState(span.at,adjacent,way,s,end?1-distance:distance)==='rail'
+ }
+ return false
 }

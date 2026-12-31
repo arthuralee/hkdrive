@@ -1,5 +1,6 @@
 import {towers} from './towers.js'
 import * as T from 'three'
+import earcut from 'earcut'
 import {height,regionalTerrainBounds} from './elevation.js'
 import {compact} from './mobile-profile.js'
 import {forestColor} from './terrain-color.js'
@@ -26,7 +27,7 @@ function batch(tile,material,points,colors,indices){
 }
 // The DTM includes bridge surfaces above water. Mask distant terrain
 // against the shoreline so a bridge never appears to cross a ridge.
-function shoreline(polygons,x0,z0,step){
+export function shoreline(polygons,x0,z0,step){
  if(!polygons)return ()=>true
  const rows=new Map()
  for(const polygon of polygons)for(const ring of polygon){
@@ -85,33 +86,39 @@ export function horizon(world,data){
   batch(tile,land,points,colors,indices)
   points.length=colors.length=indices.length=0
   for(const {p,h} of blocks.get(key)??[]){
-   // Orient each distant mass along its longest facade.
-   let dx=1,dz=0,longest=0,prev=p.at(-1),base=0
-   for(const [x,z] of p){
-    const l=Math.hypot(x-prev[0],z-prev[1])
-    if(l>longest){longest=l;dx=(x-prev[0])/l;dz=(z-prev[1])/l}
-    prev=[x,z];base=Math.max(base,height(x,z))
+   // Retain the footprint rather than a bounding box, which would project
+   // through courtyards or angled corners when detailed façades stream in.
+   let footprint=p.filter((point,i)=>Math.hypot(point[0]-p.at(i-1)[0],point[1]-p.at(i-1)[1])>.04)
+   let area=0,base=0
+   for(let i=0;i<footprint.length;i++){
+    const [x,z]=footprint[i],[X,Z]=footprint.at(i-1)
+    area+=X*z-x*Z
+    base=Math.max(base,height(x,z))
    }
-   let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity
-   for(const [x,z] of p){
-    const u=x*dx+z*dz,v=-x*dz+z*dx
-    left=Math.min(left,u);right=Math.max(right,u);near=Math.min(near,v);far=Math.max(far,v)
-   }
-   const inset=Math.min(3,(right-left)*.075,(far-near)*.075)
-   left+=inset;right-=inset;near+=inset;far-=inset
-   c.setHex(h>100?0x78939f:0xb1aea7).multiplyScalar(.74+.23*Math.sin(left))
-   const k=points.length/3
-   for(const y of [base-24,base+h-.8]){
-    for(const [u,v] of [[left,near],[right,near],[right,far],[left,far]]){
-     points.push(u*dx-v*dz,y,v*dx+u*dz)
+   if(footprint.length<3||Math.abs(area)<1)continue
+   if(area<0)footprint.reverse()
+   footprint=footprint.map(([x,z],i)=>{
+    const [a,b]=footprint.at(i-1),[X,Z]=footprint[(i+1)%footprint.length]
+    const prev=Math.hypot(x-a,z-b),next=Math.hypot(X-x,Z-z)
+    const dx=(x-a)/prev,dz=(z-b)/prev,DeltaX=(X-x)/next,DeltaZ=(Z-z)/next
+    const amount=Math.min(.58,prev*.14,next*.14)/Math.max(.5,1+dx*DeltaX+dz*DeltaZ)
+    return [x-(dz+DeltaZ)*amount,z+(dx+DeltaX)*amount]
+   })
+   const shade=.85+.14*Math.sin(footprint[0][0])
+   c.setHex(h>100?0x78939f:0xb1aea7).multiplyScalar(shade)
+   const k=points.length/3,n=footprint.length
+   for(const y of [base-24,base+h-1.6]){
+    for(const [x,z] of footprint){
+     points.push(x,y,z)
      colors.push(c.r,c.g,c.b)
     }
    }
-   for(let a=0;a<4;a++){
-    const b=(a+1)%4
-    indices.push(k+a,k+a+4,k+b+4,k+a,k+b+4,k+b)
+   for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    indices.push(k+i,k+i+n,k+j+n,k+i,k+j+n,k+j)
    }
-   indices.push(k+4,k+7,k+6,k+4,k+6,k+5)
+   const roof=earcut(footprint.flat())
+   for(let i=0;i<roof.length;i+=3)indices.push(k+n+roof[i],k+n+roof[i+2],k+n+roof[i+1])
   }
   batch(tile,city,points,colors,indices)
   if(tile.children.length)world.add(tile)

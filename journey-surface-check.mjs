@@ -11,11 +11,19 @@ import {height,setTerrain} from './elevation.js'
 
 const ctx=new Proxy({getImageData:()=>({data:[]}),createLinearGradient:()=>ctx,createRadialGradient:()=>ctx},{get(t,k){return t[k]??(()=>{})}})
 globalThis.document={createElement:()=>({getContext:()=>ctx})}
-const data=JSON.parse(readFileSync('data.json'))
+// Use the same lane-paving chunks as the deployed game.
+const data=JSON.parse(gunzipSync(readFileSync('dist/kowloon.bin')))
 const grid=gunzipSync(readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
 const net=network(data),world=new T.Group(),decks=new T.Group()
-const ground=surface(world,data)
+// Select only pages traversed by the checks. Load each once using
+// the game renderer and keep the triangle index when the page evicts.
+const chunks=new Map(data.chunks.map(c=>[c[0]/200+c[1]*5,c]))
+let checkingRoutes=false,needed
+const ground=surface(world,{...data,chunks:[],regionalChunk(x,z){
+ const page=x/200+z*5
+ if(!checkingRoutes||page===needed)return chunks.get(page)
+}})
 carriageways(decks,data,net)
 const cells=new Map(),indexed=new WeakSet()
 const tile=10,key=(x,z)=>x+2000*z
@@ -88,17 +96,20 @@ const hungHing=data.roads.find(r=>r.id===1042098522)
 landing(hungHing,hungHing.p.slice().reverse(),45)
 console.log('Kowloon shoulders, four Cross-Harbour Tunnel landings and Hung Hing Road covered by paving')
 
-const missing=new Map()
+const missing=new Map(),loaded=new Set()
+checkingRoutes=true
 let total=0
 for(const [i] of journeys.entries()){
  const route=itinerary(net,i)
- let x0=Infinity,z0=Infinity
+
  for(let d=0;d<route.distance;d+=3){
   const {e,x,z}=route.sample(d)
   if(e.r.tunnel)continue // Bore geometry is checked by tunnel-check.mjs.
-  if(Math.hypot(x-x0,z-z0)>=90){
-   loadGround(x,z)
-   x0=x;z0=z
+  const col=Math.floor(x/200),row=Math.floor(z/200)
+  needed=col+row*1000
+  if(!loaded.has(needed)){
+   loadGround(col*200+100,row*200+100)
+   loaded.add(needed)
   }
   total++
   const y=floorFor(e)(x,z)

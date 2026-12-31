@@ -73,4 +73,4 @@ for(const {r,q,start} of ends.values()){
 assert.equal(rows.length,counts.matched)
 if(counts.closed)process.exitCode=1
 console.log(counts)
-writeFileSync('lane-results.json',JSON.stringify({counts,rows}))
+writeFileSync('../lane-results.json',JSON.stringify({counts,rows}))

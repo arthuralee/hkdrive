@@ -127,7 +127,10 @@ export function fitRamps(net) {
  for(const n of legs.keys()){
   if(n.apron>5)continue
   const h=n.base
-  if(n.design-h>2.4)continue
+  // The seam always sits on the street. Propagate the full height
+  // difference up the approach before blending the edges. Otherwise a
+  // 2.4–4.15 m mismatch is compressed into the last 3.5 metres.
+  if(n.design-h>2.4&&!n.atGrade)continue
   const t=Math.min(1,Math.max(0,(n.apron-2)/3))
   n.fitted=h+Math.max(0,n.design-h)*t*t*(3-2*t)
   if(n.fitted<n.design)lower.push(n)
@@ -146,7 +149,7 @@ export function fitRamps(net) {
  // Work back from spans with overhead clearance. Never lower one of
  // those spans to meet a proposed approach, even on a short connector.
  const fixed=[]
- for(const n of legs.keys())if(n.fitted<n.design&&n.design-n.base>=4.15){
+ for(const n of legs.keys())if(!n.atGrade&&n.fitted<n.design&&n.design-n.base>=4.15){
   n.fitted=n.design
   fixed.push(n)
  }
@@ -251,6 +254,34 @@ export function fitRamps(net) {
  }
  tonkinGrades(net,legs)
  lamTinGrades(net,legs)
+ // Later clearance corrections must not float a street junction. Keep
+ // the fitted node shared by all incident sections at the pavement.
+ for(const n of legs.keys())if(n.atGrade&&n.seam===0)n.fitted=n.base
+ // The portal at Po Lam Road North was joined to the high point of
+ // the viaduct in a single span. Spread the rise across the crossing
+ // and keep the deepest beams clear of the road underneath.
+ if(net.regionalFit){
+  const profiles=new Map([[8259,68.02],[8269,69.21],[8279,69.42],
+   [8257,69.31],[8265,70.52],[8272,71.36]])
+  for(const n of legs.keys()){
+   if(n.x<8256||n.x>8280||n.z< -1240||n.z> -1210||n.atGrade)continue
+   const y=profiles.get(Math.round(n.x))
+   if(y!=null&&legs.get(n).some(l=>l.edge.r.en==='Tseung Kwan O Tunnel Road'))n.fitted=y
+  }
+ }
+ // A restored approach may span several consecutive at-grade side
+ // streets. Suppress the isolated hump between them, and soften the
+ // short touchdown on either side without moving elevated crossings.
+ for(const [n,list] of legs){
+  if(n.atGrade||list.length!==2||n.fitted-n.base>=4.15||!list.every(l=>l.edge.r.tunnelApproach))continue
+  const [left,right]=list
+  if(left.other.atGrade&&right.other.atGrade){
+   n.fitted=n.base
+   n.apron=n.seam=0
+  }else for(const {other,edge} of list)if(other.atGrade&&edge.len>=10){
+   n.fitted=Math.max(n.base,Math.min(n.fitted,other.base+.125*edge.len))
+  }
+ }
  for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){
   for(const leg of e.rev?[e,e.rev]:[e]){
@@ -262,6 +293,15 @@ export function fitRamps(net) {
    leg.landing=drapedDeck(leg.a,leg.b)
   }
  }
+}
+
+// The deck's render offset must vanish at a flush street connection.
+// Otherwise the exposed 12 mm slab face aliases into black dots across
+// the carriageway. Keep full separation elsewhere, including crossings.
+export function wearingOffset(a,b,t){
+ const u=a.atGrade&&a.seam===0?0:1
+ const v=b.atGrade&&b.seam===0?0:1
+ return .012*((1-t)*u+t*v)
 }
 
 // Blend out crossfall over the first exposed metres rather than placing a

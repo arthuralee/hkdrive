@@ -1,4 +1,5 @@
 import {rampOpenings} from './ramp-openings.js'
+import {GRASS_LEVEL,tramFootwayClearance,walkShapesFor} from './footways.js'
 function inside(ring,x,z){
  let hit=false
  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -12,16 +13,16 @@ const cell=(x,z)=>Math.floor(x/200)+1000*Math.floor(z/200)
 
 // Heights match the three surface meshes. Route membership never controls clearance.
 export function medianSurface(net,data){
- const openings=rampOpenings(data)
- const tiles=new Map(data.chunks.map(([x,z,walk,road,grass])=>[cell(x,z),{walk,road,grass}]))
+ const openings=rampOpenings(data),tram=tramFootwayClearance(data.tracks)
+ const tiles=new Map(data.chunks.map(walkShapesFor).map(([x,z,walk,road,grass])=>[cell(x,z),{walk,road,grass}]))
  function heightAt(x,z){
-  const local=data.regionalChunk?.(x,z)
+  const chunk=data.regionalChunk?.(x,z),local=chunk&&walkShapesFor(chunk)
   const tile=local?{walk:local[2],road:local[3],grass:local[4]}:tiles.get(cell(x,z))
   if(!tile)return null
   if(openings?.contains(x,z))return 0
   if(tile.road.some(p=>inPolygon(p,x,z)))return 0
-  if(tile.grass.some(p=>inPolygon(p,x,z)))return .145
-  return tile.walk.some(p=>inPolygon(p,x,z))?.135:null
+  if(tile.grass.some(p=>inPolygon(p,x,z)))return GRASS_LEVEL
+  return tile.walk.some(p=>inPolygon(p,x,z))?(tram.has(x,z)?.009:.135):null
  }
  function sample(x,z,q){
   if(q?.e.r.tunnel)return null

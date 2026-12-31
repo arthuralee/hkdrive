@@ -3,7 +3,7 @@ import {fittedJoins} from './fitted-joins.js'
 import {widening,transitionAt,laneAxis} from './lane-transitions.js'
 import {aprons} from './merge-aprons.js'
 import {shoulders} from './swept-shoulders.js'
-import {drapedDeck,fitRamps,rampLevel} from './ramp-grade.js'
+import {wearingOffset,drapedDeck,fitRamps,rampLevel} from './ramp-grade.js'
 // One cross section per degree-two node, even where OSM splits names, lane
 // counts or directions. The two ends meet on the same mitre in world space.
 // Long vehicles sweep the outside of the tight Lam Tin bridge curves.
@@ -209,7 +209,7 @@ export function deckSpan(r,i,{normals,widths,flare,nodes,lengths},paint=false){
   const right=paint?axis*t:(deckOffset(s,w,widths[i])+margin*flare[i][side])*t
   const px=x+(X-x)*t+left*a[0]+right*b[0],pz=z+(Z-z)*t+left*a[1]+right*b[1]
   const level=near?rampLevel(A,B,t,px,pz,y+slope*t):y+slope*t
-  return [px,level+h+.012,pz]
+  return [px,level+h+wearingOffset(A,B,t),pz]
  }
 }
 

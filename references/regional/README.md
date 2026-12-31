@@ -10,16 +10,16 @@ The [Highways Department Town Centre Section project plan](https://www.hyd.gov.h
 
 ## Saving game screenshots
 
-The [survey](../../regional-audit.html#photos) pairs the originals with WebP screenshots. The optional browser sheet at `?review=regional&sheet=1` captures the same views live. On a machine without WebGL, use the saved frames or regenerate them on Linux with Node 24, Mesa EGL and GLES 3, and Noto CJK fonts.
+Use `?review=regional` for live photo comparisons or `?review=regional&sheet=1` to export a contact sheet. For local WebP files in `../regional-captures`, use Node 24, Mesa EGL/GLES and Noto CJK.
 
 ```sh
 npm ci --prefix capture
 node build.mjs
-node capture/run.mjs
+node capture/drive.mjs --regional
 node build.mjs
 ```
 
-The batch runner executes main.js in photo mode. It replaces the interactive controls and gallery with a file sink. Three.js uses the same world streaming, traffic, shaders and camera code via Mesa software rendering with no MSAA. Canvas text, traffic placement and antialiasing can differ from a browser. Pass one-based indices to refresh individual frames, e.g. `node capture/run.mjs 12 17`. Review the images and update regional-review-notes.js after material changes.
+The batch runner executes main.js in photo mode. It replaces the interactive controls and gallery with a file sink. Three.js uses the same world streaming, traffic, shaders and camera code via Mesa software rendering with no MSAA. Canvas text, traffic placement and antialiasing can differ from a browser. Pass one-based indices to refresh individual frames, e.g. `node capture/drive.mjs --regional 12 17`.
 
 ## Repeating the checks
 
@@ -45,7 +45,6 @@ node regional-check.mjs
 node regional-scene-check.mjs
 node regional-scene-check.mjs --photos
 node structure-report.mjs 26
-node regional-report.mjs 26
 node build.mjs
 node regional-link-check.mjs
 ```
@@ -69,7 +68,6 @@ node flyover-headroom-check.mjs --sweep=../sweep26.json --output=../base26.json
 node overlap-probe.mjs ../contacts26both.json ../base26.json ../clearance27h.json
 ```
 
-For the current build run the commands from the structure checklist above using the suffix 27h in place of 26. Use the following clearance and probe commands before running regional-report.mjs 27h.
 
 ```sh
 export NODE_OPTIONS=--max-old-space-size=3750

@@ -30,6 +30,12 @@ export function setTerrain(samples){
 
 function updateCore(){
  regionalCore=grid&&coreDelta?grid.map((height,index)=>height+coreDelta[index]):grid
+ if(grid&&coreDelta){
+  // Robinson Road's surveyed retaining bank peaks inside the shop pavement.
+  // Limit just that off-road sample to the adjoining footway plus 0.6 m.
+  const i=(3650-core.minZ)/10*width+(-1590-core.minX)/10
+  regionalCore[i]=Math.min(regionalCore[i],Math.round((regionalCore[i+1]+regionalCore[i-width])/2)+30)
+ }
 }
 
 function preserveJunctions(samples){

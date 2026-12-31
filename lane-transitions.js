@@ -130,6 +130,32 @@ export function planTransitions(data){
   n.scale=n.pitch*n.lanes/a.r.w-1
   w.scale=0
  }
+ // A short auxiliary lane can span multiple OSM ways. A positive fork
+ // identification outweighs an inferred bend at its other end. Interpolate
+ // across the pocket once so the through lanes don't reset at each split.
+ for(const r of data.roads){
+  const entry=r.transition?.start
+  if(!r.deck||!r.one||entry?.source!=='alignment'||entry.narrow||entry.arms!==2)continue
+  const arms=ends.get(r.p[0].join(','))
+  const before=arms.find(a=>a.r.id===entry.other&&!a.start)?.r.transition?.end
+  if(!before||before.other!==r.id||fittedJoins.has(entry.other))continue
+  const cut=ends.get(r.p.at(-1).join(','))
+  if(!cut||cut.length!==2||r.transition.end)continue
+  const next=cut.find(a=>a.r!==r&&a.start)?.r
+  const exit=next?.transition?.end
+  if(!next?.deck||!next.one||next.transition?.start||next.lanes!==r.lanes||
+     Math.abs(next.w-r.w)>.05||exit?.source!=='fork'||exit.narrow)continue
+  const length=r.transition.length+next.transition.length
+  if(length>24||Math.abs(exit.shift)>1.1||Math.abs(entry.shift)>1.1)continue
+  if(entry.side!==exit.side){
+   entry.side=before.side=exit.side
+   entry.shift*=-1
+   before.shift*=-1
+  }
+  const pocket={a:entry.shift,b:exit.shift,length}
+  r.transition.pocket={...pocket,from:0}
+  next.transition.pocket={...pocket,from:r.transition.length}
+ }
 }
 export function transitionAt(r,s){
  const t=r.transition
@@ -139,6 +165,8 @@ export function transitionAt(r,s){
 }
 export const distanceToJoin=(r,s,q)=>r.transition.start===q?s:r.transition.length-s
 export function laneAxis(r,s,offset){
+ const pocket=r.transition?.pocket
+ if(pocket)return offset+pocket.a+(pocket.b-pocket.a)*smooth((pocket.from+s)/pocket.length)
  const q=transitionAt(r,s)
  const blend=q?smooth(1-distanceToJoin(r,s,q)/q.run):0
  const axis=q?offset+blend*(q.shift+q.scale*offset):offset

@@ -285,6 +285,11 @@ export function* tubeSteps(scene,data){
         const t=(x-section.x)*section.dx+(z-section.z)*section.dz
         if(t<0||t>section.len)continue
         const offset=Math.abs((x-section.x)*section.dz-(z-section.z)*section.dx)
+        // Opposing one-way bores share a party wall. A shoulder overlap
+        // at a divided carriageway is not a turning connection. Keep
+        // the liner instead of leaving thin triangles at every hull seam.
+        if(road.one&&other.road.one&&section.dx*e.dx+section.dz*e.dz<-.975&&
+           offset>=other.road.w/2-.65&&Math.abs(side)===1)continue
         const delta=other.alignment.elevation(section.s+t,section)-y
         // Check the flared mouth of a joining branch too. At a Y-merge
         // its nominal lane width omits the common paved merge area.
@@ -322,9 +327,9 @@ export function* tubeSteps(scene,data){
       band(u,h,v,y,k===1||k===7?0xc0bba5:k===4?0x444649:0x78776d)
      }
     }
-    // Exposed edges of the two Lam Tin cuttings need a concrete skirt
-    // down to the quay wherever the deck stands above coastal terrain.
-    if(eastern&&portals.some(p=>p.deck&&(p.entry?station:span-station)<38)){
+    // A deck portal cuts into the terrain above the street below it.
+    // Finish the exposed sides of the box down to the embankment.
+    if(portals.some(p=>p.deck&&(p.entry?station:span-station)<38)){
      // Keep the below-road skirt out of the interior pass when a
      // chase camera still straddles the portal.
      for(const s of [-half,half])quad(skirt,pt(a,s,-9),pt(a,s,0),pt(b,s,0),pt(b,s,-9),0x85847d,false)
@@ -336,10 +341,14 @@ export function* tubeSteps(scene,data){
     function lining(u,w,v,y,shade,left=a,right=b){
      quad(tile,paint(left,u,w),paint(left,v,y),paint(right,v,y),paint(right,u,w),shade,true)
     }
+    // The convex shell already draws these panels. Keep the simplified
+    // collision skin, but avoid a second coplanar colour pass.
     if(volume)for(let k=1;k<profile.length;k++){
      if(k<4&&leftOpen||k>4&&rightOpen||k===4&&roofOpen)continue
      const [u,h]=profile[k-1],[v,y]=profile[k]
-     lining(u,h||.02,v,y||.02,k===1||k===7?0xc0bba5:k===4?0x444649:0x78776d)
+     // Inset only the redundant skin and retain clearance for the trim.
+     const inside=u=>u-Math.sign(u)*.003
+     lining(inside(u),h?h-.003:.02,inside(v),y?y-.003:.02,k===1||k===7?0xc0bba5:k===4?0x444649:0x78776d)
     }
     for(const s of [-1,1]){
      if(s<0?leftOpen:rightOpen)continue
@@ -398,6 +407,7 @@ export function* tubeSteps(scene,data){
     .flatMap(r=>aberdeenAlignment(r).portals.map(p=>({...p,half:width(r)})))
     .filter(p=>Math.hypot(p.x-portal.x,p.z-portal.z)<22)
    const outer=wideApproach?Math.max(half,apron(portal)):half
+   portal.half=outer
    portalFront(mouths,portal,outer,road,nearby,road.restoredTunnel?crossesStreet:()=>false)
   }
  }
@@ -421,6 +431,17 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   m.userData.concealed=[x-w/2,x,x+w/2].some(u=>
    [y-h/2,y,y+h/2].some(vertical=>[z-d/2,z,z+d/2].some(v=>obscured(u,vertical,v))))
   portal.add(m)
+  return m
+ }
+ // The tunnel ends on a flat cross-section. Carry the wearing course
+ // under the different crossfall on the exterior side of the clip plane.
+ // The threshold is a visual closure, never a new collision surface.
+ const threshold=slab(0,-.23,.68,2*half+.2,.36,2.1,0x454448)
+ threshold.rotation.x=Math.atan(p.slope)
+ threshold.userData.solid=false
+ if(p.deck){
+  const depth=Math.min(12,Math.max(0,p.y-height(p.x,p.z)+1))
+  if(depth>.4)slab(0,-depth*.5-.05,-.26,2*half+1.6,depth,.62,0x85847d).userData.solid=false
  }
  for(const side of [-1,1]){
   const x=p.x-side*p.dz*(half+.8),z=p.z+side*p.dx*(half+.8)
@@ -428,7 +449,9 @@ function portalFront(group,p,half,road,nearby,crossesStreet){
   slab(side*(half+.41),2.97,.02,.84,5.95,1.24,0x9e9a88)
   slab(side*(half+1.02),1.7,-1.14,.78,3.4,3.42,0x898675)
  }
- slab(0,5.92,.03,2*half+1.67,1.6,1.24,0xb5ad98)
+ // If the lintel runs through a road on the level above, do not leave
+ // disconnected columns, lane arrows or signs in the street view.
+ portal.userData.recessed=slab(0,5.92,.03,2*half+1.67,1.6,1.24,0xb5ad98).userData.concealed
  slab(0,6.77,.08,2*half+1.94,.17,1.36,0x837c70)
  // Close the spandrels between the rectangular header and the chamfered
  // lining. The entry projection uses the same shoulder profile.

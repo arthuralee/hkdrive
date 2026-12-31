@@ -7,6 +7,7 @@ import { districtProfileAt, profileFor } from './photo-roads.js';
 import { shopTexture } from "./photo-fronts.js";
 import { localTenant, makeRetailArtwork, retailAtlas, retailPlanner } from './storefronts.js';
 import { compact } from './mobile-profile.js';
+import { drapeSegment } from './drape.js';
 import { facadePhotoFor, loadFacadePhotos, photoFacadeFlag, photoFacadeStart } from './facade-photos.js';
 
 const CELL = 256;
@@ -347,6 +348,16 @@ function cityMaterial(artwork, photoFacades) {
         }
         facadeSample.rgb *= .52 + .48*smoothstep(0.,.15,min(min(paneUV.x,1.-paneUV.x),paneUV.y));
         facadeSample.rgb = mix(facadeSample.rgb, vec3(.20,.29,.34), reflection * .45 * (1.0 - night * .78));
+        if (vFacadeGlass.a > .5) {
+          // Filter the printed mullions in screen space so distant, oblique
+          // storefronts have continuous frames instead of dashed lines.
+          vec2 footprint = max(fwidth(paneUV), vec2(.0001));
+          float fromPost = min(abs(paneUV.x - vFacadeGlass.r), abs(paneUV.x - vFacadeGlass.g));
+          float post = clamp((vFacadeGlass.b - fromPost) / footprint.x + .5, 0., 1.)
+                     - clamp((-vFacadeGlass.b - fromPost) / footprint.x + .5, 0., 1.);
+          float rail = clamp((paneUV.y - .965) / footprint.y + .5, 0., 1.);
+          facadeSample.rgb = mix(facadeSample.rgb, vec3(.07,.08,.083), .66 * max(post, rail));
+        }
       }
       if (cell >= 1.0 && cell <= 17.0) {
         facadeSample.rgb *= 0.84 + variation * 0.24;
@@ -439,7 +450,7 @@ class Batch {
     const length = Math.hypot(nx, ny, nz);
     if (length < .0001) return;
     const tint = this.channels(color);
-    const glazing = glass === undefined ? null : this.channels(glass);
+    const glazing = glass === undefined ? null : Array.isArray(glass) ? glass : this.channels(glass);
     const signAspect = tile>=64+retailAtlas.interiors && tile<photoFacadeFlag
       ? Math.min(255, Math.round(255/16*Math.hypot(abX,abZ)/Math.max(.01,Math.abs(acY)))) : 0;
     const parts=this.boxes && cutFaces(points,this.boxes,uScale,vScale);
@@ -489,6 +500,41 @@ function edgeFrame(a, b) {
 
 function panel(batch, edge, u0, u1, y0, y1, d, tile, tint = 0xffffff, uScale = 1, vScale = 1, glass) {
   batch.face([edge.point(u0, y0, d), edge.point(u1, y0, d), edge.point(u1, y1, d), edge.point(u0, y1, d)], tile, tint, uScale, vScale, false, glass);
+}
+
+function shopPane(batch, edge, left, right, bottom, top, depth, tile, doorA, doorB) {
+  const channels = doorA === undefined ? undefined : [
+    Math.round(255 * (doorA - left) / (right - left)),
+    Math.round(255 * (doorB - left) / (right - left)),
+    Math.max(1, Math.round(255 * .052 / (right - left))),
+  ];
+  panel(batch, edge, left, right, bottom, top, depth, tile, 0xffffff, 1, 1, channels);
+}
+
+function foundation(batch, edge, top, depth, wall) {
+  const a=edge.point(0,0,depth),b=edge.point(edge.length,0,depth);
+  let previous;
+  drapeSegment(a,b,p=>{
+    const bottom=Math.min(top-.01,p[1]-.19);
+    if(previous){
+      const [x,y,z]=previous;
+      batch.face([[x,y,z],[p[0],bottom,p[2]],[p[0],top,p[2]],[x,top,z]],
+        26,wall,Math.max(.35,Math.hypot(p[0]-x,p[2]-z)/3),Math.max(.25,(top-Math.min(y,bottom))/2));
+    }
+    previous=[p[0],bottom,p[2]];
+  });
+}
+
+function frontageGrade(edge, left, right, recess = .43) {
+  const steps = Math.max(2, Math.ceil((right - left) / 2));
+  let level = -Infinity;
+  for (let i = 0; i <= steps; i++) {
+    for (const depth of [-recess, .12]) {
+      const [x,,z] = edge.point(left + (right - left) * i / steps, 0, depth);
+      level = Math.max(level, terrainHeight(x, z));
+    }
+  }
+  return level;
 }
 
 function beam(batch, edge, u0, u1, y0, y1, d0, d1, tile, tint, sides = 0, repeat = 1, back = false) {
@@ -619,7 +665,7 @@ function shops(batch, edge, ground, random, commercial, details, art, base, wall
     const token=Math.floor(random()*4294967296);
     const u0=i*width,u1=u0+width;
     const [x,,z]=edge.point((u0+u1)*.5,0);
-    const grade=terrainHeight(x,z);
+    const grade=frontageGrade(edge,u0,u1);
     const fascia=Math.min(base,grade)+ground;
     const gap=Math.min(.42,width*(.045+.012*((token>>>3)%4)));
     const lobby=(token%100)<(quiet?61:market?13:luxury?34:27);
@@ -635,6 +681,9 @@ function shops(batch, edge, ground, random, commercial, details, art, base, wall
     const frame=[0x383c3b,0x737777,0xa5a096,0x2e3336][(token>>>4)%4];
     const left=u0+gap,right=u1-gap;
     const depth=closed?-.12:lobby?-.37:[-.18,-.27,-.34][(token>>>10)%3];
+    const open=market&&!lobby&&(kind===0||kind===4)&&(token>>>19)%4===0;
+    const doorWidth=Math.min(lobby?1.65:1.1,(right-left)*.4);
+    const door=left+(right-left)*(lobby?.5:(token&2)?.70:.30);
     // Reuse the existing near-detail batch for the jambs, soffit and sill.
     // At distance the recessed backing wall closes the entire ground floor.
     if(details) {
@@ -653,7 +702,9 @@ function shops(batch, edge, ground, random, commercial, details, art, base, wall
         edge.point(left,bottom,depth)],26,wall,1,1);
     } else {
       const tile=closed?23:lobby?87:64+kind+6*((token>>>10)%3);
-      panel(batch,edge,left,right,bottom,header,depth,tile,closed?0xb8b9ae:0xffffff);
+      if(closed) panel(batch,edge,left,right,bottom,header,depth,tile,0xb8b9ae);
+      else shopPane(batch,edge,left,right,bottom,header,depth,tile,
+        open ? undefined : door-doorWidth*.5,door+doorWidth*.5);
       if(signed) {
         const span=right-left, size=[.58,.74,.90][(token>>>12)%3];
         const start=left+span*(1-size)*((token&4)?.22:.5);
@@ -662,19 +713,13 @@ function shops(batch, edge, ground, random, commercial, details, art, base, wall
       continue;
     }
     if(closed) continue;
-    const open=market&&!lobby&&(kind===0||kind===4)&&(token>>>19)%4===0;
-    const doorWidth=Math.min(lobby?1.65:1.1,(right-left)*.4);
-    const door=left+(right-left)*(lobby?.5:(token&2)?.70:.30);
     if(open) {
       const end=left+(right-left)*.48;
       beam(batch,edge,left+.04,end,bottom,bottom+.64,depth+.014,-.06,26,frame);
     } else {
-      for(const u of [door-doorWidth*.5,door+doorWidth*.5])
-        panel(batch,edge,u-.023,u+.023,bottom,header,depth+.03,0,frame);
-      panel(batch,edge,left,right,header-.19,header-.14,depth+.026,0,frame);
       if(!lobby&&kind!==3) {
-        panel(batch,edge,left,door-doorWidth*.5,bottom,bottom+.26,depth+.028,26,frame);
-        panel(batch,edge,door+doorWidth*.5,right,bottom,bottom+.26,depth+.028,26,frame);
+        panel(batch,edge,left,door-doorWidth*.5-.038,bottom,bottom+.26,depth+.038,26,frame);
+        panel(batch,edge,door+doorWidth*.5+.038,right,bottom,bottom+.26,depth+.038,26,frame);
       }
     }
     if(!signed||quiet||luxury||!profile||profile.has('arcade')||profile.has('canopy')) continue;
@@ -693,11 +738,15 @@ function shops(batch, edge, ground, random, commercial, details, art, base, wall
 // recessed into the footprint. Only overhead shade extends across a pavement.
 function shopRow(batch, edge, base, ground, wall, art) {
   for(const shop of edge.retail){
-    const {u0:a,u1:b,token:t,sx,sz,street,lobby}=shop;
-    const width=b-a,center=(a+b)*.5,grade=terrainHeight(sx,sz);
+    const {u0:a,u1:b,token:t,street,lobby}=shop;
+    const width=b-a,center=(a+b)*.5,grade=frontageGrade(edge,a,b,.63);
     const market=street==='apliu',premium=street==='central';
     const fascia=Math.min(base+ground,grade+ground),floor=grade+.145;
     const top=Math.min(fascia-(lobby?.28:market?.94:.84),floor+(premium?3.48:3.12));
+    if (top - floor < 1.85) {
+      panel(batch,edge,a,b,edge.minGrade-.4,base+ground,0,26,wall);
+      continue;
+    }
     const trim=premium?[0x312c28,0x7f7569,0x283135][t%3]:[0x444744,0x8a8580,0x283339,0x565b60][t%4];
     const metal=premium?0xbaa280:0xb8b9b4;
     const pier=Math.min(width*.054,premium?.29:.18),left=a+pier,right=b-pier;
@@ -768,11 +817,14 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
   for (const shop of edge.retail) {
     const {u0, u1, sx, sz, kind, token, luxe, market} = shop;
     const width = u1 - u0;
-    const grade = terrainHeight(sx, sz);
+    const grade = frontageGrade(edge,u0,u1,.62);
     const fascia = Math.min(base + ground, grade + ground);
     const header = fascia - Math.min(shop.lobby ? .27 : .52 + ((token>>>17)%5)*.09, ground * .24);
     const bottom = grade + .08;
-    if (header - bottom < 1.85) continue;
+    if (header - bottom < 1.85) {
+      if (!details) panel(batch,edge,u0,u1,edge.minGrade-.4,base+ground,0,26,wall);
+      continue;
+    }
     const pier = Math.min(.24, width * .044);
     const frame = [0x303438, 0x565958, 0xb7b6b1, 0x282728, 0x43484a, 0x69645c][(token>>>9)%6];
     const low = bottom + (shop.lobby || luxe ? .06 : .12);
@@ -798,7 +850,7 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
         panel(batch, edge, left, right, bottom, header, -.32, 23, 0xcac9bd);
         continue;
       }
-      panel(batch, edge, left, right, bottom, header, -.56, artwork);
+      shopPane(batch, edge, left, right, bottom, header, -.56, artwork, openMarket ? undefined : doorA, doorB);
       if (openMarket) {
         const [start, end] = token & 1 ? [doorB, right - .06] : [left + .06, doorA];
         beam(batch, edge, start, end, bottom, bottom + .73, -.52, -.115, 26, frame);
@@ -809,13 +861,8 @@ function retailFronts(batch, edge, base, ground, wall, art, details) {
       panel(batch, edge, doorB, right, bottom, low, depth, 26, frame);
       panel(batch, edge, doorA, doorB, bottom, bottom+.035, depth, 0, frame);
       panel(batch, edge, left, right, header - .09, header, depth, 0, frame);
-      for (const u of [left, doorA, doorB, right]) {
-        beam(batch, edge, u - .021, u + .021, bottom, header, depth - .015, depth + .04, 0, frame);
-      }
       beam(batch, edge, left, doorA, low, low + .055, depth - .03, depth + .085, 0, frame);
       beam(batch, edge, doorB, right, low, low + .055, depth - .03, depth + .085, 0, frame);
-      if (doorA - left > 1.65) panel(batch, edge, (left + doorA) / 2, (left + doorA) / 2 + .034, low, header, depth, 0, frame);
-      if (right - doorB > 1.65) panel(batch, edge, (right + doorB) / 2, (right + doorB) / 2 + .034, low, header, depth, 0, frame);
       panel(batch, edge, doorB - .17, doorB - .135, bottom + .86, bottom + 1.14, depth + .055, 0, 0xbbb0a0);
       continue;
     }
@@ -886,8 +933,9 @@ function frontageDetails(batch, edge, base, top, ground, random) {
     const start = (width - frame) * .5;
     const y = fascia + .5;
     const rise = Math.min(top - y - .2, frame * .49);
-    beam(batch, edge, start, start + frame, y, y + rise, .05, .22, 0, accent);
-    panel(batch, edge, start + .10, start + frame - .10, y + .10, y + rise - .10, .225, 0, profile.glassColor);
+    const mount = edge.facade.relief === 'balcony' ? .58 : .30;
+    beam(batch, edge, start, start + frame, y, y + rise, mount - .16, mount, 0, accent);
+    panel(batch, edge, start + .10, start + frame - .10, y + .10, y + rise - .10, mount + .045, 0, profile.glassColor);
   }
   if (profile.has('scaffold') && road.clearance >= 1.4 && width >= 5 && random() < .31) {
     const scaffoldWidth = Math.min(width * .78, 10);
@@ -1065,12 +1113,94 @@ const customFrontages = new Map([
   ['-1724.86,3135.7',[0,1]], ['-1743.1,3123.69',[3]], ['-1753.05,3131.96',[0,1]],
   ['-1734,3142.85',[0]], ['-1854.67,3028.16',[3]],
 ]);
+function facadeIndex(neighbors) {
+  const cells = new Map();
+  const rank = new Map();
+  const size = 18;
+  function visit(l, b, r, t, fn) {
+    for (let x = Math.floor(l / size); x <= Math.floor(r / size); x++) {
+      for (let z = Math.floor(b / size); z <= Math.floor(t / size); z++) fn(x + z * 10000);
+    }
+  }
+  for (const raw of neighbors) {
+    rank.set(raw, rank.size);
+    const points = renderedFootprint(raw);
+    if (points.length < 3 || underpasses.has(raw.p[0].join(',')) || raw.openBelow) continue;
+    const outward = signedArea(points) > 0 ? -1 : 1;
+    const owner = {raw, points};
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
+      if (length < .35) continue;
+      const wall = {a, b, nx: -outward * dz / length, nz: outward * dx / length, owner};
+      visit(Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), key => {
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(wall);
+      });
+    }
+  }
+  return (raw, block, edge) => {
+    const [x,,z] = edge.point(0, 0), [endX,,endZ] = edge.point(edge.length, 0);
+    const {nx, nz} = edge;
+    const dx = nz, dz = -nx, span = dx * x + dz * z, across = nx * x + nz * z;
+    const near = new Set();
+    visit(Math.min(x,endX)-.25, Math.min(z,endZ)-.25, Math.max(x,endX)+.25, Math.max(z,endZ)+.25,
+      key => { for (const wall of cells.get(key) || []) near.add(wall); });
+    let cuts;
+    for (const {a, b, nx: ax, nz: az, owner} of near) {
+      if (owner.raw === raw || nx * ax + nz * az < .998) continue;
+      const start = dx * a[0] + dz * a[1] - span;
+      const end = dx * b[0] + dz * b[1] - span;
+      const lo = Math.max(0, Math.min(start,end)), hi = Math.min(edge.length, Math.max(start,end));
+      if (hi - lo < .4) continue;
+      const depthA = nx * a[0] + nz * a[1] - across;
+      const depthB = nx * b[0] + nz * b[1] - across;
+      const depthAt = u => depthA + (depthB - depthA) * (u - start) / (end - start);
+      if (Math.max(Math.abs(depthAt(lo)), Math.abs(depthAt(hi))) > .25) continue;
+      if (owner.top === undefined) {
+        const samples = owner.points.flatMap((a, i) => {
+          const b = owner.points[(i + 1) % owner.points.length];
+          const steps = Math.max(1, Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1]) / 8));
+          return Array.from({length: steps + 1}, (_, j) =>
+            terrainHeight(a[0] + (b[0]-a[0])*j/steps, a[1] + (b[1]-a[1])*j/steps));
+        });
+        owner.top = Math.max(...samples) + buildingHeight(owner.raw);
+      }
+      // A shared podium wall belongs to the lower volume. Retain the part
+      // of the tower that continues above the podium, with its original UVs.
+      const top = block.base + block.height;
+      const heightOrder = owner.top - top;
+      if (heightOrder > .015 || Math.abs(heightOrder) <= .015 && rank.get(owner.raw) >= rank.get(raw)) continue;
+      const reach = 4.5;
+      const planes = [[dx,0,dz,-span-lo],[-dx,0,-dz,span+hi],
+        [nx,0,nz,reach-across],[-nx,0,-nz,reach+across],[0,-1,0,Math.min(top,owner.top)]];
+      (cuts ??= []).push({l:Math.min(x,endX)-reach,r:Math.max(x,endX)+reach,
+        b:Math.min(z,endZ)-reach,t:Math.max(z,endZ)+reach,planes});
+    }
+    return cuts;
+  };
+}
+
+function buildingHeight(building) {
+  return Math.max(1.65, Math.min(410, Number(building.h) || 12));
+}
+
+function renderedFootprint(building) {
+  const key = building.p?.[0]?.join(',');
+  const setbacks = facadeSetbacks.get(key);
+  // Keeping the landward frontage avoids extruding the road clearance
+  // notch through the full height of the Lam Tin station platform.
+  if (key === '6588.4,472' && building.type === 'train_station') {
+    return foundationFootprint(building.p, ([x,z]) => .626 * (z - 276) - .78 * (x - 6433) - 7.5);
+  }
+  return setbacks ? surveyedFootprint(building.p, setbacks, signedArea(building.p)) : building.p || [];
+}
+
 function prepareBuilding(building, findRoad) {
   const points = [];
   const key = building.p?.[0]?.join(',');
-  const setbacks = facadeSetbacks.get(key);
   const underpass = underpasses.get(key);
-  const footprint = setbacks ? surveyedFootprint(building.p, setbacks, signedArea(building.p)) : building.p;
+  const footprint = renderedFootprint(building);
   for (const point of footprint || []) {
     if (point.every(Number.isFinite) && (!points.length || Math.hypot(point[0] - points.at(-1)[0], point[1] - points.at(-1)[1]) > .03)) points.push(point);
   }
@@ -1085,7 +1215,7 @@ function prepareBuilding(building, findRoad) {
     center[1] += z / points.length;
   }
   const [x, z] = center;
-  const height = Math.max(1.65, Math.min(410, Number(building.h) || 12));
+  const height = buildingHeight(building);
   const seed = (Math.imul(Math.round(x * 10), 19349663) ^ Math.imul(Math.round(z * 10), 83492791)) >>> 0;
   const random = randomSource(seed);
   const tags = `${building.type || ''} ${building.name || ''}`.toLowerCase();
@@ -1149,7 +1279,7 @@ function prepareBuilding(building, findRoad) {
     openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
 }
 
-function drawBuilding(batch, building, details, artwork, photoFacades) {
+function drawBuilding(batch, building, details, artwork, photoFacades, facadeCuts) {
   const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
   if (building.headhouse) {
     const top=base+height;
@@ -1189,8 +1319,11 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
       batch.face(ordered.map(([x,z]) => [x,base + .01,z]), 26, tint, 1, 1, true);
     }
   }
+  const roadCuts = batch.boxes;
   for (const edge of edges) {
     if (edge.length < .09) continue;
+    const overlap = !openBelow && !edge.photographed && facadeCuts(edge);
+    batch.boxes = overlap ? [...roadCuts ?? [], ...overlap] : roadCuts;
     const {road, columns, tile, storefront, profile, facade, floorCount, floorHeight} = edge;
     const wall = profile?.district
       ? new THREE.Color(tint).lerp(new THREE.Color(profile.wallColor), .34 + .1 * ((seed >>> 13) % 4)).getHex()
@@ -1214,7 +1347,10 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
       panel(batch, edge, 0, edge.length, base + ground, base + height, 0, upperTile, wall, upperColumns, floorCount, glazing);
       const wallTile = !storefront && road && (officeFacade || (!profile && office)) ? 13 : 26;
       panel(batch, edge, 0, edge.length, base + .01, base + ground, groundDepth, wallTile, wall, columns, 1, glazing);
-      if (!openBelow) panel(batch, edge, 0, edge.length, edge.minGrade - .4, base + .01, groundDepth, 26, wall, columns, 1);
+      if (!openBelow) {
+        if(base-edge.minGrade>.65)foundation(batch,edge,base+.01,groundDepth,wall);
+        else panel(batch,edge,0,edge.length,edge.minGrade-.4,base+.01,groundDepth,26,wall,columns,1);
+      }
       if (height >= 6 && edge.length > 2.2 && !officeFacade) {
         panel(batch, edge, 0, edge.length, base + height - .37, base + height - .03, .018, 26, wall, columns, 1);
       }
@@ -1236,6 +1372,7 @@ function drawBuilding(batch, building, details, artwork, photoFacades) {
       if (profile && !edge.retail?.[0]?.street) frontageDetails(batch, edge, base, base + height, ground, random);
     }
   }
+  batch.boxes = roadCuts;
   rooftop(batch, points, center, base + height, area, edges, randomSource(seed), style, details, height);
 }
 
@@ -1346,6 +1483,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
   // complete mesh can be attached and a collision refresh can see it.
   function* prepareTile({t,key}, detail) {
     const batch=new Batch(t.x,t.z),spans=options.survey?new Map():null;
+    const cuts = facadeIndex(group.nearbyBuildings(t.x + size / 2, t.z + size / 2, size * 1.5));
     let count=0;
     for(const b of t.blocks) {
       const block=prepareBuilding(b,findRoad);
@@ -1355,7 +1493,7 @@ export function buildCity(scene, buildings, roads = [], options = {}) {
       if(shops)shopLoad??=material.userData.loadShops();
       batch.boxes=options.clearance?.near(block.points);
       const start=batch.indices.length
-      drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting));
+      drawBuilding(batch,block,detail,artwork,Boolean(options.pilotLighting),edge => cuts(b,block,edge));
       if(spans&&!shops&&batch.indices.length>start&&!block.headhouse&&!block.openBelow&&
          !block.edges.some(e=>e.photographed)){
         addresses.set(b,key)
