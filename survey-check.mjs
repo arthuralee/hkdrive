@@ -12,6 +12,12 @@ import {buildingClearance} from './building-clearance.js'
 import {setTerrain} from './elevation.js'
 import {regionalMap} from './regions.js'
 import {prepareRuralBuildings} from './visual-rural.js'
+import {corridorPose} from './corridors.js'
+import {corridorFrontPlan} from './corridor-fronts.js'
+import {corridorBuildingExcluded} from './buildings.js'
+import {omitKowloon} from './match-kowloon.js'
+import {keepSouthBuilding} from './match-south.js'
+import corridors from './corridors.json' with {type:'json'}
 const bytes=f=>new Uint8Array(fs.readFileSync('dist/'+f))
 const grid=gunzipSync(bytes('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
@@ -38,10 +44,12 @@ function rolling(x,z){
 }
 const nathan=JSON.parse(fs.readFileSync('pilot-data/nathan.json'))
 const rows=JSON.parse(fs.readFileSync('pilot-data/local.json')).concat(nathan)
+const expanded=JSON.parse(fs.readFileSync('pilot-data/corridors.json'))
+const allRows=rows.concat(expanded)
 const archives=new Map()
-assert.equal(new Set(nathan.map(r=>r[1])).size,nathan.length)
+for(const field of [0,1])assert.equal(new Set(allRows.map(row=>row[field])).size,allRows.length)
 let photos=0,tri=0
-for(const [k,id,,,,,bundle] of rows){
+for(const [k,id,,,,,bundle] of allRows){
  const b=data.buildings[k],a=footprint(b)
  if(bundle&&!archives.has(bundle))archives.set(bundle,unzipSync(bytes('pilot-data/nathan/'+bundle+'.bin')))
  const file=bundle?archives.get(bundle)[id+'.bin']:bytes('pilot-data/local/'+id+'.bin')
@@ -64,7 +72,8 @@ for(const [k,id,,,,,bundle] of rows){
  }
 }
 assert.equal(rolling(-32000,10000),0)
-console.log(rows.length,'local survey matches,',photos,'texture references,',tri,'triangles checked')
+archives.clear()
+console.log(allRows.length,'local survey matches,',photos,'texture references,',tri,'triangles checked')
 const world=new Group(),hidden=new Set()
 let near=[],dispose=0
 const city={nearbyBuildings:()=>near,replaceBuilding(b,off){if(off)hidden.add(b);else hidden.delete(b);return true}}
@@ -98,6 +107,68 @@ assert.equal(s.stats.failed+s.stats.rejected,0)
 console.log(seen.size,'unique models on the northbound compact pass')
 assert(dispose>=rows.length)
 console.log(s.stats,dispose,'texture releases')
+const omitted=omitKowloon(data)
+const exclusions={exclude:b=>omitted.has(b)||corridorBuildingExcluded(b)||(!b.regional&&!keepSouthBuilding(b))}
+const plan=corridorFrontPlan(data,exclusions)
+assert(data.corridorIndex,'Rebuild to include the street planner index')
+const unfiltered=corridorFrontPlan({...data,corridorIndex:null},exclusions)
+assert.deepEqual(plan.summary,unfiltered.summary)
+assert.deepEqual([...plan.covered.keys()].map(b=>b.p[0]),[...unfiltered.covered.keys()].map(b=>b.p[0]))
+assert.equal(new Set(plan.fronts.map(f=>f.architecture.id)).size,36)
+assert(plan.fronts.every(f=>f.units.length&&f.top>f.y&&Number.isFinite(f.top)))
+console.log('Street planner coverage',JSON.stringify(plan.summary))
+const corridorWorld=new Group(),covered=new Set(),hybrids=new Set()
+const corridorBuildings=expanded.map(([k])=>data.buildings[k])
+const cutoff=b=>plan.surveyCutoffs.get(b)
+const corridorCity={
+ nearbyBuildings:()=>corridorBuildings,
+ surveyCutoff:cutoff,
+ replaceBuilding(b,off,seam){
+  if(off){assert.equal(seam,cutoff(b));hidden.add(b)}
+  else assert(hidden.delete(b))
+  return true
+ }
+}
+const corridorStream=surveyStream({
+ world:corridorWorld,city:corridorCity,net,clearance,buildings:data.buildings,compact:true,nathanOnly:true,
+ changed({b},group){
+  if(!group)return
+  covered.add(b)
+  const seam=cutoff(b)
+  if(seam===undefined)return
+  for(const mesh of group.children){
+   const {index,attributes}=mesh.geometry
+   assert(index.array.every(i=>attributes.position.getY(i)+group.position.y>=seam-.0001))
+  }
+  hybrids.add(b)
+ }
+})
+let metres=0,peak=0
+for(const {id,name,lines} of corridors){
+ const line=lines[0]
+ const length=line.slice(1).reduce((total,[x,z],i)=>total+Math.hypot(x-line[i][0],z-line[i][1]),0)
+ metres+=length
+ const count=Math.ceil(length/20)
+ for(let i=0;i<=count;i++){
+  const pose=corridorPose(net,id,length*i/count)
+  assert(pose,'Missing driving pose for '+name+' at station '+length*i/count)
+  await corridorStream.settled(pose.x,pose.z,pose.ang)
+  assert.equal(hidden.size,corridorWorld.children.length)
+  peak=Math.max(peak,hidden.size)
+  assert(hidden.size<=11)
+ }
+ const expected=expanded.filter(row=>row[3]===name).map(([k])=>data.buildings[k])
+ assert(expected.length&&expected.every(b=>covered.has(b)),'Missing compact survey coverage on '+name)
+ assert(expected.some(b=>hybrids.has(b)),'Missing storefront and survey seam on '+name)
+ await corridorStream.settled(19900,-17000)
+ assert.equal(hidden.size,0)
+}
+assert(Math.abs(metres-5000)<.1)
+assert.equal(covered.size,expanded.length)
+assert(hybrids.size>=23,'Missing planned storefront and survey seams')
+assert.equal(corridorStream.stats.failed+corridorStream.stats.rejected,0)
+assert.equal(corridorStream.stats.installed,corridorStream.stats.evicted)
+console.log(metres.toFixed(1),'metres surveyed,',covered.size,'models,',hybrids.size,'storefront seams,',peak,'peak compact models')
 globalThis.fetch=async()=>new Response(null,{status:200})
 await assert.rejects(range(source('11-NW-19B'),1,5))
 const [k,id,key,road,x,z]=rows[0]

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {height} from './elevation.js'
+import {onFacadeImage} from './facade-photos.js'
 import {compact} from './mobile-profile.js'
 
 const boxGeometry=new T.BoxGeometry()
@@ -47,13 +48,38 @@ const color=value=>{
 }
 const tone=(value,factor)=>color(value).clone().multiplyScalar(factor).getHex()
 
-export function nathanArtwork(windowMap,night,plates,towers){
+// Pixel rectangles within the existing 4 × 4 Hong Kong façade sheet.
+// Curtains, grilles, louvres, recessed casements and commercial glazing.
+const panes=[
+ [0,13,30,56,46],[0,68,31,57,45],[3,12,51,63,49],[5,36,56,70,67],
+ [7,32,45,66,44],[8,4,3,86,42],[10,19,60,62,43],[11,31,4,92,63],
+]
+export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
  const canvas=typeof document==='undefined'?null:document.createElement('canvas')
- const dim=compact?1024:1536,columns=8,rows=20,cw=dim/columns,ch=dim/rows
- if(canvas)canvas.width=canvas.height=dim
+ // Street tiles only need space for their own fascia and projecting signs.
+ // Keep pixel density constant as labels are added, without reserving a
+ // full district atlas for every resident block.
+ const columns=8,rows=labelSlots?Math.ceil(labelSlots/columns):20
+ const dim=labelSlots?768:compact?1024:1536,cw=dim/columns,ch=labelSlots?40:dim/rows
+ const paneHeight=labelSlots?80:0,atlasHeight=rows*ch+paneHeight
+ if(canvas){canvas.width=dim;canvas.height=atlasHeight}
  const ctx=canvas?.getContext('2d'),texture=canvas?new T.CanvasTexture(canvas):null
  if(texture){texture.colorSpace=T.SRGBColorSpace;texture.flipY=false;texture.anisotropy=compact?2:4}
- const signs=new T.MeshBasicMaterial({map:texture,color:0xffffff})
+ // Copy eight panes into a single strip below the labels. This shares the
+ // existing material, draw call and network request even on compact devices.
+ let releasePanes
+ if(ctx&&labelSlots){
+  ctx.fillStyle='#566469'
+  ctx.fillRect(0,rows*ch,dim,paneHeight)
+  releasePanes=onFacadeImage(image=>{
+   panes.forEach(([tile,x,y,w,h],i)=>{
+    ctx.drawImage(image,tile%4*128+x,Math.floor(tile/4)*128+y,w,h,i*cw,rows*ch,cw,paneHeight)
+   })
+   texture.needsUpdate=true
+  })
+ }
+ const paneUV=panes.map((_,i)=>[(i*cw+2)/dim,(rows*ch+2)/atlasHeight,((i+1)*cw-2)/dim,1-2/atlasHeight])
+ const signs=new T.MeshBasicMaterial({map:texture,color:0xffffff,vertexColors:Boolean(labelSlots)})
  signs.onBeforeCompile=s=>{
   s.uniforms.evening=night
   s.fragmentShader='uniform float evening;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -66,7 +92,7 @@ export function nathanArtwork(windowMap,night,plates,towers){
    nathanFace=normalize(normalMatrix*normal); nathanView=normalize(-mvPosition.xyz);`)
   s.fragmentShader='uniform float evening; varying vec3 nathanFace,nathanView;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    float facet=pow(1.-clamp(dot(normalize(nathanFace),normalize(nathanView)),0.,1.),3.);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.33,.35),facet*.24*(1.-evening));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.33,.35),facet*.16*(1.-evening));
    diffuseColor.rgb*=.84+evening*.18;`)
  }
  const mesh=new T.MeshLambertMaterial()
@@ -90,7 +116,7 @@ export function nathanArtwork(windowMap,night,plates,towers){
   if(ids.has(key))return ids.get(key)
   if(ids.size===columns*rows)return
   const id=ids.size,x=id%columns*cw,y=Math.floor(id/columns)*ch
-  const uv=[(x+2)/dim,(y+2)/dim,(x+cw-2)/dim,(y+ch-2)/dim]
+  const uv=[(x+2)/dim,(y+2)/atlasHeight,(x+cw-2)/dim,(y+ch-2)/atlasHeight]
   ids.set(key,uv)
   if(!ctx)return uv
   ctx.save();ctx.translate(x,y);ctx.scale(cw/256,ch/128)
@@ -140,7 +166,11 @@ export function nathanArtwork(windowMap,night,plates,towers){
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
    'if(textureSize(map,0).x<2)discard;\n#include <map_fragment>').replace('.84+evening*.18','.82-evening*.68')
  }
- return {mesh,photos,signs,label,details,cladding}
+ return {mesh,photos,signs,label,details,cladding,paneUV,dispose(){
+  releasePanes?.()
+  texture?.dispose()
+  for(const material of [mesh,photos,signs,details,cladding])material.dispose()
+ }}
 }
 
 function atlasFace(list,points,uv,tint){
@@ -153,10 +183,10 @@ function atlasFace(list,points,uv,tint){
  }
 }
 
-export function nathanTile(art,z){
- const x=.192*z+133,frame=new T.Object3D(),group=new T.Group()
+export function nathanTile(art,z,{x=.192*z+133,name='Nathan Road'}={}){
+ const frame=new T.Object3D(),group=new T.Group()
  const boxes=[],hull=[],upper={xyz:[],uv:[],rgb:[]},panels={xyz:[],uv:[],rgb:[]},images={xyz:[],uv:[],rgb:[]},labels={xyz:[],uv:[],rgb:[]}
- group.position.set(x,0,z);group.name=`Nathan Road shopfronts ${Math.round(z)}`
+ group.position.set(x,0,z);group.name=`${name} shopfronts ${Math.round(z)}`
  function block(f,l,r,b,t,back,front,shade,solid=false,angle=0){
   if(r-l<.008||t-b<.008||front-back<.008)return
   const [px,pz]=f.point((l+r)/2,(front+back)/2)
@@ -188,6 +218,9 @@ export function nathanTile(art,z){
   const v=[(col*512+23)/1536,(row*171+7)/1024,(col*512+490)/1536,(row*171+164)/1024]
   atlasFace(images,quad(f,l,r,b,t,d),v,shade)
  }
+ function pane(f,l,r,b,t,d,id,shade){
+  atlasFace(labels,quad(f,l,r,b,t,d),art.paneUV[id],shade)
+ }
  function sign(f,l,r,b,t,d,shop,bg,ink){
   const tag=/^7-eleven$/i.test(shop.en)?'7':''
   atlasFace(labels,quad(f,l,r,b,t,d),art.label(shop.en,shop.zh,bg,ink,false,tag,(r-l)/(t-b)),0xffffff)
@@ -214,17 +247,17 @@ export function nathanTile(art,z){
    if(!items.length)continue
    const mesh=new T.InstancedMesh(boxGeometry,art.mesh,items.length)
    items.forEach(([matrix,tint],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color(tint))})
-   mesh.name=solid?'Nathan Road frontage walls':'Nathan Road shop frames and sills'
+   mesh.name=solid?`${name} frontage walls`:`${name} shop frames and sills`
    mesh.userData.solid=solid;mesh.castShadow=solid;mesh.receiveShadow=true
    group.add(mesh)
   }
-  meshAtlas(upper,art.cladding,'Nathan Road upper floors')
-  meshAtlas(panels,art.details,'Nathan Road photographic panels')
-  meshAtlas(images,art.photos,'Nathan Road window displays')
-  meshAtlas(labels,art.signs,'Nathan Road fascia lettering')
+  meshAtlas(upper,art.cladding,`${name} upper floors`)
+  meshAtlas(panels,art.details,`${name} photographic panels`)
+  meshAtlas(images,art.photos,`${name} window displays`)
+  meshAtlas(labels,art.signs,`${name} fascia lettering`)
   return group
  }
- return {block,glass,sign,blade,panel,tower,finish}
+ return {block,glass,sign,blade,panel,tower,pane,finish}
 }
 
 function aircon(block,u,y){
@@ -428,7 +461,7 @@ function shopfront(batch,face,shop,base,overlay){
  if(survey&&overlay===undefined)return
  const back=survey?overlay:-1.18
  const set=survey?back+.16:-.37-(id%4)*.095
- const front=survey?back+.25:.19
+ const front=survey?back+.25:Math.min(.19,(face.projection??Infinity)-.09)
  const [wall,trim,middle,shadow]=base
  const identity=brands.find(([matcher])=>matcher.test(en))?.slice(1)
  const opt=defaultBrands[kind]
@@ -488,21 +521,23 @@ function shopfront(batch,face,shop,base,overlay){
  const signLeft=kind==='lobby'?l+.19:l+.10,signRight=kind==='lobby'?r-.19:r-.11
  b(signLeft,signRight,boardY,fascia,front-.009,boardDepth,frame)
  sign(face,signLeft+.023,signRight-.023,boardY+.014,fascia-.014,boardDepth+.008,shop,bg,ink)
- if(face.main){
+ if(face.main&&!face.architecture){
   const id=/London Restaurant/i.test(en)?12:face.index===5360&&l<1?10:face.index===5443&&l<1?13:null
   if(id!==null)batch.panel(face,signLeft+.018,signRight-.018,boardY+.012,fascia-.012,boardDepth+.018,id)
  }
  if(survey)return
  if(kind==='food'||kind==='market'||id%6===0){
-  const reach=kind==='food'?.89:.64
-  b(l+.03,r-.025,opening-.04,opening+.061,front,front+reach,tone(frame,.82),false,-.10)
-  for(let k=1;k<Math.round(width/.71);k++){
-   const u=l+k*.71
-   b(u,u+.026,opening-.047,opening+.042,front+.07,front+reach-.01,tone(frame,1.16),false,-.10)
+  const reach=Math.min(kind==='food'?.89:.64,(face.projection??Infinity)-front-.04)
+  if(reach>=.20){
+   b(l+.03,r-.025,opening-.04,opening+.061,front,front+reach,tone(frame,.82),false,-.10)
+   for(let k=1;k<Math.round(width/.71);k++){
+    const u=l+k*.71
+    b(u,u+.026,opening-.047,opening+.042,front+.07,front+reach-.01,tone(frame,1.16),false,-.10)
+   }
+   b(l+.03,r-.025,opening-.096,opening-.018,front+reach-.025,front+reach+.035,frame)
   }
-  b(l+.03,r-.025,opening-.096,opening-.018,front+reach-.025,front+reach+.035,frame)
  }
- if(shop.known&&face.main&&face.depth>17&&width>4.0&&(id%4===0||kind==='gold'&&id%3===1)&&head+.75<face.top){
+ if(shop.known&&face.main&&(face.projection??Infinity)>1.04&&face.depth>17&&width>4.0&&(id%4===0||kind==='gold'&&id%3===1)&&head+.75<face.top){
   const u=l+post+.22,floorB=head+.10,floorT=Math.min(face.top-.16,head+2.45)
   b(u-.045,u+.045,floorT-.08,floorT-.025,.1,.59,metal)
   b(u-.05,u+.05,floorB,floorT,.31,1.03,frame)
@@ -510,8 +545,102 @@ function shopfront(batch,face,shop,base,overlay){
  }
 }
 
+// Structural families determine the relative floor heights, the solid-to-glazed
+// ratio and the fixtures. Local variations adjust bay proportions, glazing
+// and cladding within each family.
+const corridorVariations=[
+ {palette:[0xb5aa94,0xd3c7ad,0x8b806b,0x59564b],spacing:1.05,pier:1.10,sill:.05,transom:.73,glazing:0x576d70},
+ {palette:[0xa5aca2,0xc6ccbc,0x77887d,0x465750],spacing:.90,pier:.83,sill:-.05,transom:.67,glazing:0x566b5d},
+ {palette:[0xb1a092,0xcdb9a4,0x937664,0x604e45],spacing:.94,pier:1.20,sill:.10,transom:.78,glazing:0x4c5556},
+ {palette:[0xa6a9a6,0xcdd0c6,0x7f8887,0x535e61],spacing:1.12,pier:.78,sill:-.10,transom:.66,glazing:0x627a80},
+ {palette:[0xb4a492,0xbeb0a1,0x916c58,0x604438],spacing:1.00,pier:1.30,sill:.12,transom:.80,glazing:0x55655e},
+ {palette:[0x9da2a6,0xb7c1c1,0x697c83,0x44575f],spacing:1.09,pier:.85,sill:-.09,transom:.71,glazing:0x4c6579},
+]
+const corridorFamilies=[
+ {name:'recessed',bay:2.52,slab:.13,pier:.22,sill:.61,floors:[3.86,6.87,9.91]},
+ {name:'balconies',bay:3.21,slab:.23,pier:.18,sill:.45,floors:[4.01,7.17,10.28]},
+ {name:'ribbon',bay:2.18,slab:.15,pier:.09,sill:.36,floors:[4.23,7.49,10.81]},
+ {name:'stone',bay:2.62,slab:.19,pier:.29,sill:.68,floors:[4.41,7.82,11.16]},
+ {name:'screens',bay:2.32,slab:.12,pier:.13,sill:.49,floors:[3.78,6.74,9.72]},
+ {name:'projecting',bay:2.88,slab:.19,pier:.22,sill:.67,floors:[4.07,7.32,10.52]},
+]
+export function corridorArchitecture(seed,raw){
+ const commercial=/commercial|office|hotel|mall|plaza|shopping/i.test(`${raw.type??''} ${raw.name??''}`)
+ const choices=commercial?[2,3,5,2,0,4]:[0,1,2,3,4,5]
+ const family=corridorFamilies[choices[seed%choices.length]]
+ const variant=(seed>>>11)%corridorVariations.length
+ const {palette,spacing,pier,sill,transom,glazing}=corridorVariations[variant]
+ return {...family,palette,bay:family.bay*spacing,pier:family.pier*pier,
+  sill:family.sill+sill,transom,glazing,id:`${family.name}-${variant}`}
+}
+
+function corridorStoreys({block,pane},f){
+ const {width,y,top,floors,high,seed,projection,architecture}=f
+ const {name,bay,slab,pier,sill:spandrel,transom,glazing,palette}=architecture
+ const [wall,trim,middle,shadow]=palette
+ const ground=y+Math.min(floors[0],high*.81)
+ if(top-ground<.26)return
+ const draw=(l,r,b,t,back,front,shade,solid=false)=>block(f,l,r,b,t,back,Math.min(projection,front),shade,solid)
+ draw(0,width,ground,top,-.98,-.10,shadow,true)
+ const n=Math.max(1,Math.round(width/bay)),step=width/n
+ for(let row=0;row<2;row++){
+  const b=row?y+floors[1]:ground,t=Math.min(top,y+floors[row+1])
+  if(t-b<.24)continue
+  const sill=Math.min(b+spandrel,t-.30),head=t-(name==='stone'?.52:.27)
+  draw(0,width,b,sill,-.10,.16,wall)
+  draw(0,width,head,t,-.10,.13,middle)
+  draw(0,width,t-slab,t,-.02,name==='balconies'?.48:.27,trim)
+  if(head-sill<.45)continue
+  for(let i=0;i<n;i++){
+   const l=i*step,r=(i+1)*step,a=l+pier,c=r-pier,m=(l+r)/2
+   const glass=tone(glazing,.86+((seed>>>7)+i+row*2)%5*.09)
+   const projectionDepth=name==='projecting'?.22:-.036
+   draw(a,c,sill,head,-.10,projectionDepth,glass)
+   // Use consistent sash types across each building. Vary blinds by unit.
+   const unit=(Math.imul(seed+(i+1)*41+row*193,0x45d9f3b)>>>12)
+   const commercial=name==='ribbon'||name==='stone'
+   const paneId=commercial?(seed&1?7:5):name==='balconies'?4:name==='screens'?2:
+    name==='recessed'?(unit&1):seed%2?6:3
+   if(unit%7!==0&&projectionDepth+.004<projection)
+    pane(f,a,c,sill,head,projectionDepth+.004,paneId,[0xaab4b7,0xd2cfbf,0xb5babb,0xd9dcdc][unit%4])
+   draw(l,a,sill-.02,head+.02,-.10,name==='stone'?.31:.18,wall)
+   draw(c,r,sill-.02,head+.02,-.10,name==='stone'?.31:.18,wall)
+   draw(a,c,sill-.045,sill+.03,-.10,.20,trim)
+   draw(a,c,head-.05,head,-.09,.13,shadow)
+   draw(m-.024,m+.024,sill+.026,head,projectionDepth-.005,projectionDepth+.071,metal)
+   const bar=sill+(head-sill)*transom
+   draw(a,c,bar,bar+.036,projectionDepth-.006,projectionDepth+.041,metal)
+   if(name==='balconies'){
+    draw(l+.08,r-.08,sill-.11,sill,-.08,.70,trim)
+    draw(a,c,sill+.86,sill+.91,.57,.66,shadow)
+    for(let j=0;j<=4;j++){
+     const u=a+(c-a)*j/4
+     draw(u-.017,u+.017,sill,sill+.89,.605,.65,metal)
+    }
+   }else if(name==='screens'&&(i+row+(seed>>>6))%3!==0){
+    for(let j=1;j<=5;j++){
+     const h=sill+(head-sill)*j/7
+     draw(a+.08,c-.08,h,h+.046,.059,.20,j%2===0?middle:wall)
+    }
+   }else if(name==='projecting'){
+    draw(a-.065,c+.065,head,head+.08,-.04,.35,trim)
+    draw(a-.067,a+.051,sill,head,-.06,.29,trim)
+    draw(c-.051,c+.067,sill,head,-.06,.29,trim)
+   }else if(name==='stone'){
+    draw(l+.055,a-.047,sill,head,.30,.346,trim)
+    draw(c+.047,r-.055,sill,head,.30,.346,trim)
+   }else if(name==='recessed'&&(i+row+(seed>>>7))%3===0&&step>1.56){
+    aircon(draw,a+.12,sill-.31)
+   }
+  }
+ }
+}
+
 export function drawNathanFront(batch,face,shops,surveyed){
- const styles=finishes[face.style],base=styles[(face.seed>>>12)%styles.length]
- if(!surveyed)podium(batch,face,base)
+ const styles=finishes[face.style],base=face.architecture?.palette??styles[(face.seed>>>12)%styles.length]
+ if(!surveyed){
+  if(face.architecture)corridorStoreys(batch,face)
+  else podium(batch,face,base)
+ }
  for(const shop of shops)shopfront(batch,face,shop,base,surveyed?surveyed(shop):null)
 }

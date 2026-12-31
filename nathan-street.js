@@ -208,20 +208,20 @@ const foliageMaterial=new T.MeshLambertMaterial()
 const streetMaterial=new T.MeshStandardMaterial({roughness:.83,metalness:.07})
 const roadMaterial=new T.MeshStandardMaterial({roughness:.97,metalness:.02,polygonOffset:true,polygonOffsetFactor:-1})
 
-function painter(root){
+export function streetFurniturePainter(root,origin){
  const tiles=new Map(),node=new T.Object3D(),color=new T.Color()
  const up=new T.Vector3(0,1,0),vector=new T.Vector3()
  function part(geometry,material,p,y,width,tall,depth,tint,detail=false,end){
-  const id=Math.floor(p.z/TILE)
+  const id=origin?0:Math.floor(p.z/TILE)
   let tile=tiles.get(id)
   if(!tile){
-   tile={group:new T.Group(),batches:new Map(),z:(id+.5)*TILE,rails:[],detail:[]}
+   tile={group:new T.Group(),batches:new Map(),x:origin?.x??0,z:origin?.z??(id+.5)*TILE,rails:[],detail:[]}
    tiles.set(id,tile)
   }
   const key=`${geometry.id}:${material.id}:${detail}`
   let batch=tile.batches.get(key)
   if(!batch){batch={geometry,material,detail,parts:[]};tile.batches.set(key,batch)}
-  node.position.set(p.x,y,p.z-tile.z)
+  node.position.set(p.x-tile.x,y,p.z-tile.z)
   node.scale.set(width,tall,depth)
   node.rotation.set(0,Math.atan2(p.dx,p.dz),0)
   if(end)node.quaternion.setFromUnitVectors(up,vector.set(end.x,end.y,end.z).normalize())
@@ -238,7 +238,8 @@ function painter(root){
   return part(poleGeometry,streetMaterial,p,(a.y+b.y)*.5,r,Math.hypot(end.x,end.y,end.z),r,tint,detail,end)
  }
  function flush(){
-  for(const {group,batches,rails,detail,z} of tiles.values()){
+  for(const {group,batches,rails,detail,x,z} of tiles.values()){
+   group.position.x=x
    group.position.z=z
    group.userData.pedestrianRails=rails
    for(const batch of batches.values()){
@@ -255,7 +256,7 @@ function painter(root){
   }
   return (x,z)=>{
    for(const tile of tiles.values()){
-    const distance=Math.hypot(x-centerX(tile.z),z-tile.z)
+    const distance=Math.hypot(x-(origin?.x??centerX(tile.z)),z-tile.z)
     tile.group.visible=distance<273
     for(const mesh of tile.detail)mesh.visible=distance<133
    }
@@ -266,7 +267,7 @@ function painter(root){
 
 const ground=p=>height(p.x,p.z)+PAVEMENT
 
-function rail(art,a,b,tint){
+export function rail(art,a,b,tint){
  const length=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/length,dz=(b.z-a.z)/length
  const y0=ground(a),y1=ground(b)
  const span={x:(a.x+b.x)/2,z:(a.z+b.z)/2,dx,dz}
@@ -283,7 +284,7 @@ function rail(art,a,b,tint){
  for(let u=.10;u<.98;u+=.10)art.rod(railAt(u,.48),railAt(u,1.01),.011,tint)
 }
 
-function litterBin(art,p,move){
+export function litterBin(art,p,move){
  const y=ground(p)
  const tile=art.part(binGeometry,streetMaterial,p,y+.42,.255,.78,.255,0xc97527)
  tile.rails.push({...p,halfSpan:.14})
@@ -295,7 +296,7 @@ function litterBin(art,p,move){
  art.box(move(p,0,.267),y+.52,.009,.072,.082,0x428560,true)
 }
 
-function cabinet(art,p,move){
+export function cabinet(art,p,move){
  const y=ground(p)
  const tile=art.box(p,y+.07,.49,.13,.74,0x7e7d70)
  tile.rails.push({...p,halfSpan:.26})
@@ -314,7 +315,7 @@ function drain(art,p,move){
  art.box(p,y+.012,.025,.005,.62,0x767b73,true,true)
 }
 
-function prioritySign(){
+export function prioritySign(){
  if(typeof document==='undefined')return
  const canvas=document.createElement('canvas')
  canvas.width=384;canvas.height=96
@@ -332,7 +333,7 @@ function prioritySign(){
  return new T.MeshStandardMaterial({map,roughness:.78})
 }
 
-function priorityRail(art,stop,sites,material){
+export function priorityRail(art,stop,sites,material){
  const {curb,side}=stop
  const p=sites.move(curb,side*2.65,1.24)
  const a=sites.move(p,0,-.47),b=sites.move(p,0,.47)
@@ -349,7 +350,7 @@ function priorityRail(art,stop,sites,material){
  if(!material)return
  for(const direction of [-1,1]){
   const face=new T.Mesh(priorityGeometry,material)
-  face.position.set(p.x+p.dx*.012*direction,ground(p)+.675,p.z-tile.z+p.dz*.012*direction)
+  face.position.set(p.x-tile.x+p.dx*.012*direction,ground(p)+.675,p.z-tile.z+p.dz*.012*direction)
   face.rotation.y=Math.atan2(center.dx,center.dz)+(direction<0?-Math.PI/2:Math.PI/2)
   tile.group.add(face)
   tile.detail.push(face)
@@ -384,7 +385,7 @@ function replaceMedianHedge(art,layout){
 
 function buildFurniture(root,sites,priority){
  const {sidewalk,kerb,move,nearExit,nearStop,closeToCrossing}=sites
- const art=painter(root)
+ const art=streetFurniturePainter(root)
  for(const side of [-1,1]){
   for(let z=NORTH+5;z<SOUTH-3;z+=2.78){
    const p=kerb(z,side)

@@ -6,6 +6,7 @@ import {localTenant} from './storefronts.js'
 import {photosReady,shopTexture} from './photo-fronts.js'
 import {nightFactor} from './world.js'
 import {nathanArtwork,nathanTile,drawNathanFront} from './nathan-shops.js'
+import corridorSurvey from './pilot-data/corridors.json' with {type:'json'}
 import selection from './pilot-data/selection.json' with {type:'json'}
 
 const south=-780,north=-1275
@@ -13,7 +14,7 @@ const across=([x,z])=>(x-.192*z-133)/Math.hypot(1,.192)
 const origins=new Set(selection['mong-kok'].replace)
 const argyleLandmarks=new Set([5259,5279,5369,5370])
 const crossStreets=new Set(['Shantung Street','Argyle Street','Fife Street','Mong Kok Road','Nelson Street','Soy Street','Dundas Street'])
-const surveyedUpperFloors=new Set([5431,18611,5430,15776,5090,5210])
+const surveyedUpperFloors=new Set([5431,18611,5430,15776,5090,5210,...corridorSurvey.map(row=>row[0])])
 // Anchor the reference podiums to their clipped ground-floor footprints.
 const anchors=new Map([
  [5350,{id:'grand',en:'GRAND PLAZA',zh:'雅蘭中心',u:.44}],
@@ -149,7 +150,7 @@ function kind(type){
  return 'service'
 }
 
-function units(face){
+export function units(face){
  const {width,shops,raw={},seed}=face
  const slots=[]
  const add=(l,r,shop)=>{

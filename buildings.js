@@ -347,7 +347,7 @@ function cityMaterial(artwork, photoFacades) {
           facadeSample=textureGrad(windowMap,origin+span*uv,derivativesX*span,derivativesY*span);
         }
         facadeSample.rgb *= .52 + .48*smoothstep(0.,.15,min(min(paneUV.x,1.-paneUV.x),paneUV.y));
-        facadeSample.rgb = mix(facadeSample.rgb, vec3(.20,.29,.34), reflection * .45 * (1.0 - night * .78));
+        facadeSample.rgb = mix(facadeSample.rgb, vec3(.20,.29,.34), reflection * .28 * (1.0 - night * .78));
         if (vFacadeGlass.a > .5) {
           // Filter the printed mullions in screen space so distant, oblique
           // storefronts have continuous frames instead of dashed lines.
@@ -362,7 +362,7 @@ function cityMaterial(artwork, photoFacades) {
       if (cell >= 1.0 && cell <= 17.0) {
         facadeSample.rgb *= 0.84 + variation * 0.24;
         float reflection = smoothstep(0.07, 0.42, normalize(vViewPosition).y * -1.0);
-        if(cell>=12.0&&cell<=14.0)facadeSample.rgb=mix(facadeSample.rgb,vec3(.66,.82,.96),.34*reflection);
+        if(cell>=12.0&&cell<=14.0)facadeSample.rgb=mix(facadeSample.rgb,vec3(.66,.82,.96),.22*reflection);
       }
       if (vFacadeGlass.a > 0.5 && cell >= 1.0 && cell <= 17.0) {
         vec2 artwork = fract(localUv + vec2(0.0, 0.00001)) * ${CELL}.0;
@@ -1108,6 +1108,13 @@ function surveyedFootprint(points, setbacks, winding) {
 }
 
 // Footprint origin and outward-facing edge numbers of hand-modeled shops.
+// Preserve authored clearances, recessed corners and photographed landmarks.
+export function corridorBuildingExcluded(raw) {
+  const key = raw.p[0].join(',');
+  return raw.openBelow || raw.name === 'Central Building' || underpasses.has(key) ||
+    customFrontages.has(key) || facadeSetbacks.has(key);
+}
+
 const customFrontages = new Map([
   ['-1512.38,3222.91',[4,5,6,7]], ['-1492.82,3243.91',[3]],
   ['-1724.86,3135.7',[0,1]], ['-1743.1,3123.69',[3]], ['-1753.05,3131.96',[0,1]],

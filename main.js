@@ -3,6 +3,9 @@ import {autopilot} from './autopilot.js'
 import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
 import {nathanFronts} from './nathan-fronts.js'
+import {corridorPose} from './corridors.js'
+import {corridorFronts} from './corridor-fronts.js'
+import {corridorStreet} from './corridor-street.js'
 import {nathanStreet} from './nathan-street.js'
 import {surveyStream} from './survey-stream.js'
 import {pilotModels} from './pilot-models.js'
@@ -53,7 +56,7 @@ import {crossing} from './tunnel.js'
 import {pedestrians} from './people.js'
 import * as T from 'three'
 import {gunzipSync,strFromU8} from 'fflate'
-import {buildCity,unpackRetail} from './buildings.js'
+import {buildCity,unpackRetail,corridorBuildingExcluded} from './buildings.js'
 import {streetTiles} from './streets.js'
 import {makePlayerVehicle,vehicleLights} from './vehicles.js'
 import {fleet,equip} from './fleet.js'
@@ -241,7 +244,7 @@ async function main(){
  const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
  const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
-  nathanStart(net,query.get('nathan'))||findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
+  corridorPose(net,query.get('corridor'),query.get('m'))||nathanStart(net,query.get('nathan'))||findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
   (!roadMode&&!query.has('to')&&randomStart(net))||locate(net,places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
   const {name,x,z}=spawn.poi
@@ -302,10 +305,18 @@ async function main(){
  await step('Building the skyline…')
  for(const b of omitKowloon(core,stops))omitted.add(b)
  const clearance=buildingClearance(data.roads,net)
- const frontage=detailed?nathanFronts(world,data,net,{installed:surveyModels?.installed}):null
- const pavement=detailed?nathanStreet(world,data,net):null
+ const nathan=detailed?nathanFronts(world,data,net,{installed:surveyModels?.installed}):null
+ const expanded=detailed?corridorFronts(world,data,net,{
+  exclude:raw=>omitted.has(raw)||corridorBuildingExcluded(raw)||(!raw.regional&&!keepSouthBuilding(raw))
+ }):null
+ const frontage=detailed?(x,z,dt)=>{nathan(x,z,dt);expanded(x,z,dt)}:null
+ const originalStreet=detailed?nathanStreet(world,data,net):null
+ const fixtures=detailed?corridorStreet(world,data,net,{compact:mobile,heightAt:median.heightAt}):null
+ const pavement=detailed?(x,z,dt)=>{originalStreet(x,z,dt);fixtures(x,z,dt)}:null
  frontage?.(spawn.x,spawn.z,0);pavement?.(spawn.x,spawn.z,0)
- const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:detailed,nathanFacade:frontage?.facadeTop,nathanSurveyCutoff:frontage?.surveyCutoff})
+ const city=buildCity(world,data.buildings.filter(b=>!omitted.has(b)&&(b.regional||keepSouthBuilding(b))),data.roads.filter(r=>!r.tunnel),{x:spawn.x,z:spawn.z,radius:175,net,retail,storePilot:data.storePilot,pilotLighting,clearance,survey:detailed,
+  nathanFacade:detailed?(raw,edge)=>nathan.facadeTop(raw,edge)??expanded.facadeTop(raw,edge):null,
+  nathanSurveyCutoff:raw=>nathan?.surveyCutoff(raw)??expanded?.surveyCutoff(raw)})
  const streamed=detailed?surveyStream({nathanOnly:lite||fullSurvey,world,city,net,clearance,buildings:data.buildings,compact:mobile,
   live:!roadMode&&query.get('stream')!=='0',
   changed(a){

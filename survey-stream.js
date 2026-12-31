@@ -5,6 +5,8 @@ import {fit,footprint} from './survey-fit.js'
 import {localModel} from './survey-local.js'
 import localRows from './pilot-data/local.json' with {type:'json'}
 import nathanRows from './pilot-data/nathan.json' with {type:'json'}
+import corridorRows from './pilot-data/corridors.json' with {type:'json'}
+import {closestSurveyCorridor} from './survey-corridors.js'
 
 function reader(){
  if(typeof Worker==='undefined')return
@@ -157,11 +159,12 @@ function alongNathan(x,z){return z>=-1425&&z<=-650&&Math.abs(x+20-.185*(z+780))<
 
 export function surveyStream({world,city,buildings,net,clearance,compact,live,nathanOnly=false,changed,request=reader()}){
  const warm=new Map([...localRows,...nathanRows].map(([k,id,key,,,,bundle])=>[buildings[k],{id,key,local:true,bundle}]))
+ for(const [k,id,key,,,,bundle] of corridorRows)warm.set(buildings[k],{id,key,local:true,bundle,corridor:true})
  const active=new Map(),failed=new Set(),pending=new Map(),cache=new Map(),loading=new Map(),delayed=new Map()
  const liveRequest=live&&!compact&&canFetchLive()&&request
- let x=Infinity,z=Infinity,heading,fx=0,fz=0,candidates=[],radius=0,limit=0,dirty=true
+ let x=Infinity,z=Infinity,heading,fx=0,fz=0,candidates=[],radius=0,limit=0,dirty=true,expandedStreet=false
  let prevX=Infinity,prevZ=Infinity,prevHeading,lastRequest=-Infinity,nextTime=0,retryAt=Infinity,attempts=0,detailTask
- const stats={active:0,installed:0,evicted:0,rejected:0,failed:0,local:0,live:0,nathan:0,hybrid:0}
+ const stats={active:0,installed:0,evicted:0,rejected:0,failed:0,local:0,live:0,nathan:0,corridor:0,hybrid:0}
  const distance=a=>Math.hypot(Math.max(a.l-x,0,x-a.r),Math.max(a.f-z,0,z-a.g))
  const score=(a,entry)=>distance(a)+44*(1-(fx*(a.x-x)+fz*(a.z-z))/Math.max(1,Math.hypot(a.x-x,a.z-z)))-
    Math.min(18,a.b.h*.23)-(entry?.bundle?22:0)
@@ -190,7 +193,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,na
   const direct=warm.get(a.b)
   const allowed=entry=>!failed.has(failureKey(a,entry))&&(delayed.get(failureKey(a,entry))??0)<=now
   if(direct&&allowed(direct))return direct
-  if(localOnly||!liveRequest||city.surveyCutoff?.(a.b)!==undefined)return
+  if(localOnly||!liveRequest||expandedStreet&&(nathanOnly||distance(a)>190)||city.surveyCutoff?.(a.b)!==undefined)return
   const drift=Math.min(4.5,.9+Math.sqrt(a.w*a.d)*.095)
   const primary=sheet(...hkGrid(a.x,a.z))
   const keys=new Set([primary])
@@ -248,10 +251,14 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,na
     release(record);delayed.set(retryKey,performance.now()+1100);return
    }
    if(victim)remove(victim.a.b,victim)
-   record.a=a;record.bundle=entry.bundle
+   record.a=a;record.bundle=entry.bundle;record.corridor=entry.corridor
    world.add(record.group);active.set(b,record)
    stats.active=active.size;stats.installed++
-   if(entry.local){stats.local++;if(entry.bundle)stats.nathan++}else stats.live++
+   if(entry.local){
+    stats.local++
+    if(entry.corridor)stats.corridor++
+    else if(entry.bundle)stats.nathan++
+   }else stats.live++
    if(cutoff!==undefined)stats.hybrid++
    changed(a,record.group)
   }catch(error){
@@ -304,7 +311,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,na
    if(job.entry.local)localJobs++;else liveJobs++
   }
   let canLocal=localJobs<(compact?1:2)
-  let canLive=!localOnly&&!liveJobs&&liveRequest&&attempts<18&&now-lastRequest>=900
+  let canLive=!localOnly&&!(expandedStreet&&nathanOnly)&&!liveJobs&&liveRequest&&attempts<18&&now-lastRequest>=900
   for(const a of candidates){
    if(!canLocal&&!canLive)break
    if(active.has(a.b)||pending.has(a.b)||tooClose(a))continue
@@ -333,12 +340,22 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,na
    prevX=x;prevZ=z;prevHeading=bearing
    fx=bearing===undefined?0:Math.sin(bearing);fz=bearing===undefined?0:-Math.cos(bearing)
    const nathan=alongNathan(x,z)
-   radius=nathan?(compact?165:240):nathanOnly?0:(compact?125:190)
-   limit=nathan?(compact?11:26):nathanOnly?0:(compact?3:13)
+   const corridor=closestSurveyCorridor(x,z,75)
+   expandedStreet=Boolean(corridor)&&!nathan
+   const street=nathan||expandedStreet
+   radius=street?(compact?165:240):nathanOnly?0:(compact?125:190)
+   limit=street?(compact?11:26):nathanOnly?0:(compact?3:13)
+   const eligible=a=>{
+    const entry=warm.get(a.b)
+    if(entry?.corridor)return Boolean(corridor||nathan)
+    if(expandedStreet)return Boolean(entry)||!nathanOnly&&distance(a)<(compact?125:190)
+    return !nathanOnly||nathan&&alongNathan(a.x,a.z)
+   }
    candidates=radius?city.nearbyBuildings(x,z,radius+65).map(footprint).filter(a=>
-    a&&distance(a)<radius&&(!nathanOnly||alongNathan(a.x,a.z))):[]
+    a&&distance(a)<radius&&eligible(a)):[]
    candidates.sort((a,b)=>score(a,warm.get(a.b))-score(b,warm.get(b.b)))
-   for(const [b,entry] of active)if(distance(entry.a)>radius+58)remove(b,entry)
+   for(const [b,entry] of active)if((!eligible(entry.a)&&!tooClose(entry.a))||
+      distance(entry.a)>radius+(entry.corridor?30:58))remove(b,entry)
    if(active.size>limit){
     const sorted=[...active.values()].sort((a,b)=>score(b.a,b)-score(a.a,a))
     for(const entry of sorted)if(active.size>limit&&!tooClose(entry.a))remove(entry.a.b,entry)
@@ -352,7 +369,7 @@ export function surveyStream({world,city,buildings,net,clearance,compact,live,na
   textureDetail(localOnly)
   for(const [key,time] of delayed)if(time<=now){delayed.delete(key);dirty=true}
   if(failed.size>768)failed.delete(failed.values().next().value)
-  if(dirty||now>=retryAt||liveRequest&&attempts<18&&now-lastRequest>=900){
+  if(dirty||now>=retryAt||!(expandedStreet&&nathanOnly)&&liveRequest&&attempts<18&&now-lastRequest>=900){
    if(now>=retryAt)retryAt=Infinity
    dirty=false;schedule(now,localOnly)
   }

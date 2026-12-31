@@ -111,7 +111,7 @@ vec3 curtain(){
  vec3 tint=silver?vec3(.54,.675,.78):bronze?vec3(.96,.635,.33):
   type<1.5?vec3(.32,.535,.69):type<3.5?vec3(.163,.29,.365):lobby?vec3(.26,.395,.425):vec3(.41,.61,.81);
  vec3 metal=bronze?vec3(.76,.52,.275):vec3(.55,.625,.68);
- vec3 face=reflection*mix(tint,vec3(.95),grazing*.92);
+ vec3 face=mix(vec3(.19),reflection,.76)*mix(tint,vec3(.95),grazing*.72);
  float floorTone=randomPane(vec2(6.,cell.y));
  float vision=1.-bars(grid.y,lobby?.045:.19,fw.y);
  float blind=smoothstep(.73,.79,section)*smoothstep(.18,.32,sub.y)*step(sub.y,.55+section*.38);
@@ -120,7 +120,7 @@ vec3 curtain(){
  float rails=bars(grid.y,.028,fw.y);
  float gasket=bars(grid.y-.11,.016,fw.y);
  float glassLight=.65+.11*detail*(rnd-.5)+.14*(floorTone-.5)*detail;
- face=face*(glassLight+.18*grazing)+interior*detail*(1.-grazing);
+ face=face*(glassLight+.12*grazing)+interior*detail*(1.-grazing);
  face*=mix(silver?.68:.81,1.,vision);
  face*=.91+.18*abs(dot(N,normalize(vec3(.7,.2,.46))));
  face=mix(face,metal*(.48+reflection*.68),max(fins,rails));

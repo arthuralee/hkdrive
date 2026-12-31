@@ -16,8 +16,8 @@ const machined = material(0x9aa1a7, 0.33, 0.72);
 const rotor = material(0x68696a, 0.54, 0.67);
 const coasterSteel = material(0xd3c8a8, 0.59, 0.33);
 const glass = lacquer(new THREE.MeshPhysicalMaterial({
-  color: 0x18262e, roughness: 0.17, metalness: 0.43,
-  clearcoat: 0.85, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
+  color: 0x18262e, roughness: 0.23, metalness: 0.31,
+  clearcoat: 0.64, clearcoatRoughness: 0.19, side: THREE.DoubleSide,
 }), true);
 const glassEdge = material(0x080d12, 0.29, 0.31);
 const amber = material(0xef7c16, 0.29, 0.23, { emissive: 0xab3200, emissiveIntensity: 0.24 });
@@ -29,15 +29,15 @@ export function vehicleLights(dark, cloudy) {
 const darkRed = material(0x510913, 0.24, 0.36, { emissive: 0x50060b, emissiveIntensity: 0.28 });
 const trafficSolid = material(0xffffff, 0.44, 0.26, { vertexColors: true });
 const trafficPaint = lacquer(new THREE.MeshPhysicalMaterial({
-  color: 0xffffff, vertexColors: true, roughness: 0.27, metalness: 0.29,
-  clearcoat: 0.7, clearcoatRoughness: 0.19, side: THREE.DoubleSide,
+  color: 0xffffff, vertexColors: true, roughness: 0.34, metalness: 0.22,
+  clearcoat: 0.52, clearcoatRoughness: 0.26, side: THREE.DoubleSide,
 }));
 const textureCache = new Map();
 
 function paint(color) {
   return lacquer(new THREE.MeshPhysicalMaterial({
-    color, roughness: 0.19, metalness: 0.36, clearcoat: 0.94,
-    clearcoatRoughness: 0.13, side: THREE.DoubleSide,
+    color, roughness: 0.29, metalness: 0.25, clearcoat: 0.64,
+    clearcoatRoughness: 0.22, side: THREE.DoubleSide,
   }));
 }
 

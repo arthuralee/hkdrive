@@ -45,6 +45,16 @@ export function facadePhotoFor(edge, height, seed) {
   return {tile: photoFacadeFlag + panel * 32 + edge.tile, width: widths[panel]};
 }
 
+// The same decoded photographs supply close-up window crops in street tiles.
+// Tiles may be built before the city atlas is ready or evicted mid-download.
+let facadeImage;
+const waiting = new Set();
+export function onFacadeImage(draw) {
+  if (facadeImage) draw(facadeImage);
+  else waiting.add(draw);
+  return () => waiting.delete(draw);
+}
+
 export function loadFacadePhotos(texture, grid) {
   const ready = {value: false};
   asset('pilot-data/facades.webp').then(async response => {
@@ -70,6 +80,9 @@ export function loadFacadePhotos(texture, grid) {
       context.restore();
       texture.needsUpdate = true;
       ready.value = true;
+      facadeImage = image;
+      for (const draw of waiting) draw(image);
+      waiting.clear();
     } finally {
       URL.revokeObjectURL(url);
     }

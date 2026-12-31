@@ -216,3 +216,12 @@ Open `?nathan=0` for the south end, `?nathan=250` for Argyle Street or `?nathan=
 Run `ROUTES=references/nathan.json OUTPUT=../nathan-captures node capture/drive.mjs` after building. The manifest retains the 21 source photo links, credits and calibrated game cameras. Frames prefixed with `p` face a photographed subject. Those prefixed with `d` show the northbound taxi camera every 25 metres. To repeat a subset, set `IDS` to a text file listing frame IDs. Photo positions and dates vary.
 
 The local survey bundles contain 33 additional models. Six use surveyed upper floors clipped to meet the modelled lower façade. Photo-guided towers, storefront depths and pedestrian links derived from mapped pavements are estimates. Texture sources and reuse terms are in `pilot-data/nathan-credits.txt`.
+
+### Five-kilometre streetscape experiment
+
+Use `?corridor=wan-chai&m=380` to start 380 metres along a route, with street detail enabled. The other route IDs are `mong-kok` (Shanghai Street), `yau-ma-tei` (Nathan Road south of the original pilot), `central` (Des Voeux Road Central) and `north-point` (King's Road). Routes follow a directed carriageway. Distance zero refers to the first vertex in `corridors.json`.
+
+The planner selects street-facing building edges, filters out obstructed and custom faces, and assigns nearby mapped tenants to shop bays. Unmatched bays and the architectural treatment of the first three floors are inferred. Existing survey geometry replaces upper floors on eligible buildings. Kerbside fixtures depend on the loaded pavement and leave clearances around tracks, crossings and entrances.
+
+- To inspect a change, run `npm run build`, then `ROUTES=corridors.json OUTPUT=../corridor-captures node capture/drive.mjs`. This saves five forward views and two angled views per street. Set `MOBILE=1` for compact graphics or `IDS=../stations.txt` to select space-separated camera IDs such as `central-380`.
+- To refresh the local surveyed models, run `node tools/pack-survey-corridors.mjs ../survey-cache` with curl, ImageMagick and access to the Lands Department archives. The optional cache keeps downloaded ranges outside the game. Rebuild and run `node survey-check.mjs` to verify model fits, seam heights, loading and eviction over the five kilometres.

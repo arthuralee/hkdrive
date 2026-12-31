@@ -74,7 +74,7 @@ export function lacquer(material,window=false){
     float graze=pow(1.-abs(dot(normal,viewDir)),3.);
     float light=cityExposure;
     ${window?`
-     outgoingLight=outgoingLight*.36+sky*vec3(.78,.89,.93)*(.195+.31*graze)*light;
+     outgoingLight=outgoingLight*.36+sky*vec3(.78,.89,.93)*(.125+.22*graze)*light;
      // Keep the rear shelf and the pair of head restraints legible
      // through the reflections without adding another transparent pass.
      if(cabinPoint.z>.935&&cabinPoint.z<1.44&&abs(cabinPoint.x)<.66){
@@ -88,7 +88,7 @@ export function lacquer(material,window=false){
      if(cabinPoint.z>.89&&cabinPoint.z<1.44&&abs(cabinPoint.x)<.58&&cabinPoint.y>1.06&&cabinPoint.y<1.52)
        outgoingLight*=1.-.115*(1.-smoothstep(.01,w+.02,filament))*(1.-smoothstep(.32,.85,w));
     `:`
-     outgoingLight=outgoingLight*.94+sky*(.055+.22*graze)*light;
+     outgoingLight=outgoingLight*.94+sky*(.032+.14*graze)*light;
     `}
     #include <opaque_fragment>`)
  }

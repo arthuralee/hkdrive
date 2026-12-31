@@ -78,12 +78,12 @@ export function surveyMaterial(map) {
             vec3 ray = inverseTransformDirection(reflect(-eye, normal), viewMatrix);
             float fresnel = facadeFresnel(normal, eye);
             vec3 reflected = facadeReflection(ray, 1.15);
-            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.22 + .39 * fresnel));
+            outgoingLight = mix(outgoingLight, reflected, glass * reflectionDay * (.115 + .26 * fresnel));
           }
         }
         #include <opaque_fragment>
       `)
   }
-  material.customProgramCacheKey = () => 'survey-facade-reflection-v1'
+  material.customProgramCacheKey = () => 'survey-facade-reflection-v2'
   return material
 }

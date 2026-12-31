@@ -44,6 +44,39 @@ data.retail.strips=packRetail(data,planRetail(data,true)).fronts
 data.walkPaths=JSON.parse(fs.readFileSync('walk-paths.json'))
 // Nathan Road pavement links sampled from the mapped surface polygons and clipped clear of the road network.
 data.walkPaths.push(...JSON.parse(fs.readFileSync('nathan-walk-paths.json')))
+// Keep the two street planners off the full Hong Kong scene graph at boot.
+// Include the 64 m tile halo, pavement obstacle search and smoothing margin.
+// Crossings can split roads after loading. Only building indices remain stable.
+const boxes=JSON.parse(fs.readFileSync('corridors.json')).flatMap(c=>c.lines.flatMap(line=>
+ line.slice(1).map(([x,z],i)=>[Math.min(x,line[i][0])-210,Math.min(z,line[i][1])-210,
+  Math.max(x,line[i][0])+210,Math.max(z,line[i][1])+210])))
+function streetIndex(core,regional){
+ const cells=new Set(),key=(i,j)=>i*10000+j
+ const visit=([x,z,l,r],test)=>{
+  for(let i=Math.floor(x/100);i<=Math.floor(l/100);i++)
+   for(let j=Math.floor(z/100);j<=Math.floor(r/100);j++)if(test(key(i,j)))return true
+ }
+ for(const box of boxes)visit(box,k=>{cells.add(k)})
+ const result=[]
+ function include(p,index){
+  let x=Infinity,z=Infinity,l=-Infinity,r=-Infinity
+  for(const [a,b] of p){x=Math.min(x,a);z=Math.min(z,b);l=Math.max(l,a);r=Math.max(r,b)}
+  if(visit([x,z,l,r],k=>cells.has(k)))result.push(index)
+ }
+ core.forEach((b,i)=>include(b.p,i))
+ regional.forEach((b,i)=>include(b.p??b[0],core.length+i))
+ return result
+}
+const extra=part=>JSON.parse(zlib.gunzipSync(fs.readFileSync('regional/regional-'+part+'.bin')))
+function streetRoadIds(){
+ const regional=extra('roads').roads
+ const roads=data.roads.concat(regional)
+ return [...new Set(streetIndex(data.roads,regional).map(i=>roads[i].id))]
+}
+data.corridorIndex={
+ buildings:streetIndex(data.buildings,extra('buildings')),
+ roadIds:streetRoadIds()
+}
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')
 fs.writeFileSync('dist/kowloon.bin',zlib.gzipSync(bytes,{level:9}))
