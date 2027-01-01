@@ -11,9 +11,22 @@ const segments=corridors.flatMap(({id,name,lines})=>lines.flatMap(points=>{
  })
 }))
 
+// Preserve original tie order, including at intersections and shared endpoints.
+const cells=new Map(),cell=(i,j)=>i*10000+j,halo=80
+for(const s of segments){
+ const x=s.x+s.dx*s.length,z=s.z+s.dz*s.length
+ for(let i=Math.floor((Math.min(s.x,x)-halo)/100);i<=Math.floor((Math.max(s.x,x)+halo)/100);i++){
+  for(let j=Math.floor((Math.min(s.z,z)-halo)/100);j<=Math.floor((Math.max(s.z,z)+halo)/100);j++){
+   const key=cell(i,j)
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(s)
+  }
+ }
+}
 export function closestSurveyCorridor(x,z,maxDistance){
  let closest
- for(const segment of segments){
+ const nearby=maxDistance<=halo?cells.get(cell(Math.floor(x/100),Math.floor(z/100))):segments
+ for(const segment of nearby??[]){
   const {x:sx,z:sz,dx,dz,length}=segment
   const px=x-sx,pz=z-sz
   if(Math.abs(px)>length+maxDistance||Math.abs(pz)>length+maxDistance)continue

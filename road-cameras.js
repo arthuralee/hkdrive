@@ -29,7 +29,7 @@ const tripods = {
  69:[-5,8,7.5,291,6,56,'Exterior view at walkway height. The hotel interior in the reference is not modeled.'],
  72:[-4,-6,1.66,224,2,54,'Facing the sitting-out area beside the sidewalk.'],
  75:[-2,2,1.75,44,21,75,'Looking up at the podium across the sloping sidewalk.'],
- 76:[-10,6,8.8,319,2,55,'Looking along the viaduct from its edge. The station and lower street are missing from this part of the model.'],
+ 76:[3.164584,-36.331897,1.85,292,4,55,'Looking northwest along the surface carriageway, about 47 m from the photo. The station and lower road levels remain incomplete.'],
  77:[13,-8,11.5,159,4,46,'Looking across the road toward the Lam Tin frontage. Buildings here use simplified geometry.'],
  79:[-10,-23,1.72,172,1,55,'Looking along the sidewalk near South Bay Road Garden. The planting and seating are approximate.'],
  83:[-19,-2,2.5,111,2,54,'Across the street toward the sports park. The stadium is not individually modeled.']

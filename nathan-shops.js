@@ -2,6 +2,7 @@ import * as T from 'three'
 import {height} from './elevation.js'
 import {onFacadeImage} from './facade-photos.js'
 import {compact} from './mobile-profile.js'
+export {corridorArchitecture} from './corridor-style.js'
 
 const boxGeometry=new T.BoxGeometry()
 const colours=new Map()
@@ -53,6 +54,13 @@ const tone=(value,factor)=>color(value).clone().multiplyScalar(factor).getHex()
 const panes=[
  [0,13,30,56,46],[0,68,31,57,45],[3,12,51,63,49],[5,36,56,70,67],
  [7,32,45,66,44],[8,4,3,86,42],[10,19,60,62,43],[11,31,4,92,63],
+ [12,10,19,106,66],[13,8,12,110,55],[2,64,51,55,51],[14,71,48,49,78],
+]
+const fittings=[
+ ['#89837a','#57534d',3], // weathered roller shutter
+ ['#7e8580','#59645f',3], // painted steel shutter
+ ['#5c686a','#39494a',8], // lowered blinds behind glass
+ ['#b2b6ac','#8a9795',0], // diffused glazing for a lobby or clinic
 ]
 export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
  const canvas=typeof document==='undefined'?null:document.createElement('canvas')
@@ -65,20 +73,30 @@ export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
  if(canvas){canvas.width=dim;canvas.height=atlasHeight}
  const ctx=canvas?.getContext('2d'),texture=canvas?new T.CanvasTexture(canvas):null
  if(texture){texture.colorSpace=T.SRGBColorSpace;texture.flipY=false;texture.anisotropy=compact?2:4}
- // Copy eight panes into a single strip below the labels. This shares the
- // existing material, draw call and network request even on compact devices.
+ // Fit the cropped glass and shop fittings in the same strip as the labels.
  let releasePanes
+ const paneRect=i=>[i%columns*cw,rows*ch+Math.floor(i/columns)*paneHeight/2,cw,paneHeight/2]
  if(ctx&&labelSlots){
   ctx.fillStyle='#566469'
   ctx.fillRect(0,rows*ch,dim,paneHeight)
+  for(const [i,[bg,ink,step]] of fittings.entries()){
+   const [x,y,w,h]=paneRect(panes.length+i)
+   ctx.fillStyle=bg;ctx.fillRect(x,y,w,h)
+   ctx.fillStyle=ink
+   if(step)for(let j=step;j<h;j+=step)ctx.fillRect(x,y+j,w,1)
+   else ctx.fillRect(x,y+h*.63,w,1)
+  }
   releasePanes=onFacadeImage(image=>{
    panes.forEach(([tile,x,y,w,h],i)=>{
-    ctx.drawImage(image,tile%4*128+x,Math.floor(tile/4)*128+y,w,h,i*cw,rows*ch,cw,paneHeight)
+    ctx.drawImage(image,tile%4*128+x,Math.floor(tile/4)*128+y,w,h,...paneRect(i))
    })
    texture.needsUpdate=true
   })
  }
- const paneUV=panes.map((_,i)=>[(i*cw+2)/dim,(rows*ch+2)/atlasHeight,((i+1)*cw-2)/dim,1-2/atlasHeight])
+ const paneUV=Array.from({length:panes.length+fittings.length},(_,i)=>{
+  const [x,y,w,h]=paneRect(i)
+  return [(x+2)/dim,(y+2)/atlasHeight,(x+w-2)/dim,(y+h-2)/atlasHeight]
+ })
  const signs=new T.MeshBasicMaterial({map:texture,color:0xffffff,vertexColors:Boolean(labelSlots)})
  signs.onBeforeCompile=s=>{
   s.uniforms.evening=night
@@ -110,9 +128,9 @@ export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
    diffuseColor.rgb*=.97+grain*.055+ageing*.035;`)
  }
  const ids=new Map()
- function label(en,zh,bg,ink,vertical=false,tag='',aspect=2.8){
+ function label(en,zh,bg,ink,vertical=false,tag='',aspect=2.8,style=''){
   const scale=Math.min(1.4,3.3/aspect)
-  const key=[en,zh,bg,ink,vertical,tag,Math.round(scale*8)].join('\n')
+  const key=[en,zh,bg,ink,vertical,tag,Math.round(scale*8),style].join('\n')
   if(ids.has(key))return ids.get(key)
   if(ids.size===columns*rows)return
   const id=ids.size,x=id%columns*cw,y=Math.floor(id/columns)*ch
@@ -128,8 +146,13 @@ export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
    }
    ctx.fillStyle=ink
   }
+  if(style==='painted'){
+   ctx.strokeStyle=ink;ctx.globalAlpha=.35;ctx.lineWidth=2;ctx.strokeRect(8,9,240,110);ctx.globalAlpha=1
+  }else if(style==='lettering'){
+   ctx.shadowColor='#2228';ctx.shadowOffsetY=3
+  }
   if(vertical){
-   const glyphs=[...(zh||en.replace(/[^A-Z]/gi,'')).slice(0,5)]
+   const glyphs=[...(zh||en?.replace(/[^A-Z]/gi,'')||'').slice(0,5)]
    ctx.font='700 148px "Noto Sans CJK HK", "PingFang TC", "Microsoft JhengHei", sans-serif'
    glyphs.forEach((ch,i)=>{
     ctx.save();ctx.translate(128,128*(i+.5)/glyphs.length);ctx.scale(1,.84/glyphs.length)
@@ -138,12 +161,15 @@ export function nathanArtwork(windowMap,night,plates,towers,{labelSlots=0}={}){
   }else{
    ctx.translate(128,0);ctx.scale(scale,1)
    const visible=Math.min(240,232/scale)
+   const serif=style==='lettering'||style==='painted'
+   const fonts=serif?'"Noto Serif CJK HK", "Songti TC", "PMingLiU", serif':
+    '"Noto Sans CJK HK", "PingFang TC", "Microsoft JhengHei", sans-serif'
    if(zh){
-    ctx.font=`700 ${en?52:64}px "Noto Sans CJK HK", "PingFang TC", "Microsoft JhengHei", sans-serif`
+    ctx.font=`700 ${en?52:64}px ${fonts}`
     ctx.fillText(zh,0,en?46:65,visible)
    }
    if(en){
-    ctx.font=`${zh?600:700} ${zh?26:58}px Arial, sans-serif`
+    ctx.font=`${zh?600:700} ${zh?26:58}px ${style==='lettering'?'Georgia, serif':'Arial, sans-serif'}`
     ctx.fillText(en,0,zh?94:65,visible)
    }
   }
@@ -221,9 +247,9 @@ export function nathanTile(art,z,{x=.192*z+133,name='Nathan Road'}={}){
  function pane(f,l,r,b,t,d,id,shade){
   atlasFace(labels,quad(f,l,r,b,t,d),art.paneUV[id],shade)
  }
- function sign(f,l,r,b,t,d,shop,bg,ink){
+ function sign(f,l,r,b,t,d,shop,bg,ink,style){
   const tag=/^7-eleven$/i.test(shop.en)?'7':''
-  atlasFace(labels,quad(f,l,r,b,t,d),art.label(shop.en,shop.zh,bg,ink,false,tag,(r-l)/(t-b)),0xffffff)
+  atlasFace(labels,quad(f,l,r,b,t,d),art.label(shop.en,shop.zh,bg,ink,false,tag,(r-l)/(t-b),style),0xffffff)
  }
  function blade(f,u,b,t,back,front,shop,bg,ink){
   const left=art.label(shop.en,shop.zh,bg,ink,true)
@@ -545,92 +571,203 @@ function shopfront(batch,face,shop,base,overlay){
  }
 }
 
-// Structural families determine the relative floor heights, the solid-to-glazed
-// ratio and the fixtures. Local variations adjust bay proportions, glazing
-// and cladding within each family.
-const corridorVariations=[
- {palette:[0xb5aa94,0xd3c7ad,0x8b806b,0x59564b],spacing:1.05,pier:1.10,sill:.05,transom:.73,glazing:0x576d70},
- {palette:[0xa5aca2,0xc6ccbc,0x77887d,0x465750],spacing:.90,pier:.83,sill:-.05,transom:.67,glazing:0x566b5d},
- {palette:[0xb1a092,0xcdb9a4,0x937664,0x604e45],spacing:.94,pier:1.20,sill:.10,transom:.78,glazing:0x4c5556},
- {palette:[0xa6a9a6,0xcdd0c6,0x7f8887,0x535e61],spacing:1.12,pier:.78,sill:-.10,transom:.66,glazing:0x627a80},
- {palette:[0xb4a492,0xbeb0a1,0x916c58,0x604438],spacing:1.00,pier:1.30,sill:.12,transom:.80,glazing:0x55655e},
- {palette:[0x9da2a6,0xb7c1c1,0x697c83,0x44575f],spacing:1.09,pier:.85,sill:-.09,transom:.71,glazing:0x4c6579},
-]
-const corridorFamilies=[
- {name:'recessed',bay:2.52,slab:.13,pier:.22,sill:.61,floors:[3.86,6.87,9.91]},
- {name:'balconies',bay:3.21,slab:.23,pier:.18,sill:.45,floors:[4.01,7.17,10.28]},
- {name:'ribbon',bay:2.18,slab:.15,pier:.09,sill:.36,floors:[4.23,7.49,10.81]},
- {name:'stone',bay:2.62,slab:.19,pier:.29,sill:.68,floors:[4.41,7.82,11.16]},
- {name:'screens',bay:2.32,slab:.12,pier:.13,sill:.49,floors:[3.78,6.74,9.72]},
- {name:'projecting',bay:2.88,slab:.19,pier:.22,sill:.67,floors:[4.07,7.32,10.52]},
-]
-export function corridorArchitecture(seed,raw){
- const commercial=/commercial|office|hotel|mall|plaza|shopping/i.test(`${raw.type??''} ${raw.name??''}`)
- const choices=commercial?[2,3,5,2,0,4]:[0,1,2,3,4,5]
- const family=corridorFamilies[choices[seed%choices.length]]
- const variant=(seed>>>11)%corridorVariations.length
- const {palette,spacing,pier,sill,transom,glazing}=corridorVariations[variant]
- return {...family,palette,bay:family.bay*spacing,pier:family.pier*pier,
-  sill:family.sill+sill,transom,glazing,id:`${family.name}-${variant}`}
+function corridorShopfront(batch,f,shop){
+ const {block,glass,pane,sign,blade}=batch,{l,r,en,id,kind,known}=shop
+ const {architecture,projection,seed}=f
+ const {palette,shop:profile,weather}=architecture
+ const [wall,trim,middle,shadow]=palette
+ const w=r-l
+ if(w<1.25)return
+ const hash=Math.imul(id^(seed>>>9),0x45d9f3b)>>>0
+ const style=profile.signs[(hash>>>9)%profile.signs.length]
+ const options=defaultBrands[kind],brand=brands.find(([pattern])=>pattern.test(en))?.slice(1)
+ const [bg,ink,frame]=brand??options[(hash>>>3)%options.length]
+ const front=Math.min(.18,projection-.09)-((kind==='lobby'||style==='transom')?.075:0)
+ const back=front-profile.recess-(hash%5)*.035
+ const points=[l,(l+r)*.5,r].map(u=>height(...f.point(u,front)))
+ const base=Math.max(...points)+.03,min=Math.min(...points)
+ const top=f.y+Math.min(f.floors[0],f.high*.81)
+ const boardH=style==='board'?.70+(hash%3)*.12:style==='painted'?.59:style==='transom'?.37:.28+(hash%4)*.04
+ const fascia=Math.min(top-.14,base+(style==='transom'?4.06:3.69))
+ const boardY=fascia-boardH
+ const opening=Math.min(boardY-.065,base+(style==='strip'?2.86:3.34))
+ if(opening-base<1.4)return
+ const draw=(a,c,d,e,g,h,t,solid=false,angle=0)=>block(f,a,c,d,e,g,Math.min(h,projection),t,solid,angle)
+ const post=Math.min(w*.18,(f.architecture.name==='stone'?.36:.21)+(hash%5)*.036)
+ const left=l+post,right=r-post
+ const surround=kind==='gold'?middle:style==='lettering'?trim:wall
+ draw(l,r,min-.44,top,back-.26,back,shadow,true)
+ draw(l,r,min-.23,base+.025,back,front,trim)
+ draw(l+.016,left,min-.12,top,back,front,surround)
+ draw(right,r-.016,min-.12,top,back,front,surround)
+ draw(left,right,opening,top,back,front,style==='lettering'?surround:middle)
+ draw(l+.024,r-.024,min+.03,base+(style==='painted'?.27:.13),front-.015,front+.016,shadow)
+ if(style==='transom'||style==='lettering'){
+  draw(l+.02,r-.02,top-.105,top,front-.035,front+.042,trim)
+ }
+ const sill=base+(kind==='gold'?.42:kind==='market'?.08:kind==='food'?.18:.11)
+ const shutters=!known&&(kind==='service'||kind==='market')&&weather>.58&&hash%11<2
+ const glassDepth=back+.035
+ const frameDepth=shutters?front-.135:back+(front-back)*(.45+(hash%5)*.06)
+ if(shutters){
+  pane(f,left,right,base,opening-.03,frameDepth-.002,12+(hash&1),0xdbd9d1)
+  draw(left,right,opening-.14,opening,frameDepth-.12,frameDepth+.08,middle)
+  draw(left,right,base+.042,base+.079,frameDepth-.014,frameDepth+.025,metal)
+ }else{
+  const display=windows[kind][(hash>>>6)%windows[kind].length]
+  const displayTint=kind==='gold'?0xf1dcc1:style==='transom'?0xc9d2d0:0xe4ded3
+  const divisions=w<3.05?2:w>6.8?4:3
+  const spans=right-left,doorSpan=Math.min(1.74,spans*(divisions===2?.53:.36))
+  const offset=(hash>>>17)%3
+  const doorL=left+(spans-doorSpan)*[.04,.50,.94][offset],doorR=doorL+doorSpan
+  const show=(a,c)=>glass(f,a,c,sill,opening-.02,glassDepth,display,displayTint)
+  show(left,doorL)
+  show(doorR,right)
+  if(kind==='lobby'||kind==='health'){
+   pane(f,doorL,doorR,base+.04,opening-.02,glassDepth+.001,15,0xbec8c5)
+  }else{
+   glass(f,doorL,doorR,base+.04,opening-.02,glassDepth+.001,display,0xb3b7af)
+  }
+  draw(left,doorL,base,sill,back,frameDepth+.08,frame)
+  draw(doorR,right,base,sill,back,frameDepth+.08,frame)
+  draw(left,right,opening-.052,opening+.014,frameDepth-.07,frameDepth+.055,metal)
+  const bar=style==='transom'?.022:.032
+  const uprights=[left,right]
+  if(doorL-left>.07)uprights.push(doorL)
+  if(right-doorR>.07)uprights.push(doorR)
+  if(divisions===4)uprights.push(offset<1?(doorR+right)*.5:(left+doorL)*.5)
+  for(const u of uprights)draw(u-bar,u+bar,base+.04,opening,frameDepth-.055,frameDepth+.055,metal)
+  if(doorSpan>1.24){
+   const m=(doorL+doorR)*.5
+   draw(m-.018,m+.018,base+.04,opening,frameDepth-.024,frameDepth+.042,metal)
+  }
+  const handle=doorR-Math.min(.18,doorSpan*.20)
+  draw(handle-.024,handle+.024,base+.88,base+1.32,frameDepth+.045,frameDepth+.10,steel)
+  draw(left,right,base+.012,base+.052,back,front-.02,shadow)
+  // Different layouts leave different parts of the display unobstructed.
+  if(kind==='gold'&&Math.max(doorL-left,right-doorR)>1.18){
+   const [a,c]=doorL-left>right-doorR?[left+.10,doorL-.10]:[doorR+.10,right-.10]
+   draw(a,c,sill,sill+.60,back+.15,frameDepth-.08,0x766957)
+   draw(a,c,sill+.60,sill+.654,back+.13,frameDepth-.02,0xc1ad8b)
+  }else if(kind==='market'&&doorL-left>.82&&profile.awning>.65){
+   for(let i=0;i<2;i++){
+    const a=left+.06+i*.35
+    draw(a,a+.32,base+.03,base+.30,frameDepth-.15,front-.08,[0x827357,0x61705c][i])
+   }
+  }else if(kind==='food'&&hash%3===0){
+   draw(left+.13,Math.min(left+.65,right-.11),base+.53,base+1.4,frameDepth-.067,frameDepth+.038,0x847963)
+  }
+ }
+ const widthFactor=kind==='lobby'?.76:style==='lettering'?.72:style==='transom'?.88:style==='painted'?.93:.97
+ const size=w*widthFactor,pad=(w-size)*.5,align=style==='painted'?(hash&1?.82:1.18):1
+ const a=l+pad*align,c=a+size,boardDepth=front+(style==='board'?.061:.026)
+ draw(a,c,boardY,fascia,front-.012,boardDepth,style==='lettering'?trim:frame)
+ sign(f,a+.018,c-.018,boardY+.018,fascia-.018,boardDepth+.005,shop,bg,ink,style)
+ const reach=Math.min(profile.awning*(kind==='market'?1.12:1),projection-front-.047)
+ if(reach>.20&&((kind==='food'||kind==='market')&&hash%4!==0||style==='painted'&&hash%3===0)){
+  const canopy=style==='painted'?frame:trim,y=opening-(style==='strip'?.13:.035)
+  const shoulder=Math.min(.25,w*.07)
+  draw(l+shoulder,r-shoulder,y-.015,y+.067,front,front+reach,canopy,false,-.14)
+  draw(l+shoulder,r-shoulder,y-.111,y-.026,front+reach-.04,front+reach+.015,style==='painted'?tone(frame,.82):middle)
+  if(!compact&&w>4.1)for(const u of [l+w*.28,l+w*.72]){
+   draw(u-.015,u+.015,y-.032,y+.034,front+.08,front+reach-.02,shadow,false,-.14)
+  }
+ }
+ if(known&&profile.blade<12&&w>2.9&&projection>.78&&f.depth>9&&hash%profile.blade===0){
+  const u=(hash&2)?left+.13:right-.13,b=top+.21,t=Math.min(f.top-.15,top+2.32),out=Math.min(projection-.025,1.11)
+  if(t-b>.7){
+   draw(u-.050,u+.050,b,t,.23,out,frame)
+   draw(u-.042,u+.042,t-.13,t-.067,.08,.51,metal)
+   blade(f,u,b+.02,t-.02,.25,out-.01,shop,bg,ink)
+  }
+ }
 }
 
 function corridorStoreys({block,pane},f){
  const {width,y,top,floors,high,seed,projection,architecture}=f
- const {name,bay,slab,pier,sill:spandrel,transom,glazing,palette}=architecture
+ const {name,bay,slab,pier,reveal,sill:spandrel,head:lintel,glazing,palette,weather,finish,panes}=architecture
  const [wall,trim,middle,shadow]=palette
  const ground=y+Math.min(floors[0],high*.81)
  if(top-ground<.26)return
  const draw=(l,r,b,t,back,front,shade,solid=false)=>block(f,l,r,b,t,back,Math.min(projection,front),shade,solid)
  draw(0,width,ground,top,-.98,-.10,shadow,true)
- const n=Math.max(1,Math.round(width/bay)),step=width/n
+ const n=Math.max(1,Math.min(compact?16:21,Math.round(width/bay))),step=width/n
+ const edge=Math.min(width*.24,pier*.8+(seed%5)*.06),rhythm=((seed>>>9)%7-3)*.035
+ const commercial=name==='glass'||name==='stone',long=name==='ribbon'||name==='workshop'
+ const glassFront=name==='bay'?Math.min(.27,projection-.05):-Math.min(.08,reveal*.68)
  for(let row=0;row<2;row++){
   const b=row?y+floors[1]:ground,t=Math.min(top,y+floors[row+1])
   if(t-b<.24)continue
-  const sill=Math.min(b+spandrel,t-.30),head=t-(name==='stone'?.52:.27)
-  draw(0,width,b,sill,-.10,.16,wall)
-  draw(0,width,head,t,-.10,.13,middle)
-  draw(0,width,t-slab,t,-.02,name==='balconies'?.48:.27,trim)
-  if(head-sill<.45)continue
+  const sill=Math.min(b+spandrel,t-.24),head=Math.max(sill,t-lintel)
+  const band=name==='glass'?tone(glazing,.63):name==='ribbon'?middle:wall
+  draw(0,width,b,sill,-.10,reveal,band)
+  draw(0,width,head,t,-.10,reveal*.82,commercial?middle:wall)
+  draw(0,width,t-slab,t,-.026,name==='verandah'?.43:reveal+.07,trim)
+  if(head-sill<.42)continue
+  if(finish==='stone'||finish==='concrete'||finish==='tile'&&weather>.80){
+   const z=reveal+.002
+   const h=b+(sill-b)*.57
+   draw(.012,width-.012,h,h+.015,reveal-.009,z,tone(band,.76))
+  }
+  if(name==='verandah'){
+   const reach=Math.min(projection-.017,.74+(seed%3)*.085)
+   if(reach>.38)draw(.014,width-.014,sill-.125,sill-.025,-.03,reach,trim)
+  }
+  if(long){
+   draw(.012,width-.012,head-.052,head+.018,-.05,.147,trim)
+   draw(.012,width-.012,sill-.03,sill+.041,-.071,.168,trim)
+  }
   for(let i=0;i<n;i++){
-   const l=i*step,r=(i+1)*step,a=l+pier,c=r-pier,m=(l+r)/2
-   const glass=tone(glazing,.86+((seed>>>7)+i+row*2)%5*.09)
-   const projectionDepth=name==='projecting'?.22:-.036
-   draw(a,c,sill,head,-.10,projectionDepth,glass)
-   // Use consistent sash types across each building. Vary blinds by unit.
-   const unit=(Math.imul(seed+(i+1)*41+row*193,0x45d9f3b)>>>12)
-   const commercial=name==='ribbon'||name==='stone'
-   const paneId=commercial?(seed&1?7:5):name==='balconies'?4:name==='screens'?2:
-    name==='recessed'?(unit&1):seed%2?6:3
-   if(unit%7!==0&&projectionDepth+.004<projection)
-    pane(f,a,c,sill,head,projectionDepth+.004,paneId,[0xaab4b7,0xd2cfbf,0xb5babb,0xd9dcdc][unit%4])
-   draw(l,a,sill-.02,head+.02,-.10,name==='stone'?.31:.18,wall)
-   draw(c,r,sill-.02,head+.02,-.10,name==='stone'?.31:.18,wall)
-   draw(a,c,sill-.045,sill+.03,-.10,.20,trim)
-   draw(a,c,head-.05,head,-.09,.13,shadow)
-   draw(m-.024,m+.024,sill+.026,head,projectionDepth-.005,projectionDepth+.071,metal)
-   const bar=sill+(head-sill)*transom
-   draw(a,c,bar,bar+.036,projectionDepth-.006,projectionDepth+.041,metal)
-   if(name==='balconies'){
-    draw(l+.08,r-.08,sill-.11,sill,-.08,.70,trim)
-    draw(a,c,sill+.86,sill+.91,.57,.66,shadow)
-    for(let j=0;j<=4;j++){
-     const u=a+(c-a)*j/4
-     draw(u-.017,u+.017,sill,sill+.89,.605,.65,metal)
+   // Move intermediate piers a few centimetres while keeping corner returns aligned.
+   const shift=i%2?step*rhythm:0,end=(i+1)%2?step*rhythm:0
+   const l=i?i*step+shift:0,r=i===n-1?width:(i+1)*step+end
+   const a=l+(i===0?edge:pier),c=r-(i===n-1?edge:pier),m=(a+c)*.5
+   if(c-a<.46)continue
+   const unit=Math.imul(seed^Math.imul(i+1,0x45d9f3b)^Math.imul(row+1,0x119de1f3),0x27d4eb2d)>>>0
+   const shaded=tone(wall,.94+(unit%5)*.029)
+   const glass=tone(glazing,.76+((unit>>>3)%6)*.10)
+   const sealed=name==='workshop'&&unit%7<2||name==='verandah'&&unit%7===2
+   draw(l,a,sill-.02,head+.02,-.10,reveal,shaded)
+   draw(c,r,sill-.02,head+.02,-.10,reveal,shaded)
+   draw(a,c,sill,head,-.10,glassFront,sealed&&name==='workshop'?middle:glass)
+   if(sealed&&name==='workshop'){
+    const spacing=(head-sill)/6
+    for(let j=1;j<6;j++)draw(a+.07,c-.07,sill+j*spacing,sill+j*spacing+.043,glassFront-.008,reveal-.019,trim)
+   }else{
+    const paneId=(unit>>>13)%8===0?(commercial?14:panes[0]):panes[((seed>>>13)+((unit>>>17)%3))%panes.length]
+    const filters=[0xa5afb0,0xb8c0c1,0xced0c6,0xdadece]
+    if(unit%9!==0)pane(f,a,c,sill,head,glassFront+.004,paneId,filters[(unit>>>15)%4])
+    if(!long||step>2.9)draw(m-.024,m+.024,sill+.034,head,glassFront-.016,glassFront+.046,metal)
+    if(name!=='glass'&&name!=='verandah'){
+     const h=sill+(head-sill)*(commercial?.77:.58+(seed%5)*.074)
+     draw(a,c,h,h+.032,glassFront-.008,glassFront+.046,metal)
     }
-   }else if(name==='screens'&&(i+row+(seed>>>6))%3!==0){
-    for(let j=1;j<=5;j++){
-     const h=sill+(head-sill)*j/7
-     draw(a+.08,c-.08,h,h+.046,.059,.20,j%2===0?middle:wall)
+   }
+   if(!long&&name!=='glass')draw(a-.02,c+.02,sill-.048,sill+.022,-.10,reveal+.06,trim)
+   if(name==='stone'){
+    draw(l+.035,a-.047,sill-.04,head+.01,reveal-.02,reveal+.045,trim)
+    draw(c+.047,r-.035,sill-.04,head+.01,reveal-.02,reveal+.045,trim)
+   }else if(name==='verandah'&&!sealed&&projection>.41){
+    const reach=Math.min(projection-.017,.74+(seed%3)*.085)
+    draw(l+.045,r-.045,sill+.77,sill+.82,reach-.063,reach-.014,shadow)
+    const posts=compact?3:4
+    for(let j=0;j<posts;j++){
+     const u=l+.10+(r-l-.20)*j/(posts-1)
+     draw(u-.021,u+.021,sill-.025,sill+.8,reach-.056,reach-.022,metal)
     }
-   }else if(name==='projecting'){
-    draw(a-.065,c+.065,head,head+.08,-.04,.35,trim)
-    draw(a-.067,a+.051,sill,head,-.06,.29,trim)
-    draw(c-.051,c+.067,sill,head,-.06,.29,trim)
-   }else if(name==='stone'){
-    draw(l+.055,a-.047,sill,head,.30,.346,trim)
-    draw(c+.047,r-.055,sill,head,.30,.346,trim)
-   }else if(name==='recessed'&&(i+row+(seed>>>7))%3===0&&step>1.56){
-    aircon(draw,a+.12,sill-.31)
+   }else if(name==='bay'){
+    draw(a-.071,c+.071,head,head+.08,reveal-.07,glassFront+.095,trim)
+    draw(a-.043,a+.046,sill,head,glassFront-.093,glassFront+.08,trim)
+    draw(c-.047,c+.043,sill,head,glassFront-.093,glassFront+.08,trim)
+   }else if((name==='tenement'||name==='lowrise')&&unit%7<3&&c-a>1.15&&projection>.27){
+    aircon(draw,c-.66,sill-.28)
+   }
+   // Runoff under old sills and exposed pipes is local to a few bays.
+   if(weather>.55&&(unit>>>9)%9<3){
+    const u=i%2?l+.045:r-.095,d=reveal+.008
+    draw(u,u+.047,b+.08,sill-.024,reveal-.008,d,tone(wall,1-weather*.22))
+    if((unit>>>23)%3===0)
+     draw(u+.018,u+.044,b-.02,t-.022,reveal-.004,reveal+.057,tone(middle,.94))
    }
   }
  }
@@ -642,5 +779,8 @@ export function drawNathanFront(batch,face,shops,surveyed){
   if(face.architecture)corridorStoreys(batch,face)
   else podium(batch,face,base)
  }
- for(const shop of shops)shopfront(batch,face,shop,base,surveyed?surveyed(shop):null)
+ for(const shop of shops){
+  if(face.architecture&&!surveyed)corridorShopfront(batch,face,shop)
+  else shopfront(batch,face,shop,base,surveyed?surveyed(shop):null)
+ }
 }

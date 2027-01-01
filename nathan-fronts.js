@@ -151,31 +151,35 @@ function kind(type){
 }
 
 export function units(face){
- const {width,shops,raw={},seed}=face
+ const {width,shops,raw={}}=face,profile=face.architecture?.shop
+ const seed=profile?(face.seed^Math.imul(face.edge+1,0x9e3779b1))>>>0:face.seed
+ const lobby=profile?.lobby??3,half=(profile?.knownBay??6.9)/2
  const slots=[]
  const add=(l,r,shop)=>{
   const index=slots.length,hash=(seed>>>3)+(index+1)*17
   if(shop){
    const [, ,en,zh,type]=shop.record
    slots.push({l,r,en,zh,kind:kind(type),id:hash,known:true})
-  }else if(r-l<3.0||index===0&&width>13&&(seed%3===0||raw.name&&seed%3===1)){
+  }else if(r-l<3.0||index===0&&width>13&&(seed%lobby===0||raw.name&&seed%lobby===1)){
    const en=raw.name&&!/[㐀-鿿]/.test(raw.name)?raw.name:'ENTRANCE'
    slots.push({l,r,en,zh:raw.name&&/[\u3400-\u9fff]/.test(raw.name)?raw.name:'住客入口',kind:'lobby',id:hash})
   }else{
-   const options=['service','food','market','fashion','health','bank']
-   const k=options[hash%options.length],tenant=localTenant([4,1,0,3,2,5][hash%options.length],hash>>>6)
+   const options=profile?.kinds??['service','food','market','fashion','health','bank']
+   const k=options[hash%options.length],tenant=k==='gold'?
+    [{en:'Kam Shing Jewellery',zh:'金盛珠寶'},{en:'Wing Yu',zh:'永裕金行'},{en:'Hang Fook',zh:'恒福珠寶'}][(hash>>>6)%3]:
+    localTenant({service:4,food:1,market:0,fashion:3,health:2,bank:5}[k],hash>>>6)
    slots.push({l,r,en:tenant.en,zh:tenant.zh,kind:k,id:hash})
   }
  }
  const fill=(from,to)=>{
-  const span=to-from,n=Math.max(1,Math.round(span/(4.2+seed%7*.22)))
+  const span=to-from,n=Math.max(1,Math.round(span/(profile?.bay??4.2+seed%7*.22)))
   for(let i=0;i<n;i++)if(span>.55)add(from+span*i/n,from+span*(i+1)/n)
  }
  let last=0
  for(let i=0;i<shops.length;i++){
   const s=shops[i],previous=shops[i-1],next=shops[i+1]
   if(previous&&s.u-previous.u<1.55)continue
-  let lo=Math.max(last,s.u-3.45),hi=Math.min(width,s.u+3.45)
+  let lo=Math.max(last,s.u-half),hi=Math.min(width,s.u+half)
   if(previous)lo=Math.max(lo,(s.u+previous.u)/2)
   if(next&&next.u-s.u>=1.55)hi=Math.min(hi,(s.u+next.u)/2)
   if(lo-last<2.75)lo=last
@@ -256,6 +260,7 @@ export function nathanFronts(world,data,net,{installed}={}){
    world.add(tile.group)
   }
  }
+ update.owns=raw=>covered.has(raw)
  update.facadeTop=(raw,edge)=>{
   const faces=covered.get(raw)
   if(!faces)return

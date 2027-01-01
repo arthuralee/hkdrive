@@ -29,13 +29,18 @@ const {corridorPose}=await import('../corridors.js')
 function stations(net){
  if(Array.isArray(audit)&&audit[0]?.lines){
   const frames=[]
-  for(const route of audit)for(const m of [80,275,380,500,725,845,925]){
-   const id=route.id+'-'+m
-   if(ids&&!ids.has(id))continue
-   const pose=corridorPose(net,route.id,m)
-   if(!pose)throw Error('Missing carriageway at '+id)
-   if(m===380||m===845)pose.view={heading:pose.ang*180/Math.PI+(m===380?-42:42),pitch:6,fov:67,time:'day',rain:false}
-   frames.push({id,pose,width:960,height:540})
+  for(const route of audit){
+   const line=route.lines[0]
+   const length=line.slice(1).reduce((sum,[x,z],i)=>sum+Math.hypot(x-line[i][0],z-line[i][1]),0)
+   for(const station of [80,275,380,500,725,845,925]){
+    const m=Math.round(station*length/1000)
+    const id=route.id+'-'+m
+    if(ids&&!ids.has(id))continue
+    const pose=corridorPose(net,route.id,m)
+    if(!pose)throw Error('Missing carriageway at '+id)
+    if(station===380||station===845)pose.view={heading:pose.ang*180/Math.PI+(station===380?-42:42),pitch:6,fov:67,time:'day',rain:false}
+    frames.push({id,pose,width:960,height:540})
+   }
   }
   if(ids&&frames.length!==ids.size)throw Error('Unknown or duplicate corridor station')
   return frames

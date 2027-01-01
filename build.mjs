@@ -5,6 +5,7 @@ import {setTerrain} from './elevation.js'
 import {planRetail,packRetail} from './retail-data.mjs'
 import {profiles} from './photo-roads.js'
 import fs from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {publishable} from './references/roads/public-policy.mjs'
 import {build} from 'esbuild'
 import zlib from 'node:zlib'
@@ -68,14 +69,14 @@ function streetIndex(core,regional){
  return result
 }
 const extra=part=>JSON.parse(zlib.gunzipSync(fs.readFileSync('regional/regional-'+part+'.bin')))
-function streetRoadIds(){
- const regional=extra('roads').roads
- const roads=data.roads.concat(regional)
- return [...new Set(streetIndex(data.roads,regional).map(i=>roads[i].id))]
-}
+// Retail preparation adjusts road shapes. Bake from these final coordinates,
+// exactly as the runtime will see them after decoding the core map.
+const {roads,buildings,signals,bans}=data
 data.corridorIndex={
+ fronts:JSON.parse(execFileSync(process.execPath,['--max-old-space-size=2304','tools/index-fronts.mjs'],{
+  input:JSON.stringify({roads,buildings,signals,bans}),maxBuffer:4000000,
+ })),
  buildings:streetIndex(data.buildings,extra('buildings')),
- roadIds:streetRoadIds()
 }
 const bytes=Buffer.from(JSON.stringify(data))
 fs.copyFileSync('shop-records.js','dist/shop-records.js')

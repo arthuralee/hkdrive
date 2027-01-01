@@ -5,9 +5,14 @@ import {shopTexture,photosReady} from './photo-fronts.js'
 import {nightFactor} from './world.js'
 import {units} from './nathan-fronts.js'
 import {corridorArchitecture,drawNathanFront,nathanArtwork,nathanTile} from './nathan-shops.js'
+import localRows from './pilot-data/local.json' with {type:'json'}
+import nathanRows from './pilot-data/nathan.json' with {type:'json'}
 import corridorSurvey from './pilot-data/corridors.json' with {type:'json'}
 import corridors from './corridors.json' with {type:'json'}
 
+// A full-height survey owns the entire wall. Only corridor bundles have
+// prevalidated seams where their upper floors can replace the generated ones.
+const fullSurvey=new Set([...localRows,...nathanRows].map(row=>row[0]))
 const surveyed=new Set(corridorSurvey.map(row=>row[0]))
 const searchSize=40,tileSize=64
 const faceKey=(a,b)=>[...a,...b].map(value=>value.toFixed(2)).join(',')
@@ -108,10 +113,10 @@ function projectionLimit(face,roads){
  return limit
 }
 function activeBuilding(raw){
- return !raw.regional&&!raw.openBelow&&!/^(church|cathedral|chapel|temple|mosque|school|kindergarten|train_station|transportation|warehouse|garage|garages|industrial|shed|roof|construction|hospital|government|civic|parking)$/i.test(raw.type??'')
+ return !raw.openBelow&&!/^(church|cathedral|chapel|temple|mosque|school|kindergarten|train_station|transportation|warehouse|garage|garages|industrial|shed|roof|construction|hospital|government|civic|parking)$/i.test(raw.type??'')
 }
 
-export function corridorFrontPlan(data,{exclude=()=>false,definitions=corridors,records=shopRecords}={}){
+export function indexFronts(data,definitions=corridors){
  const targets=spatial(searchSize),traffic=spatial(searchSize),blocks=spatial(searchSize),extents=[]
  for(const corridor of definitions){
   const extent=[Infinity,Infinity,-Infinity,-Infinity]
@@ -129,10 +134,7 @@ export function corridorFrontPlan(data,{exclude=()=>false,definitions=corridors,
  }
  const overlaps=([x,z,a,b])=>extents.some(e=>x<=e[2]&&z<=e[3]&&a>=e[0]&&b>=e[1])
  const indexForRoutes=definitions===corridors?data.corridorIndex:null
- // fitCrossings may split an OSM way into multiple links at different levels.
- const roadIds=indexForRoutes?.roadIds&&new Set(indexForRoutes.roadIds)
  for(const road of data.roads){
-  if(roadIds&&!roadIds.has(road.id))continue
   if(road.tunnel||road.deck||road.kind==='footway'||road.kind==='path')continue
   const halfWidth=Math.max(1.5,(+road.w||4)/2)
   for(let i=1;i<road.p.length;i++){
@@ -158,23 +160,12 @@ export function corridorFrontPlan(data,{exclude=()=>false,definitions=corridors,
   const block={index,raw,points,box}
   footprints.push(block);blocks.add(box,block)
  }
- const fronts=[],covered=new Map(),surveyCutoffs=new Map(),shopsAt=spatial(searchSize)
- const stats=new Map(definitions.map(({id})=>[id,{buildings:new Set(),faces:0,meters:0,mapped:0,shops:0,styles:new Set()}]))
+ const rows=[]
  for(const {index,raw,points,box} of footprints){
-  if(!activeBuilding(raw)||exclude(raw,index))continue
-  const high=clamp(+raw.h||12,1.65,410)
-  if(high<4.5)continue
+  if(!activeBuilding(raw)||(+raw.h||12)<4.5)continue
   const seed=(Math.imul(Math.round((box[0]+box[2])*5),19349663)^Math.imul(Math.round((box[1]+box[3])*5),83492791))>>>0
-  const architecture=corridorArchitecture(seed,raw),floors=architecture.floors
   const faces=points.map((a,i)=>segment(a,points[(i+1)%points.length]))
-  let y=-Infinity
-  for(const face of faces){
-   if(!face)continue
-   const steps=Math.max(1,Math.ceil(face.width/8))
-   for(let i=0;i<=steps;i++)y=Math.max(y,height(...face.point(face.width*i/steps)))
-  }
-  const top=y+Math.min(high-.19,floors[2])
-  for(const face of faces){
+  for(const [edge,face] of faces.entries()){
    if(!face||face.width<3.15||face.width>72)continue
    const {a,b,mid}=face
    const target=frontageTarget(face,targets.in(bounds(mid,mid)))
@@ -210,18 +201,50 @@ export function corridorFrontPlan(data,{exclude=()=>false,definitions=corridors,
     return false
    })
    if(obstruction.length)continue
-   const shopHead=y+Math.min(floors[0],high*.81)
-   if(shopHead-Math.max(height(...a),height(...mid),height(...b))<2.65)continue
-   const corridor=target.road.corridor
-   const f={...face,depth,projection,architecture,floors,y,top,high,seed,raw,index,corridor,main:true,shops:[]}
-   fronts.push(f)
-   if(!covered.has(raw))covered.set(raw,new Map())
-   covered.get(raw).set(faceKey(a,b),top)
-   if(surveyed.has(index))surveyCutoffs.set(raw,top)
-   shopsAt.add(bounds(a,b,9),f)
-   const summary=stats.get(corridor.id)
-   summary.buildings.add(raw);summary.faces++;summary.meters+=face.width;summary.styles.add(architecture.id)
+   rows.push([index,edge,definitions.indexOf(target.road.corridor),Math.round(depth*1000),Math.floor(projection*1000),seed])
   }
+ }
+ return rows
+}
+
+// Keep terrain, district selection and tenant matching live. Only the expensive
+// footprint/road sight lines and clearances are precomputed, in millimetres.
+export function corridorFrontPlan(data,{exclude=()=>false,definitions=corridors,records=shopRecords}={}){
+ const rows=(definitions===corridors&&data.corridorIndex?.fronts)||indexFronts(data,definitions)
+ const fronts=[],covered=new Map(),surveyCutoffs=new Map(),shopsAt=spatial(searchSize)
+ const stats=new Map(definitions.map(({id})=>[id,{buildings:new Set(),faces:0,meters:0,mapped:0,shops:0,styles:new Set()}]))
+ let previous,faces,architecture,y,top,high
+ for(const [index,edge,route,depthMM,projectionMM,seed] of rows){
+  const raw=data.buildings[index],corridor=definitions[route]
+  if(previous!==index){
+   previous=index
+   faces=null
+   if(fullSurvey.has(index)||exclude(raw,index))continue
+   high=clamp(+raw.h||12,1.65,410)
+   architecture=corridorArchitecture(seed,raw,corridor)
+   const points=footprint(raw)
+   faces=points.map((a,i)=>segment(a,points[(i+1)%points.length]))
+   y=-Infinity
+   for(const face of faces){
+    if(!face)continue
+    const steps=Math.max(1,Math.ceil(face.width/8))
+    for(let i=0;i<=steps;i++)y=Math.max(y,height(...face.point(face.width*i/steps)))
+   }
+   top=y+Math.min(high-.19,architecture.floors[2])
+  }
+  if(!faces)continue
+  const face=faces[edge],{a,b,mid}=face,{floors}=architecture
+  const depth=depthMM/1000,projection=projectionMM/1000
+  const shopHead=y+Math.min(floors[0],high*.81)
+  if(shopHead-Math.max(height(...a),height(...mid),height(...b))<2.65)continue
+  const f={...face,edge,depth,projection,architecture,floors,y,top,high,seed,raw,index,corridor,main:true,shops:[]}
+  fronts.push(f)
+  if(!covered.has(raw))covered.set(raw,new Map())
+  covered.get(raw).set(faceKey(a,b),top)
+  if(surveyed.has(index))surveyCutoffs.set(raw,top)
+  shopsAt.add(bounds(a,b,9),f)
+  const summary=stats.get(corridor.id)
+  summary.buildings.add(raw);summary.faces++;summary.meters+=face.width;summary.styles.add(architecture.id)
  }
  for(const record of records){
   const [x,z,en,zh]=record
@@ -258,11 +281,12 @@ export function corridorFronts(world,data,net,options){
   const siblings=grid.get(key)??[]
   let tile=siblings.at(-1)
   // Chunk dense blocks too so one update never mounts a whole city block.
-  if(!tile||tile.fronts.length===10){
-   tile={fronts:[],x:(i+.5)*tileSize,z:(j+.5)*tileSize}
+  if(!tile||tile.fronts.length===8||tile.shops+face.units.length>18){
+   tile={fronts:[],shops:0,x:(i+.5)*tileSize,z:(j+.5)*tileSize}
    siblings.push(tile);grid.set(key,siblings)
    tiles.add([i*tileSize,j*tileSize,(i+1)*tileSize-.001,(j+1)*tileSize-.001],tile)
   }
+  tile.shops+=face.units.length
   tile.fronts.push(face)
  }
  if(plan.fronts.length)shopTexture('windows')
@@ -293,7 +317,7 @@ export function corridorFronts(world,data,net,options){
    const tile=pending.shift()
    if(!requested){requested=true;void photosReady({x,z})}
    const map=shopTexture('windows')
-   const labelSlots=Math.max(1,tile.fronts.reduce((n,f)=>n+2*f.units.length,0))
+   const labelSlots=Math.max(1,2*tile.shops)
    tile.art=nathanArtwork(map,nightFactor,undefined,undefined,{labelSlots})
    const batch=nathanTile(tile.art,tile.z,{x:tile.x,name:tile.fronts[0].corridor.name})
    for(const f of tile.fronts)drawNathanFront(batch,f,f.units)

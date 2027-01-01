@@ -307,7 +307,7 @@ async function main(){
  const clearance=buildingClearance(data.roads,net)
  const nathan=detailed?nathanFronts(world,data,net,{installed:surveyModels?.installed}):null
  const expanded=detailed?corridorFronts(world,data,net,{
-  exclude:raw=>omitted.has(raw)||corridorBuildingExcluded(raw)||(!raw.regional&&!keepSouthBuilding(raw))
+  exclude:raw=>nathan.owns(raw)||omitted.has(raw)||corridorBuildingExcluded(raw)||(!raw.regional&&!keepSouthBuilding(raw))
  }):null
  const frontage=detailed?(x,z,dt)=>{nathan(x,z,dt);expanded(x,z,dt)}:null
  const originalStreet=detailed?nathanStreet(world,data,net):null

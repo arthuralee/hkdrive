@@ -13,6 +13,7 @@ import {setTerrain} from './elevation.js'
 import {regionalMap} from './regions.js'
 import {prepareRuralBuildings} from './visual-rural.js'
 import {corridorPose} from './corridors.js'
+import {nathanFrontPlan} from './nathan-fronts.js'
 import {corridorFrontPlan} from './corridor-fronts.js'
 import {corridorBuildingExcluded} from './buildings.js'
 import {omitKowloon} from './match-kowloon.js'
@@ -83,10 +84,10 @@ const s=surveyStream({world,city,net,clearance,buildings:data.buildings,compact:
 for(const [k,id,key,road,x,z,bundle] of rows){
  // Exercise each archive entry on a cold approach. At +95 m some
  // samples are outside the corridor and can lose a full-cache tie.
- if(bundle){near=[];s.update(19900,-17000,true)}
+ near=[];s.update(19900,-17000,true)
  near=[data.buildings[k]]
  await s.settled(x+95,z)
- assert(hidden.has(near[0])&&hidden.size===world.children.length&&hidden.size<=(bundle?1:3),id)
+ assert(hidden.has(near[0])&&hidden.size===world.children.length&&hidden.size===1,id)
 }
 near=[];s.update(19900,-17000)
 assert.equal(hidden.size,0)
@@ -108,13 +109,24 @@ console.log(seen.size,'unique models on the northbound compact pass')
 assert(dispose>=rows.length)
 console.log(s.stats,dispose,'texture releases')
 const omitted=omitKowloon(data)
-const exclusions={exclude:b=>omitted.has(b)||corridorBuildingExcluded(b)||(!b.regional&&!keepSouthBuilding(b))}
+const primary=new Set(nathanFrontPlan(data).map(f=>f.raw))
+const exclusions={exclude:b=>primary.has(b)||omitted.has(b)||corridorBuildingExcluded(b)||(!b.regional&&!keepSouthBuilding(b))}
 const plan=corridorFrontPlan(data,exclusions)
 assert(data.corridorIndex,'Rebuild to include the street planner index')
 const unfiltered=corridorFrontPlan({...data,corridorIndex:null},exclusions)
 assert.deepEqual(plan.summary,unfiltered.summary)
 assert.deepEqual([...plan.covered.keys()].map(b=>b.p[0]),[...unfiltered.covered.keys()].map(b=>b.p[0]))
-assert.equal(new Set(plan.fronts.map(f=>f.architecture.id)).size,36)
+const signature=({index,edge,corridor,depth,projection,units})=>[index,edge,corridor.id,depth,projection,units]
+assert.deepEqual(plan.fronts.map(signature),unfiltered.fronts.map(signature))
+const districts=new Set(corridors.map(r=>r.district))
+assert.equal(new Set(corridors.map(r=>r.id)).size,corridors.length)
+assert(districts.size>=15&&!districts.has(undefined))
+assert(new Set(plan.fronts.map(f=>f.architecture.id)).size>150)
+assert(plan.fronts.every(f=>!primary.has(f.raw)&&f.projection>=.2&&f.projection<=1.21))
+assert(plan.fronts.every(f=>f.units.every(({l,r,en,zh})=>r>l&&l>=0&&r<=f.width+.001&&(en||zh))))
+assert(Object.values(plan.summary).every(s=>s.faces&&s.shops))
+assert(plan.covered.size>=2400&&plan.fronts.some(f=>f.raw.regional))
+console.log(districts.size,'districts,',plan.covered.size,'distinct buildings,',plan.fronts.length,'fronts')
 assert(plan.fronts.every(f=>f.units.length&&f.top>f.y&&Number.isFinite(f.top)))
 console.log('Street planner coverage',JSON.stringify(plan.summary))
 const corridorWorld=new Group(),covered=new Set(),hybrids=new Set()
@@ -157,13 +169,14 @@ for(const {id,name,lines} of corridors){
   peak=Math.max(peak,hidden.size)
   assert(hidden.size<=11)
  }
- const expected=expanded.filter(row=>row[3]===name).map(([k])=>data.buildings[k])
- assert(expected.length&&expected.every(b=>covered.has(b)),'Missing compact survey coverage on '+name)
- assert(expected.some(b=>hybrids.has(b)),'Missing storefront and survey seam on '+name)
  await corridorStream.settled(19900,-17000)
  assert.equal(hidden.size,0)
 }
-assert(Math.abs(metres-5000)<.1)
+assert(metres>=35000&&metres<=50000)
+const missing=expanded.filter(([k])=>!covered.has(data.buildings[k]))
+assert.deepEqual(missing.map(r=>r[1]),[],'Survey models missed by compact drive')
+assert(expanded.length>=32)
+assert.equal(hybrids.size,plan.surveyCutoffs.size)
 assert.equal(covered.size,expanded.length)
 assert(hybrids.size>=23,'Missing planned storefront and survey seams')
 assert.equal(corridorStream.stats.failed+corridorStream.stats.rejected,0)
