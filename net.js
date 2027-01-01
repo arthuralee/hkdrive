@@ -285,7 +285,7 @@ export function network(data,raw=false,lanes=true){
  function pose(e,t,off=lane(e,0,t)){
   return {x:e.a.x+t*e.dx+e.dz*off,z:e.a.z+t*e.dz-e.dx*off,ang:e.ang}
  }
- const net={regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,routeSteps,pose,lane}
+ const net={skipVerticalCurves:data.skipVerticalCurves,regionalFit:combined,original,nodes,links,around,driveable,nearest,options,route,routeSteps,pose,lane}
  if(!raw&&lanes)net.drops=planLaneDrops(net)
  fitRamps(net)
  registerNetwork(data,net)

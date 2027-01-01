@@ -16,6 +16,7 @@
     "test:flyover-clearance": "node flyover-clearance.mjs",
     "test:flyover-audit": "npm run test:flyovers && npm run test:flyover-contacts && npm run test:flyover-clearance",
     "test:starts": "node regional-scene-check.mjs --starts --stream-map",
+    "test:elevation": "node road-bed-check.mjs && node road-surface-check.mjs && node profile-check.mjs --baseline --report=../profile-current.json",
     "test:roads": "node road-bed-check.mjs && node lane-drop-check.mjs && node road-markings-check.mjs && node traffic-paint-check.mjs"
   },
   "dependencies": {

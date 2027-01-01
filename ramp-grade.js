@@ -1,3 +1,4 @@
+import verticalCurves from "./deck-profiles.js"
 import {tonkinGrades,lamTinGrades} from './junction-grades.js'
 import {fitForks} from './flyover-fit.js'
 import {fitCottonGrades} from './cotton-fit.js'
@@ -90,6 +91,9 @@ export function fitRamps(net) {
   // Only actual near-grade connections should slope into the ground.
   n.mappedGrade??=!!n.atGrade
   n.atGrade=n.mappedGrade&&!(list.length>1&&n.design-n.base>=4.15)
+  // The Lam Tin feeder terminates on the deck. Its old design level is
+  // over five metres above the smoothed street, but there is no lower exit.
+  if(n.mappedGrade&&n.x===6225.73&&n.z===1105.77)n.atGrade=true
   if(!n.atGrade)continue
   n.seam=0
   // At a fork, a shoulder of one arm can reach several metres along
@@ -281,6 +285,11 @@ export function fitRamps(net) {
   }else for(const {other,edge} of list)if(other.atGrade&&edge.len>=10){
    n.fitted=Math.max(n.base,Math.min(n.fitted,other.base+.125*edge.len))
   }
+ }
+ // Offline vertical curves share one control across every incident span.
+ if(net.regionalFit&&!net.skipVerticalCurves)for(const [key,y] of verticalCurves){
+  const n=net.nodes.get(key)
+  if(n&&!n.atGrade&&n.seam>0)n.fitted=y
  }
  for(const e of edges)markGroundShoulder(net,e)
  for(const e of edges){

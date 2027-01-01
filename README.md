@@ -26,6 +26,28 @@ The bundled speed-zones.json contains only exceptions to 50 km/h. To regenerate 
 
 Run `node --max-old-space-size=5000 traffic-speed-check.mjs` to check speed assignments across the graph, transitions, queue braking and traffic at twelve locations. The reported mean and 85th percentile include stopped traffic and exclude parked vehicles. The test samples local NPCs for 35 seconds after ten seconds of warm-up. These spot samples are sensitive to signals and differ from district-wide journey speeds.
 
+### Elevation checks
+
+Run `npm run test:elevation` after a build. The road-width check intersects every surface link's oriented footprint with the terrain triangles, including the 200 m blended border. It fails above 22% longitudinal or 14% lateral slope. These are gross-error thresholds, not target road design grades.
+
+The profile check samples the driven centreline at most 2 m apart, following the straightest aligned continuation over junctions and between surface roads and flyovers. It tests points 5, 10 and 20 m on either side of each sample. A candidate reverses grade by at least 18 percentage points, with both arms at least 7.5% and 45 cm of relief. Neighbouring links can flag the same crest. Bores are covered separately by tunnel tests.
+
+`../profile-current.json` includes the strongest event per flagged link, its three sample locations in game metres and a replay query string to append to the game URL. The baseline test rejects new sites, larger reversals and changes of sign. Inspect remaining flags before changing `profile-baseline.json`. Rows contain way ID, x, z, signed prominence in metres and test radius in metres.
+
+For an offline refit, start from the built map. The exports read the uncorrected regional elevation source and skip previously fitted deck controls. NumPy and SciPy are only needed when regenerating corrections.
+
+```sh
+node road-surface-check.mjs --export=/tmp/hk --report=/tmp/width.json
+node profile-check.mjs --export=/tmp/hk --report=/tmp/before.json
+python -I tools/fit-surface.py /tmp/hk tools/surface-fit.bin
+node tools/pack-surface.mjs
+node profile-check.mjs --decks=/tmp/decks.json --report=/tmp/joins.json
+python -I tools/fit-decks.py /tmp/decks.json deck-profiles.js
+node profile-check.mjs --report=/tmp/remaining.json
+```
+
+For another pass, append one or more previous profile reports to the `fit-surface.py` command to include missed reversals and adjust landings. Repeat the packing, deck fit and checks. Always rebuild once with `npm run build` before testing the streamed map. Run the route and flyover clearance checks as well. The sparse terrain patch contains little-endian int32 pairs of sample index and delta applied to the original regional file. Regenerate both fits when changing source grids, road geometry or junction logic.
+
 ### Pedestrians and street checks
 
 To update pedestrian paths, run `python3 tools/walkways.py hk.pbf > paths.json` then `node tools/walk-paths.mjs paths.json` and rebuild. Only mapped public ground-level paths clipped to pavement are used for ordinary walkers and queues. The marked East Point crossing runs separately on a signal cycle. Coverage is sparse where footpaths are missing from OSM.

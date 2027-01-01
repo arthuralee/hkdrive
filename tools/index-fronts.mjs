@@ -11,7 +11,7 @@ import {indexFronts} from '../corridor-fronts.js'
 const grid=gunzipSync(fs.readFileSync('terrain.bin'))
 setTerrain(new Int16Array(grid.buffer,grid.byteOffset,grid.length/2))
 const data=JSON.parse(fs.readFileSync(0))
-await regionalMap(data,async name=>new Uint8Array(fs.readFileSync('regional/'+name)))
+await regionalMap(data,async name=>new Uint8Array(fs.readFileSync('dist/'+name)))
 prepareRuralBuildings(data)
 network(data)
 process.stdout.write(JSON.stringify(indexFronts(data)))

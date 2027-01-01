@@ -21,3 +21,14 @@ export function inspectedStart(net,id){
  const t=Math.min(2,e.len*.5)
  return {e,t,x:e.a.x+t*e.dx,z:e.a.z+t*e.dz,d:0}
 }
+
+// A trace can start on either side of a junction. Retain the approach
+// heading when revisiting a reported crest on a two-way road.
+export function profileStart(net,value){
+ if(!value)return
+ const args=value.split(',').map(Number)
+ if(args.length!==4||!args.every(Number.isFinite))return
+ const [way,x,z,angle]=args
+ const p=net.nearest(x,z,angle,e=>e.r.id===way&&!e.r.tunnel)
+ if(p?.d<1)return p
+}

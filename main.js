@@ -36,7 +36,7 @@ import {tunnelStarts} from './tunnel-starts.js'
 import {advance,cornerThrottle,frontWheelAngle} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
-import {deckStarts,inspectedStart} from './deck-starts.js'
+import {deckStarts,inspectedStart,profileStart} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
 import {floorFor,atLevel,playerLevel,contactFloor,regionalDecks} from './decks.js'
@@ -243,7 +243,7 @@ async function main(){
  const drivePhoto=survey.find(s=>s.profile.id===query.get('region-road'))
  const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
  const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
- const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
+ const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||profileStart(net,query.get('inspect'))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
   corridorPose(net,query.get('corridor'),query.get('m'))||nathanStart(net,query.get('nathan'))||findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
   (!roadMode&&!query.has('to')&&randomStart(net))||locate(net,places[0])
  if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
@@ -272,7 +272,7 @@ async function main(){
   else url.searchParams.set('pilot',safe?'0':pilot?'0':'1')
   // Resume on the same road when reloading the render profile.
   if(near){
-   for(const key of ['start','sight','road','street','journey','regional-journey','region-road','view','drive','flyover','garage','photos','tunnels'])url.searchParams.delete(key)
+   for(const key of ['start','sight','road','street','journey','regional-journey','region-road','view','drive','flyover','inspect','garage','photos','tunnels'])url.searchParams.delete(key)
    url.searchParams.set('underpass',[near.e.r.id,player.x.toFixed(2),player.z.toFixed(2)].join(','))
    url.searchParams.set('vehicle',player.spec.id)
   }

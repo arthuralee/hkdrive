@@ -1215,9 +1215,42 @@ function renderedFootprint(building) {
   return setbacks ? surveyedFootprint(building.p, setbacks, signedArea(building.p)) : building.p || [];
 }
 
+// Two elevated station spans and their overlapping lower outlines sit
+// directly over the paired portals. Give the concourse its own underside
+// and piers in the islands, clear of the through lanes.
+const kwunTongStation = new Map([
+  ['5775.5,-254.8', [[5763,-273],[5773,-268]]],
+  ['5838.3,-241.6', [[5792,-256],[5808,-246],[5824,-237],[5838,-230]]],
+]);
+
+function stationSpan(batch, {points,edges,piers,base}) {
+  for(const [x,z] of piers){
+    const axis=edgeFrame([x,z],[x+.87,z+.493]);
+    beam(batch,axis,-1.3,1.3,terrainHeight(x,z)-.5,base-.5,-1.1,1.1,26,0x99988f,26,1,true);
+    beam(batch,axis,-1.7,1.7,base-.82,base+.02,-4.6,4.6,26,0x89877c,26,1,true);
+  }
+  for(const tri of THREE.ShapeUtils.triangulateShape(points.map(([x,z])=>new THREE.Vector2(x,z)),[])){
+    const corners=tri.map(i=>points[i]);
+    if(signedArea(corners)<0)corners.reverse();
+    batch.face(corners.map(([x,z])=>[x,base,z]),26,0x78786f,1,1,true);
+    batch.face(corners.reverse().map(([x,z])=>[x,base+9,z]),26,0x999b94,1,1,true);
+  }
+  for(const edge of edges){
+    const w=edge.length;
+    panel(batch,edge,0,w,base,base+9,0,26,0xb2b0a6,w/5,3);
+    for(const y of [1.7,5.7]){
+      panel(batch,edge,0,w,base+y,base+y+2.2,.04,0,0x35484e);
+      for(let u=.2;u<w-.15;u+=2.4)beam(batch,edge,u,u+.12,base+y,base+y+2.2,.03,.16,0,0x949992);
+      beam(batch,edge,0,w,base+y+2.2,base+y+2.54,0,.34,0,0x808b85);
+    }
+    beam(batch,edge,0,w,base+8.66,base+9.12,-.1,.38,0,0x6b807b);
+  }
+}
+
 function prepareBuilding(building, findRoad) {
   const points = [];
   const key = building.p?.[0]?.join(',');
+  if(building.regional && (key==='5746.3,-291.7'||key==='5809.5,-239.3'))return;
   const underpass = underpasses.get(key);
   const footprint = renderedFootprint(building);
   for (const point of footprint || []) {
@@ -1293,6 +1326,9 @@ function prepareBuilding(building, findRoad) {
   if (building.regional && portalBase!==null) {
     return {points,center,base:portalBase,height:12.8,headhouse:true,area:Math.abs(area),seed,style,edges};
   }
+  if(building.regional && kwunTongStation.has(key)){
+    return {points,center,base:23.7,height:9,edges,openBelow:true,piers:kwunTongStation.get(key)};
+  }
   const foundations = underpass?.foundationSides.map(side => foundationFootprint(points, side));
   return {points, center, base: underpass?.soffit ?? base, height: underpass ? Math.max(ground + 1, base + height - underpass.soffit) : height,
     openBelow: underpass || building.openBelow, foundations, area: Math.abs(area), seed, commercial, office, style, tint, ground, edges};
@@ -1300,6 +1336,10 @@ function prepareBuilding(building, findRoad) {
 
 function drawBuilding(batch, building, details, artwork, photoFacades, facadeCuts) {
   const {points, center, base, height, openBelow, foundations, area, seed, commercial, office, style, tint, ground, edges} = building;
+  if (building.piers) {
+    if(!details)stationSpan(batch,building);
+    return;
+  }
   if (building.headhouse) {
     const top=base+height;
     for(const edge of edges){
