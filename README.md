@@ -2,6 +2,10 @@
 
 A browser-based free drive on an OpenStreetMap road network on Hong Kong Island, Ap Lei Chau, Kowloon and the road-connected New Territories including Lantau, linked by the Cross-Harbour Tunnel and the Eastern and Western Harbour crossings. The local origin is 114.17° E, 22.31° N. X increases eastward, Z southward, one world unit per metre. The combined graph contains about 3,919 km of mapped carriageways.
 
+## Continuing development
+
+Start with [current work and the last verified release](docs/STATUS.md). Read [design decisions](docs/DECISIONS.md) for the reasons behind road geometry, handling, streaming and visual choices. Follow [the handoff workflow](AGENTS.md) to leave the next contributor a reproducible starting point.
+
 ## Running the game
 
 Use Node 22 or newer. Run `npm install`, `npm run build`, `node check.mjs`, and serve `dist/` with an HTTP server. No runtime API, credentials, or third-party requests are required. WebGL 2 is required.
@@ -170,7 +174,7 @@ The shared street and flyover renderers use lane geometry, OSM tags in `road-mar
 
 ## Visual references
 
-The [offline photo archive](references/roads/README.md) pairs each of the 83 road profiles with a local photo. Use it for visual reviews and run `node references/roads/check.mjs` to verify the files. The originals stay in Git. The private review page loads smaller local previews on demand.
+The [reference archive](references/roads/README.md) covers 83 road profiles. It contains 70 licensed local photos and 13 entries with source links and camera metadata only. Run `node references/roads/check.mjs` to verify the archive. Only cleared images appear in the public previews and offline reports.
 
 Open `/?review=roads` for side-by-side comparisons or link to a specific view such as `/?review=roads#29` for Queensway. Use **Find a road** (/) or the left and right arrows. Switch to **Slider** to wipe across the pair or **Stack** for larger images on a phone. **Drive here** opens the road in the game. All frames use the photo aspect ratio. Views marked **Reframed** use independent cameras in `road-cameras.js`. Offsets are in metres east and south of the selected lane, and camera height is relative to terrain. Other cameras use lane positions. **Drive here** always uses a driving lane. Camera positions and lenses are approximate.
 
