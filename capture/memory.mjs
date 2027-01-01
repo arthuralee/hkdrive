@@ -37,7 +37,7 @@ const document={
 process.chdir('dist')
 Object.assign(globalThis,{document,Image:SurveyImage,ImageData,HTMLCanvasElement:createCanvas(1,1).constructor,
  window:globalThis,self:globalThis,innerWidth:960,innerHeight:720,devicePixelRatio:1,
- requestAnimationFrame:()=>0,location:{href:'https://example.invalid/',search:(chase?'?street=Nathan%20Road'+(desktop?'':'&mobile=1'):'?review=roads&mobile=1')+({before:'',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:!desktop}),addEventListener(){},removeEventListener(){},
+ requestAnimationFrame:()=>0,location:{href:'https://example.invalid/',search:(chase?'?road=Nathan%20Road'+(desktop?'':'&mobile=1'):'?review=roads&mobile=1')+({before:'',survey:'&pilot=survey',after:'&pilot=1'}[pass])},matchMedia:()=>({matches:!desktop}),addEventListener(){},removeEventListener(){},
  fetch:async url=>{
   const [path,version]=url.split('?v=')
   if(chase&&version!==ASSET_VERSIONS[path]?.[0])throw Error('Stale version for '+path)
@@ -128,7 +128,9 @@ globalThis.batch={
 registerHooks({load(url,context,next){
  if(url.endsWith('/main.js')){
   const loaded=next(url,context)
-  return {...loaded,source:String(loaded.source).replace(" if(query.has('tunnels'))"," if(globalThis.driveCheck)await driveCheck({renderer,scene,keys,frame,player,stops,warp,surveyModels}); if(query.has('tunnels'))").replace("main().catch(e=>{","main().catch(e=>{process.exitCode=1;").replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const step=async s=>{','const step=async s=>{globalThis.mem(s);').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.scene=scene;globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
+  const source=String(loaded.source),hook='// Drive ready'
+  if(!source.includes(hook))throw Error('Missing drive check hook')
+  return {...loaded,source:source.replace(hook,'await driveCheck({renderer,scene,keys,frame,player,stops,warp,surveyModels})').replace("main().catch(e=>{","main().catch(e=>{process.exitCode=1;").replace('const surveyModels=','const surveyModels=globalThis.batch.survey=').replace('const step=async s=>{','const step=async s=>{globalThis.mem(s);').replace('const net=network(data)','const net=globalThis.batch.net=network(data);globalThis.batch.scene=scene;globalThis.batch.stats=()=>({...renderer.info.render,textures:renderer.info.memory.textures})')}
  }
  const mock=url.endsWith('/road-review.js')?'export const startReview=()=>globalThis.batch':
  url.endsWith('/ui.js')?'export const $=id=>document.getElementById(id),soundIcon=()=>{},tell=()=>{},createUI=()=>({showPhoto(){},update(){}})':

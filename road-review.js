@@ -1,4 +1,3 @@
-import {photoSheet} from './photo-sheet.js'
 import {regionalPhotos} from './regional-photos.js'
 import {tripod} from './road-cameras.js'
 import {report} from './road-report.js'
@@ -34,27 +33,22 @@ function anchor(parent,url,text){
  parent.append(el)
  return el
 }
-export async function startReview(){
+export async function startReview({regional,ids,part,report:autoReport}){
  const css=document.createElement('link')
  css.rel='stylesheet';css.href='road-review.css'
  const styles=new Promise((resolve,reject)=>{css.onload=resolve;css.onerror=reject})
  document.head.append(css)
  const [legacy]=await Promise.all([fetch('road-photos/index.json').then(r=>r.json()),styles])
  // Smaller export batches keep peak WebGL and decoded-image memory down.
- const params=new URLSearchParams(location.search)
- const regional=params.get('review')==='regional'
  const catalog=regional?regionalPhotos.map((p,i)=>({
   ...p,id:i+84,spot:p.district+' · '+p.date,source:p.sourceUrl,credit:p.creator,
   drive:'?region-road='+encodeURIComponent(p.id),licenses:[{name:p.license,url:p.licenseUrl}]
  })):legacy
- const part=Number(params.get('part')),ids=new Set((params.get('ids')||'').split(',').map(Number))
- const selection=catalog.filter(r=>ids.has(r.id))
- const rows=selection.length?selection:Number.isInteger(part)&&part>=1&&part<=Math.ceil(catalog.length/21)?catalog.slice((part-1)*21,part*21):catalog
+ const rows=ids?catalog.filter(r=>ids.has(r.id)):part?catalog.slice((part-1)*21,part*21):catalog
  document.title='Road comparisons · Hong Kong Drive'
  document.querySelector('meta[name=viewport]').content='width=device-width,initial-scale=1,viewport-fit=cover'
  document.body.style.touchAction='auto'
  for(const child of document.body.children)child.inert=true
- if(regional&&params.has("sheet"))return photoSheet(rows,cameraFor)
  const root=document.createElement('main')
  root.id='road-review'
  root.innerHTML=`
@@ -259,7 +253,7 @@ export async function startReview(){
    c.status.textContent='Preparing view…'
   })
   go(current)
-  if(params.get('report')==='1')find('.export').click()
+  if(autoReport)find('.export').click()
  },failed(){
   unavailable=true;closeReport();find('.export').disabled=true
   for(const c of cards)if(!c.done)c.status.innerHTML='Game unavailable. Check WebGL and <a href="">reload</a>.'

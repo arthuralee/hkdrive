@@ -16,6 +16,24 @@ WASD or the arrow keys drive. Hold S to brake and enter reverse. Space applies t
 
 Use the map’s HK Island, Kowloon and New Territories tabs to select a place. Start here relocates the player and Set route guides the drive from the current location. A URL like `/?start=Central&to=Mong%20Kok` loads an itinerary. A normal launch picks one of 12 major junctions in tourist districts on Hong Kong Island and in Kowloon, placing the car in a through lane on approach. The browser remembers the rotation when local storage is available. Each street appears once per round and the next round starts on a different street. Use `?start=Causeway%20Bay` to start by SOGO. Direct start links, GPS itineraries and review cameras take priority. Run `npm run test:starts` to check the rotation and static clearance for every player vehicle. Street search supports English and Traditional Chinese.
 
+### Launch links
+
+Run `npm run test:launch` after building. It checks launch links against the packed network, including the [v58 replay URLs](docs/elevation-v58.md). The test verifies start and destination selection. Use the driving and render checks below for road quality.
+
+| Purpose | Query keys |
+|---|---|
+| Drive | `start` (district), `sight` (landmark), `drive` (preset or tunnel entrance), `to` (GPS destination) |
+| Vehicle and conditions | `vehicle`, `traffic` (0–100), `time` (day, sunset or night), `weather` (clear or rain) |
+| Open a panel | `tunnels`, `photos`, `garage` in priority order. Bare keys, `1` and `true` open the panel. `0` and `false` leave it closed. |
+| Reproduce a view | `road`, `region-road`, `view`, `corridor` with `m` in metres, or the original `nathan` stations |
+| Reproduce a route | `journey`, `regional-journey`, `flyover`, `inspect` (way,x,z,heading), `underpass` (way,x,z) |
+| Compare photos | `review=roads` or `review=regional`, optional `ids` or `part`, and `report=1` to prepare HTML |
+| Graphics and diagnostics | `pilot` (street detail, 0, 1 or survey), `safe=1` (reduced graphics), `mobile=1` (compact profile), `stream=0` (skip remote buildings), `perf=1` (frame meter) |
+
+For example, `?start=Central&to=Peak%20Tower&vehicle=ev` starts an EV with GPS guidance. Use one start selector per link. A numbered journey supplies both ends. The three Tsim Sha Tsui map entries share one name, so a district link opens the first, on Salisbury Road.
+
+Photo IDs are 1–83 for roads and 84–114 for regional. Explicit IDs take priority over 21-photo batches. An invalid selection stops the export. Use `?review=regional&report=1` for the former contact sheet workflow and `?road=Nathan%20Road` for the memory test. The retired `sheet`, `street` and `shops` switches are ignored.
+
 ## Places, pedestrians and traffic
 
 Map → Places lists 176 destinations. The same markers appear on the radar. Search by English or Chinese name, category, or approach street. Each marker has a separate roadside destination on the connected network. A dotted line indicates the final offset. Use `?sight=Hong%20Kong%20Observation%20Wheel&to=Hong%20Kong%20Space%20Museum` for a cross-harbour example. Press the accelerator to leave the opening view. The seven new 3D models are fixed landmarks, including a stationary wheel.

@@ -4,6 +4,12 @@
 
 Keep this page focused on choices that affect future changes. When a choice changes, explain what new evidence changed it and how to test the replacement.
 
+## Launch links and investigation tools
+
+Keep URL parsing in [launch-options.js](../launch-options.js) and road selection in [launch-drive.js](../launch-drive.js). Reuse existing cameras and report links for reproducible tests. Keep one-off investigation points in the relevant check or capture manifest. Add a public parameter only for a continuing workflow and document it in [Launch links](../README.md#launch-links).
+
+A graphics restart stores the directed road link, pose and current destination in a single-use browser history entry. Reusing an underpass link moved the car up to 24 metres because the replay deliberately backs up for a clear approach. Run `npm run test:launch` after a build to check both behaviors.
+
 ## Road accuracy and elevation
 
 Preserve real connections, one-way directions and stacked levels, including difficult ramps. Use survey data when available. A terrain sample can represent the hillside below a bridge. Fit the deck and its landings separately, then inspect the street underneath. At Moreton Terrace, choosing the wrong level once made a taxi hit a rail roughly 6.8 m above it.

@@ -86,3 +86,16 @@ export function junctionViews(net,coverage){
  }
  return entries.sort((a,b)=>a.title.localeCompare(b.title))
 }
+
+// Frame the landmark above street level for links without an explicit vehicle.
+const sightHeights=new Map([
+ ['Hong Kong Observation Wheel',60],['Hong Kong Space Museum',24],['Kowloon Mosque',32],
+ ['International Commerce Centre',484],['M+',94],['Peak Tower',40],['Western Market',24]
+])
+export function sightView(stop,vehicle){
+ const height=sightHeights.get(stop?.poi.name)
+ if(!height||vehicle!==null)return stop
+ const {x,z}=stop.poi
+ const span=Math.atan2(height,Math.hypot(x-stop.x,z-stop.z))*180/Math.PI
+ return {...stop,view:{tx:x,tz:z,pitch:span*.46,fov:Math.max(62,span+14),time:'day'}}
+}

@@ -1,7 +1,8 @@
+import {launch} from './launch-options.js'
 // Retain full vehicle physics, road graph and route coverage in compact mode.
 export const compact=typeof matchMedia==='function'&&(matchMedia('(pointer:coarse)').matches||
  (typeof navigator!=='undefined'&&(/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&navigator.platform==='MacIntel'))||
- (typeof location!=='undefined'&&new URLSearchParams(location.search).get('mobile')==='1'))
+ launch.mobile)
 
 // Draw in original logical coordinates so atlas UVs, typography and aspect
 // ratios survive the smaller backing stores. Never allocate the large canvas.

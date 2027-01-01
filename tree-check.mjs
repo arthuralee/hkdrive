@@ -5,7 +5,6 @@ import * as T from 'three'
 import {setTerrain} from './elevation.js'
 import {network} from './net.js'
 import {photoStops} from './photo-roads.js'
-import {parkBanyans} from './photo-roads.js'
 import {foliage} from './trees.js'
 
 const data=JSON.parse(readFileSync('data.json'))
@@ -37,7 +36,8 @@ const stop=name=>stops.find(s=>s.profile.road===name)
 const count=({x,z},radius,kind)=>active.filter(([X,Z,h,s])=>(!kind||kind===s)&&Math.hypot(x-X,z-Z)<radius).length
 for(const name of ['Argyle Street','Apliu Street','Hennessy Road','Nathan Road'])
  assert.equal(count(stop(name),45),0,name+' shopping frontage')
-const banyans=parkBanyans(net)
+// The photo tour covers Mong Kok. Check the Kowloon Park banyans separately.
+const banyans=net.nearest(193,820,null,e=>e.r.en==='Nathan Road'&&e.dz>0)
 assert.ok(count(banyans,90,'banyan')>=8)
 assert.ok(count(stop('Hung Luen Road'),80,'palm')>=3)
 assert.ok(count(stop('Magazine Gap Road'),75,'wood')>=20)

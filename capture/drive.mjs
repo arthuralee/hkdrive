@@ -25,7 +25,7 @@ const {compact}=await import('../mobile-profile.js')
 if(compact!==mobile)throw Error('Capture graphics profile mismatch')
 console.log('Capture profile',compact?'mobile':'desktop')
 
-const {corridorPose}=await import('../corridors.js')
+const {corridorPose,nathanStart}=await import('../corridors.js')
 function stations(net){
  if(Array.isArray(audit)&&audit[0]?.lines){
   const frames=[]
@@ -47,7 +47,7 @@ function stations(net){
  }
  if(audit.corridor==='Nathan Road'){
   const pairs=audit.cameras.map(({id,metres,view,width,height})=>{
-   const pose=batch.nathanStart(net,metres)
+   const pose=nathanStart(net,metres)
    if(!pose)throw Error('Missing carriageway at '+metres+' m')
    return [{id,pose:{...pose,view},width,height},{id:'d'+metres,pose,width:960,height:540}]
   })
@@ -164,7 +164,7 @@ registerHooks({load(url,context,next){
   const hook='return (await gallery).connect'
   if(!source.includes(hook))throw Error('Missing capture hook')
   return {...loaded,source:source.replace(hook,`
-   Object.assign(globalThis.batch,{net,city,frontage,pavement,nathanStart,survey:surveyModels,stream:streamed,
+   Object.assign(globalThis.batch,{net,city,frontage,pavement,survey:surveyModels,stream:streamed,
     chase(p,size){
      if(globalThis.batch.corridor){lighting(p.view?.time||"day");rain(false)}
      streets(p.x,p.z,0,Infinity)

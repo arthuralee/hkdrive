@@ -10,7 +10,7 @@ The [Highways Department Town Centre Section project plan](https://www.hyd.gov.h
 
 ## Saving game screenshots
 
-Use `?review=regional` for live photo comparisons or `?review=regional&sheet=1` to export a contact sheet. For local WebP files in `../regional-captures`, use Node 24, Mesa EGL/GLES and Noto CJK.
+Use `?review=regional` for live photo comparisons or `?review=regional&report=1` to prepare an offline HTML report. Add `&ids=84,85,86` for a smaller selection. For local WebP files in `../regional-captures`, use Node 24, Mesa EGL/GLES and Noto CJK.
 
 ```sh
 npm ci --prefix capture

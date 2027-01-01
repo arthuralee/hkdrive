@@ -3,7 +3,6 @@ import {autopilot} from './autopilot.js'
 import {sceneryQueue,frameMeter} from './stream-budget.js'
 import {compact,beginBoot,endBoot} from './mobile-profile.js'
 import {nathanFronts} from './nathan-fronts.js'
-import {corridorPose} from './corridors.js'
 import {corridorFronts} from './corridor-fronts.js'
 import {corridorStreet} from './corridor-street.js'
 import {nathanStreet} from './nathan-street.js'
@@ -16,39 +15,30 @@ import {westDetails} from './visual-west.js'
 import {kowloonDetails} from './visual-kowloon.js'
 import {lightRail} from './light-rail.js'
 import {regionalCanopy} from './regional-canopy.js'
-import {regionalItinerary,regionalJourneys} from './regional-journeys.js'
-import {regionalStops,surveyEye,approach} from './regional-cameras.js'
+import {regionalStops,surveyEye} from './regional-cameras.js'
 import {buildingClearance} from './building-clearance.js'
 import {touchDrive} from './touch-drive.js'
 import {verticalStep} from './flight.js'
 import {roadPose} from './grade.js'
 import {regionalMap} from './regions.js'
 import {registerNetwork} from './ramp-openings.js'
-import {findSight} from './sights.js'
-import {comparisonViews} from './comparisons.js'
 import {drivingMap} from './stream-map.js'
 import {photosReady,nearbyPhotos} from './photo-fronts.js'
-import {cityViews,junctionViews} from './city-views.js'
 import {atmosphere} from './weather.js'
-import {journeys,itinerary} from './journeys.js'
-import {parkBanyans} from './photo-roads.js'
-import {tunnelStarts} from './tunnel-starts.js'
+import {regionalPhotos} from './regional-photos.js'
 import {advance,cornerThrottle,frontWheelAngle} from './dynamics.js'
 import {keepSouthBuilding} from './match-south.js'
 import {omitKowloon} from './match-kowloon.js'
-import {deckStarts,inspectedStart,profileStart} from './deck-starts.js'
 import {islandFootbridges} from './match-island.js'
 import {streetDetails} from './street-details.js'
 import {floorFor,atLevel,playerLevel,contactFloor,regionalDecks} from './decks.js'
 import {roadside} from './roadside.js'
 import {contactWorld} from './contact.js'
-import {photoStops} from './photo-roads.js'
+import {photoStops,profiles} from './photo-roads.js'
 import {height,setTerrain} from './elevation.js'
 import {seat,incline} from './grade.js'
 import {driveState,transmission,preload,soundStage} from './sound.js'
 import {medianSurface} from './medians.js'
-import {randomStart} from './drive-starts.js'
-import {allPlaces as places,locate} from './places.js'
 import {trams} from './trams.js'
 import {junctions} from './junctions.js'
 import {landmarks} from './landmarks.js'
@@ -69,27 +59,25 @@ import {network,clamp,wrap} from './net.js'
 import {$,createUI,soundIcon,tell} from './ui.js'
 const step=async s=>{$('load').textContent=s;await new Promise(r=>setTimeout(r,20))}
 import {loadStreetMaterials} from './street-materials.js'
-const roadMode=['roads','regional'].includes(new URLSearchParams(location.search).get('review'))
-const gallery=roadMode && import('./road-review.js').then(m=>m.startReview())
-// Metres north along the Mong Kok carriageway. Use the live road links so
-// bookmarks follow the driving surface even when its elevation changes.
-function nathanStart(net,metres){
- if(metres===null||!Number.isFinite(+metres))return
- const path=net.links.filter(e=>e.r.en==='Nathan Road'&&e.dz<-.7&&e.b.z< -775&&e.a.z> -1320)
-  .sort((a,b)=>b.a.z-a.a.z)
- if(!path.length)return
- let t=(-780-path[0].a.z)/path[0].dz+Math.min(500,Math.max(0,+metres))
- for(const e of path){
-  if(t<=e.len)return {e,t,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2),t))}
-  t-=e.len
- }
-}
+import {launch,selectReview,detailURL,takeCheckpoint} from './launch-options.js'
+import {resolveDrive,checkpoint,restoreDrive} from './launch-drive.js'
+const review=launch.review&&selectReview(launch.review,profiles.length,regionalPhotos.length)
+const roadMode=!!review&&!review.error
+const gallery=roadMode&&import('./road-review.js').then(m=>m.startReview(review))
 
 async function main(){
+ if(review?.error){
+  $('load').textContent=review.error
+  $('bar').hidden=true
+  for(const [name,href] of [['Road comparisons','?review=roads'],['Regional roads','?review=regional'],['Drive','./']]){
+   const a=document.createElement('a')
+   a.href=href;a.textContent=name;$('cover').append(a)
+  }
+  return
+ }
  const mobile=compact
- const query=new URLSearchParams(location.search)
  const retry=!roadMode&&beginBoot()
- const safe=retry||query.get('safe')==='1'
+ const safe=retry||launch.safe
  if(mobile)addEventListener('pagehide',endBoot)
  let renderer=new T.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:mobile?'default':'high-performance',alpha:false})
  let scene=new T.Scene,camera=new T.PerspectiveCamera(60,1,.16,6300),quality=!mobile&&!safe,slow=0,autoScale=safe?.75:1
@@ -203,19 +191,15 @@ async function main(){
   const offset=edge.r.w/2+.54
   signals.push({x:n.x+edge.dz*offset,z:n.z-edge.dx*offset,north:Math.abs(edge.dz)>=Math.abs(edge.dx)})
  }
- const placeFor=field=>places.find(p=>p[0].toLowerCase()===query.get(field)?.toLowerCase()||p[1]===query.get(field))
  const stops=photoStops(net)
- const viewKey=query.get('view')
- let viewStart
- if(viewKey){
-  const views={...cityViews(net),...comparisonViews(net)}
-  viewStart=[...views.skyline,...views.shops,...views.fronts,...views.landings].find(p=>p.key===viewKey)
- }
- data.storePilot=!safe && query.get('shops')!=='0' && query.get('pilot')!=='0'
+ const fullSurvey=launch.detail==='survey'
+ const pilot=!safe&&(fullSurvey||launch.detail==='1'||(!mobile&&launch.detail===null))
+ const lite=mobile&&!safe&&launch.detail===null
+ const detailed=pilot||lite
+ data.storePilot=detailed
  core.storePilot=data.storePilot
  const retail=unpackRetail(data,data.storePilot)
  delete data.retail;delete core.retail
- if(viewKey?.startsWith('j'))viewStart=junctionViews(net,retail.coverage).find(p=>p.key===viewKey)
  const weather=atmosphere(scene)
  let scenic=null
  function lighting(time){
@@ -229,54 +213,24 @@ async function main(){
   $('weather').textContent=value?'Rain':'Clear sky'
   $('weather').setAttribute('aria-pressed',String(value))
  }
- const selectedPhoto=stops.find(s=>s.profile.road.toLowerCase()===query.get('road')?.toLowerCase())
- const street=query.get('street')
- const streetStart=street==='kowloon-park'?parkBanyans(net):stops.find(s=>s.profile.road===street)
- const chaseStart=streetStart&&{...streetStart,profile:undefined}
- const driveKey=query.get('drive')?.toLowerCase()
- const tubeStart=driveKey==='aberdeen-south'?'Aberdeen Tunnel (Wan Chai entrance)':
-  driveKey==='aberdeen-north'?'Aberdeen Tunnel (Wong Chuk Hang entrance)':undefined
- const journeyIndex=Number(query.get('journey'))-1
- const regionalIndex=Number(query.get('regional-journey'))-1
  const survey=regionalStops(net)
  const cameraStops=stops.concat(survey)
- const drivePhoto=survey.find(s=>s.profile.id===query.get('region-road'))
- const trip=regionalJourneys[regionalIndex]?regionalItinerary(net,regionalIndex):journeys[journeyIndex]?itinerary(net,journeyIndex):null
- const startPlace=places.find(p=>p[0]===tubeStart)||placeFor('start')
- const spawn=(roadMode&&cameraStops[(await gallery).current()])||trip?.start||approach(net,query.get("underpass"))||(drivePhoto&&{...drivePhoto,profile:undefined})||viewStart||chaseStart||selectedPhoto||(driveKey&&tunnelStarts(net).find(s=>s.key===driveKey))||profileStart(net,query.get('inspect'))||inspectedStart(net,query.get('flyover'))||(driveKey&&deckStarts(net).find(s=>s.key.toLowerCase()===driveKey))||
-  corridorPose(net,query.get('corridor'),query.get('m'))||nathanStart(net,query.get('nathan'))||findSight(net,query.get('sight'))||(startPlace&&locate(net,startPlace))||
-  (!roadMode&&!query.has('to')&&randomStart(net))||locate(net,places[0])
- if(spawn.poi&&query.has('sight')&&!query.has('vehicle')){
-  const {name,x,z}=spawn.poi
-  const h={'Hong Kong Observation Wheel':60,'Hong Kong Space Museum':24,'Kowloon Mosque':32,'International Commerce Centre':484,'M+':94,'Peak Tower':40,'Western Market':24}[name]
-  if(h){
-   const span=Math.atan2(h,Math.hypot(x-spawn.x,z-spawn.z))*180/Math.PI
-   spawn.view={tx:x,tz:z,pitch:span*.46,fov:Math.max(62,span+14),time:'day'}
-  }
- }
+ const resume=!roadMode&&restoreDrive(net,takeCheckpoint(globalThis.history))
+ const {spawn,goal,notice}=roadMode?{spawn:cameraStops[(await gallery).current()]}:
+  resume||resolveDrive(net,launch,{stops,survey,coverage:retail.coverage})
+ const settings=resume||launch
  const localGround=areas?.prime(spawn.x,spawn.z)
  const world=new T.Group();scene.add(world)
  const tunnel=crossing(scene,data,net)
  const photograph=streetCamera(renderer,scene,camera,world)
  await step('Mapping Hong Kong…')
- const fullSurvey=query.get('pilot')==='survey'
- const pilot=!safe&&(fullSurvey||query.get('pilot')==='1'||(!mobile&&!query.has('pilot')))
- const lite=mobile&&!safe&&!query.has('pilot')
- const detailed=pilot||lite
  const scenery=$('scenery')
  scenery.textContent=safe?'Reduced graphics · restart':pilot?'Street detail · high':lite?'Street detail · compact':'Street detail · off'
  scenery.onclick=()=>{
-  const url=new URL(location.href)
-  url.searchParams.delete('safe')
-  if(mobile&&!safe&&!detailed)url.searchParams.delete('pilot')
-  else url.searchParams.set('pilot',safe?'0':pilot?'0':'1')
-  // Resume on the same road when reloading the render profile.
-  if(near){
-   for(const key of ['start','sight','road','street','journey','regional-journey','region-road','view','drive','flyover','inspect','garage','photos','tunnels'])url.searchParams.delete(key)
-   url.searchParams.set('underpass',[near.e.r.id,player.x.toFixed(2),player.z.toFixed(2)].join(','))
-   url.searchParams.set('vehicle',player.spec.id)
-  }
-  location.assign(url)
+  const next=mobile&&!safe&&!detailed?null:safe||pilot?'0':'1'
+  const state=checkpoint(near,player,ui.goal,slider.valueAsNumber)
+  history.replaceState({...history.state,hkDrive:state},'',detailURL(location.href,next))
+  location.reload()
  }
  const surveyModels=pilot?await pilotModels(world,core.buildings,fullSurvey):null
  const omitted=landmarks(world,core,surveyModels?.installed)
@@ -318,7 +272,7 @@ async function main(){
   nathanFacade:detailed?(raw,edge)=>nathan.facadeTop(raw,edge)??expanded.facadeTop(raw,edge):null,
   nathanSurveyCutoff:raw=>nathan?.surveyCutoff(raw)??expanded?.surveyCutoff(raw)})
  const streamed=detailed?surveyStream({nathanOnly:lite||fullSurvey,world,city,net,clearance,buildings:data.buildings,compact:mobile,
-  live:!roadMode&&query.get('stream')!=='0',
+  live:!roadMode&&launch.live,
   changed(a){
    renderer.shadowMap.needsUpdate=true
    // A distant facade swap cannot affect the 35 m contact neighbourhood.
@@ -331,7 +285,7 @@ async function main(){
   if(!models.has(spec))models.set(spec,makePlayerVehicle(spec.id))
   return models.get(spec)
  }
- const initial=fleet.find(v=>v.id===query.get('vehicle'))||fleet[0]
+ const initial=fleet.find(v=>v.id===settings.vehicle)||fleet[0]
  equip(player,initial)
  let hero=getModel(initial),dirty=false
  scene.add(hero)
@@ -352,7 +306,7 @@ async function main(){
  const slider=$('traffic')
  let savedTraffic
  try{savedTraffic=localStorage.getItem('hk-traffic')}catch{}
- const initialTraffic=query.get('traffic')??savedTraffic
+ const initialTraffic=settings.traffic??savedTraffic
  if(initialTraffic!=null&&Number.isFinite(+initialTraffic))slider.value=initialTraffic
  const labelTraffic=()=>{
   $('trafficPct').textContent=slider.value+'%'
@@ -408,10 +362,10 @@ async function main(){
   syncAudio()
   previous=performance.now()
  }
- function warp(n){
+ function warp(n,pose){
   if(!n)return
   auto.cancel()
-  let p=net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2),n.t))
+  const p=pose||net.pose(n.e,n.t,net.lane(n.e,Math.floor((n.e.r.lanes-1)/2),n.t))
   Object.assign(player,p,{flight:null,viewGrade:null,v:0,side:0,spin:0,vx:0,vz:0,steer:0,slip:0,bodyRoll:0,bodyPitch:0,lift:0,roll:0,pitch:0,patches:[0,0,0,0],wet:0});yaw=p.ang;orbit=look=0;near=n;player.e=n.e;player.reverseWait=0
 
   scenic=n.view||null
@@ -446,14 +400,10 @@ async function main(){
  }
  ui=createUI(data,net,player,warp,change,cameraStops,auto)
  $('autopilot').onclick=toggleAutopilot
- warp(spawn);soundIcon(false)
- if(query.has('time'))lighting(query.get('time'))
- rain(query.has('weather')?query.get('weather')==='rain':!!player.rain)
- const tunnelGoal=tunnelStarts(net).find(s=>s.key===query.get('to')?.toLowerCase())
- if(trip)ui.navigate(trip.end)
- else if(tunnelGoal)ui.navigate(tunnelGoal)
- else if(placeFor('to'))ui.navigate(locate(net,placeFor('to')))
- else if(findSight(net,query.get('to')))ui.navigate(findSight(net,query.get('to')))
+ warp(spawn,resume?.pose);soundIcon(false)
+ if(settings.time)lighting(settings.time)
+ rain(settings.weather?settings.weather==='rain':!!player.rain)
+ if(goal)ui.navigate(goal)
  $('audio').onclick=()=>audio();$('cam').onclick=cam;$('pause').onclick=()=>change('pauseScreen')
  $('vehicles').onclick=$('openGarage').onclick=$('condition').onclick=()=>change('garage')
  $('resume').onclick=()=>change('');$('reset').onclick=reset
@@ -531,7 +481,7 @@ async function main(){
   if(landing>1.6){lastCrash=sim;jolt=Math.max(jolt,Math.min(.13,landing*.015))}
  }
  const target=new T.Vector3,eye=new T.Vector3,direction=new T.Vector3
- const meter=query.get('perf')==='1'?frameMeter():null
+ const meter=launch.perf?frameMeter():null
  const stream=sceneryQueue([
   (x,z,t,ms)=>streets(x,z,t,ms),
   (x,z,t,ms)=>ground(x,z,1,ms),
@@ -712,8 +662,10 @@ async function main(){
   }
  }
  await step('Starting engine…');ready=true;if(!lost){render(0);$('cover').hidden=true;endBoot();if(retry)tell('Reduced graphics after an interrupted start')}previous=performance.now();requestAnimationFrame(frame)
- if(query.has('tunnels')){ui.open();$('tunnelTab').click()}
- else if(query.has('photos'))ui.open(true)
- else if(query.has('garage'))change('garage')
+ // Drive ready
+ if(notice)tell(notice)
+ if(launch.panel==='tunnels'){ui.open();$('tunnelTab').click()}
+ else if(launch.panel==='photos')ui.open(true)
+ else if(launch.panel==='garage')change('garage')
 }
 main().catch(e=>{console.error(e);if(roadMode)Promise.resolve(gallery).then(g=>g.failed(),()=>{});$('load').textContent=e.message.includes('WebGL')?'This game requires WebGL 2. Enable hardware acceleration to drive.':e.message})

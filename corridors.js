@@ -29,3 +29,17 @@ export function corridorPose(net,id,metres){
   return pose
  }
 }
+
+// Metres north along the Mong Kok carriageway. Use the live road links so
+// bookmarks follow the driving surface even when its elevation changes.
+export function nathanStart(net,metres){
+ if(metres===null||!Number.isFinite(+metres))return
+ const path=net.links.filter(e=>e.r.en==='Nathan Road'&&e.dz<-.7&&e.b.z< -775&&e.a.z> -1320)
+  .sort((a,b)=>b.a.z-a.a.z)
+ if(!path.length)return
+ let t=(-780-path[0].a.z)/path[0].dz+Math.min(500,Math.max(0,+metres))
+ for(const e of path){
+  if(t<=e.len)return {e,t,...net.pose(e,t,net.lane(e,Math.floor((e.r.lanes-1)/2),t))}
+  t-=e.len
+ }
+}
