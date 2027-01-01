@@ -1,6 +1,6 @@
 # Elevation review index · v58
 
-[Current work](STATUS.md) · [Original baseline](https://github.com/arthuralee/hkdrive/blob/8edbd0a47424444299fcb761aadb4eeb9fd81752/profile-baseline.json) · [Reproduce the scan](../README.md#elevation-checks)
+[Current work](STATUS.md) · [Original baseline](https://github.com/arthuralee/hkdrive/blob/8edbd0a47424444299fcb761aadb4eeb9fd81752/profile-baseline.json) · [Reproduce the scan](DEVELOPMENT.md#elevation-checks)
 
 This is a fixed index of the v58 scan. It preserves the original camera links even if later fixes remove a point from the active baseline. Record review progress and outstanding cases in the current work summary, using the numbered observations below.
 

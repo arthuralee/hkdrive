@@ -1,16 +1,18 @@
 # Current work
 
-[Design decisions](DECISIONS.md) · [Contributor workflow](../AGENTS.md) · [README](../README.md)
+[Design decisions](DECISIONS.md) · [Developer guide](DEVELOPMENT.md) · [README](../README.md)
 
-**Checkpoint · 2027-01-01** — [HKDrive v59](https://hkdrive.arthurlee.me/) deployed successfully from Sites source `5117acc151f5ee602994caf21806d096e7d466d7`. This GitHub change builds on [355a730](https://github.com/arthuralee/hkdrive/commit/355a7302aca4efe04495ac5366e35e2d98f9314c). The game files match the deployed source. Only this status page differs to record deployment. Check for newer changes before resuming.
+**Checkpoint · 2027-01-01** — [HKDrive v59](https://hkdrive.arthurlee.me/) is the last verified deployment. [GitHub game revision f93acaf](https://github.com/arthuralee/hkdrive/commit/f93acaf6d4cf13e7f59c9c8ed458cd5fbab343bd) matches the game files in Sites source `5117acc151f5ee602994caf21806d096e7d466d7`. The documentation update after v59 leaves the game and deployment unchanged.
 
-[Launch links](../README.md#launch-links) now share one parser. The game ignores the retired `street`, `sheet` and `shops` flags. The original Nathan Road camera stations and the documented `stream=0` network opt-out remain supported. Invalid gallery selections stop before report generation. Switching detail resumes a stationary vehicle with its heading and GPS destination. No road geometry or warning baselines changed.
+The [player README](../README.md) links directly to three drives. The game router returned 12.6 km, 3.7 km and 33.3 km for the featured routes. Those distances come from planned paths. The drives have not been completed end to end for this check. Setup, test commands and capture instructions are in the [developer guide](DEVELOPMENT.md).
+
+[Launch links](DEVELOPMENT.md#launch-links) now share one parser. The game ignores the retired `street`, `sheet` and `shops` flags. The original Nathan Road camera stations and the documented `stream=0` network opt-out remain supported. Invalid gallery selections stop before report generation. Switching detail resumes a stationary vehicle with its heading and GPS destination. No road geometry or warning baselines changed.
 
 ## Next task · inspect road profiles, rails and clearance
 
 Start with [Robinson Road from one side](https://hkdrive.arthurlee.me/?inspect=42258213,-1540.53,3692.70,2.9811) and [the reverse approach](https://hkdrive.arthurlee.me/?inspect=699907679,-1539.81,3732.20,0.1237). On the first approach the three heights are 98.13, 95.18 and 98.34 m at 20 m intervals. Check which road the vehicle follows, what supports its wheels and how the deck meets the terrain.
 
-1. **Reproduce v58.** Follow the [setup instructions](../README.md#running-the-game). Run the commands below from the repository root. Preserve the original reports before rerunning, since the scripts reuse filenames.
+1. **Reproduce v58.** Follow the [setup instructions](DEVELOPMENT.md#running-the-game). Run the commands below from the repository root. Preserve the original reports before rerunning, since the scripts reuse filenames.
 2. **Review the [46 sample points](elevation-v58.md)** covering all 66 observations. Inspect approaches in game and use side views at joins. Group adjacent points with a shared cause. Record each outcome as confirmed defect, intentional geometry or unresolved, with the evidence. A replay URL can serve multiple samples.
 3. **Check rails and clearance separately.** Inspect lane intrusions, wheel support, open edges and headroom above lower roads. Prioritize vehicle-confirmed contacts. Test the taxi and double-decker and distinguish a valid shared merge from a crossing on another level.
 4. **Repair confirmed causes and verify.** Compare the same views and road IDs after rebuilding. Run affected suites again and check nearby lanes and other instances of the defect. Review unresolved cases before changing any baselines. Record remaining risks and update this checkpoint.
@@ -21,7 +23,7 @@ npm run test:flyover-audit
 npm run test:routes
 ```
 
-If a suite stops early, run its remaining checks separately. See [package scripts](../package.json), the [terrain and deck fitting sequence](../README.md#elevation-checks) and [flyover checks](../README.md#flyover-regression-checks).
+If a suite stops early, run its remaining checks separately. See [package scripts](../package.json), the [terrain and deck fitting sequence](DEVELOPMENT.md#elevation-checks) and [flyover checks](DEVELOPMENT.md#flyover-regression-checks).
 
 ## Evidence and limits
 
@@ -32,4 +34,4 @@ If a suite stops early, run its remaining checks separately. See [package script
 
 ## Later work
 
-Evaluate how well the roughly 49 km of enhanced streets across 17 districts match the Nathan Road pilot. Focus on repeated shops, building geometry above street level and pedestrian activity. Use [seeded routes](../README.md#random-route-audit) and matched photo comparisons before expanding coverage. Physical iPhone performance still needs measurement.
+Evaluate how well the roughly 49 km of enhanced streets across 17 districts match the Nathan Road pilot. Focus on repeated shops, building geometry above street level and pedestrian activity. Use [seeded routes](DEVELOPMENT.md#random-route-audit) and matched photo comparisons before expanding coverage. Physical iPhone performance still needs measurement.
